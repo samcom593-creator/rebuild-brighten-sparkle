@@ -96,6 +96,14 @@ interface AuthContextValue {
   refreshProfile: () => void;
 }
 
+/** How long to wait before asking again after an access check got no usable answer. */
+const RECHECK_RETRY_MS = 15_000;
+
+/** 401 and 403 are the server refusing this login. No status, 408, 429 and 5xx are not an answer. */
+function isAccessRefusal(status: number | undefined) {
+  return status === 401 || status === 403;
+}
+
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -186,16 +194,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true;
     let checking = false;
     let checkedAt = 0;
+    let refusals = 0;
+    let retryTimer: number | undefined;
     const check = async (force = false) => {
       if (document.visibilityState === "hidden" || checking || (!force && Date.now() - checkedAt < 15_000)) return;
       checking = true;
       checkedAt = Date.now();
+      window.clearTimeout(retryTimer);
       try {
         const db = await getSupabase();
         const result = await withRequestDeadline(8_000, "Workspace check timed out.", signal =>
           db.rpc("galaxy_workspace_admitted").abortSignal(signal));
         if (!active || currentUserIdRef.current !== id) return;
-        if (result.error || typeof result.data !== "boolean") throw new Error("Workspace access could not be verified.");
+        if (result.error || typeof result.data !== "boolean") {
+          refusals = isAccessRefusal(result.status) ? refusals + 1 : 0;
+          throw new Error("Workspace access could not be verified.");
+        }
+        refusals = 0;
         if (!result.data && !workspacePending) {
           const generation = requestGenerationRef.current;
           setWorkspacePending(true);
@@ -206,7 +221,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           void fetchAccess(id);
         }
       } catch {
-        if (active && currentUserIdRef.current === id) setRolesUnavailable(true);
+        if (!active || currentUserIdRef.current !== id) return;
+        // This person was already let in. A phone waking without signal, a slow
+        // reply or a busy database says nothing about their access, so the page
+        // they are working on stays open and the check runs again shortly. The
+        // server still decides every read and write. Only a repeated refusal closes it.
+        if (refusals >= 2) setRolesUnavailable(true);
+        else retryTimer = window.setTimeout(() => { void check(true); }, RECHECK_RETRY_MS);
       } finally { checking = false; }
     };
     const resume = () => { void check(); };
@@ -221,12 +242,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       active = false;
       window.clearInterval(timer);
+      window.clearTimeout(retryTimer);
       window.removeEventListener("focus", resume);
       window.removeEventListener("pageshow", resume);
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("storage", storage);
     };
   }, [user?.id, rolesLoading, isLoading, rolesUnavailable, workspacePending, fetchAccess]);
+
+  // The retry screen also retries by itself, so a page that first opened without
+  // signal comes back without a tap.
+  useEffect(() => {
+    if (!user?.id || !rolesUnavailable || rolesLoading) return;
+    const retry = () => { if (document.visibilityState !== "hidden") retryRoles(); };
+    const timer = window.setInterval(retry, RECHECK_RETRY_MS);
+    window.addEventListener("online", retry);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("online", retry);
+    };
+  }, [user?.id, rolesUnavailable, rolesLoading, retryRoles]);
 
   // Consolidated handler: fetches profile+roles only if userId changed
   const handleSession = useCallback(async (
@@ -238,7 +273,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const newUserId = newSession?.user?.id ?? null;
 
-    setSession(newSession);
+    // Supabase replays SIGNED_IN each time the tab comes back. The same token means
+    // nothing changed; a new object here would redraw every useAuth consumer.
+    setSession(previous => source === "SIGNED_IN" && previous && newSession
+      && previous.user?.id === newUserId && previous.access_token === newSession.access_token
+      ? previous : newSession);
 
     // Only update user state if the identity actually changed —
     // prevents cascading re-renders across 20+ components on token refresh / tab switch
@@ -320,10 +359,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (authStateVersion === eventVersion) void handleSession(session, mounted, event);
           };
 
-          // Telemetry: capture lifecycle events (excluding noisy refreshes)
+          // Telemetry: capture lifecycle events (excluding noisy refreshes). A tab
+          // return replays SIGNED_IN: it still names the person for later events
+          // (the only thing that does on a saved session), but is not a new sign-in.
           if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY" || event === "USER_UPDATED") {
+            const replayed = event === "SIGNED_IN" && !!session && session.user.id === currentUserIdRef.current;
             setTelemetryUser(session?.user?.id ?? null);
-            track(`auth.${event.toLowerCase()}`, "auth", { hasSession: !!session });
+            if (!replayed) track(`auth.${event.toLowerCase()}`, "auth", { hasSession: !!session });
           }
 
           // Handle password recovery event. Full reload is required — the

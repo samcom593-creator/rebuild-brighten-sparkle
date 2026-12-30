@@ -48,19 +48,14 @@ export interface NextStepManagerRow {
 }
 
 export interface NextStepCandidateRow {
-  application_id: string;
-  agent_id: string | null;
-  derived_stage_key: string;
+  /** The view calls this stage_key; the staff views call it derived_stage_key. */
+  stage_key: string;
   stage_display_name: string;
+  first_name: string | null;
   next_action_label: string | null;
   next_action_url: string | null;
-  sla_hours: number | null;
-  sla_due_at: string | null;
-  is_stalled: boolean;
-  days_in_stage: number;
-  color_hex: string | null;
+  days_in_stage: number | null;
   candidate_message_template: string | null;
-  failure_label: string | null;
 }
 
 /**
@@ -149,7 +144,7 @@ export function useMyNextStep(applicationId?: string | null, agentId?: string | 
       let q = supabase
         .from("v_next_step_candidate")
         .select(
-          "application_id,agent_id,derived_stage_key,stage_display_name,next_action_label,next_action_url,sla_hours,sla_due_at,is_stalled,days_in_stage,color_hex,candidate_message_template,failure_label",
+          "stage_key,stage_display_name,first_name,next_action_label,next_action_url,days_in_stage,candidate_message_template",
         );
       if (applicationId) q = q.eq("application_id", applicationId);
       else if (agentId) q = q.eq("agent_id", agentId);

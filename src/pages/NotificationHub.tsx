@@ -1,3 +1,4 @@
+import { businessDateKey, businessDayStartIso, isOnBusinessDay } from "@/lib/businessClock";
 import { useState, useEffect, useMemo, useRef, Fragment } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
@@ -31,8 +32,8 @@ import { contactLinkProps, phoneHref, smsHref } from "@/lib/phone";
 // ─── Summary Stats ───
 function NotificationStats({ logs, onFilterChannel }: { logs: any[]; onFilterChannel: (ch: string) => void }) {
   const { playSound } = useSoundEffects();
-  const today = new Date().toISOString().split("T")[0];
-  const todayLogs = logs.filter((l) => l.created_at?.startsWith(today));
+  const today = businessDateKey();
+  const todayLogs = logs.filter((l) => isOnBusinessDay(l.created_at, today));
 
   const sentCount = todayLogs.filter(l => l.status === "sent").length;
   const failedCount = todayLogs.filter(l => l.status === "failed").length;
@@ -652,7 +653,7 @@ function QuickActionCards({ boostLocked }: { boostLocked?: boolean }) {
     setResendingFailed(true);
     playSound("whoosh");
     try {
-      const today = new Date().toISOString().split("T")[0];
+      const today = businessDateKey();
 
       // 1. Load today's failed + sent logs in parallel
       const [failedRes, sentRes] = await Promise.all([
@@ -660,13 +661,13 @@ function QuickActionCards({ boostLocked }: { boostLocked?: boolean }) {
           .from("notification_log")
           .select("id, channel, recipient_user_id, recipient_email, recipient_phone, title, message, metadata, error_message")
           .eq("status", "failed")
-          .gte("created_at", `${today}T00:00:00`)
+          .gte("created_at", businessDayStartIso(today))
           .order("created_at", { ascending: false }),
         supabase
           .from("notification_log")
           .select("channel, recipient_user_id, recipient_email, recipient_phone, title, message, metadata")
           .eq("status", "sent")
-          .gte("created_at", `${today}T00:00:00`),
+          .gte("created_at", businessDayStartIso(today)),
       ]);
 
       if (failedRes.error) throw failedRes.error;
@@ -1438,8 +1439,8 @@ export default function NotificationHub() {
   }, [queryClient]);
 
   const tabCounts = useMemo(() => {
-    const today = new Date().toISOString().split("T")[0];
-    const todayLogs = logs.filter(l => l.created_at?.startsWith(today));
+    const today = businessDateKey();
+    const todayLogs = logs.filter(l => isOnBusinessDay(l.created_at, today));
     return {
       logs: todayLogs.length,
       carriers: 0, // loaded lazily
@@ -1451,7 +1452,8 @@ export default function NotificationHub() {
   const blastHistory = useMemo(() => {
     const days = new Map<string, { date: string; push: number; sms: number; email: number; total: number }>();
     logs.forEach(l => {
-      const day = l.created_at?.split("T")[0] || "unknown";
+      const at = Date.parse(l.created_at ?? "");
+      const day = Number.isFinite(at) ? businessDateKey(at) : "unknown";
       const entry = days.get(day) || { date: day, push: 0, sms: 0, email: 0, total: 0 };
       entry.total++;
       if (l.channel === "push") entry.push++;

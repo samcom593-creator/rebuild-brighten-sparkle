@@ -6,6 +6,7 @@
 // calls fn_match_xcel_students() so applications.license_progress
 // stays in sync automatically.
 
+import { businessDateKey } from "@/lib/businessClock";
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -36,7 +37,7 @@ export function XcelIngestDialog({ trigger }: Props) {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [html, setHtml] = useState("");
-  const [reportDate, setReportDate] = useState(new Date().toISOString().slice(0, 10));
+  const [reportDate, setReportDate] = useState(businessDateKey());
   const [parsed, setParsed] = useState<XcelParseResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [view, setView] = useState<"paste" | "preview">("paste");

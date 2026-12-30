@@ -1,4 +1,5 @@
 import { ChevronUp } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useScrollY } from "@/shared/lib/useScrollY";
 
@@ -9,7 +10,9 @@ interface ScrollToTopProps {
 
 export function ScrollToTop({ threshold = 400, className }: ScrollToTopProps) {
   const scrollY = useScrollY();
-  const isVisible = scrollY > threshold;
+  const { pathname } = useLocation();
+  // Not on the application form: on a phone it sat on top of the Submit button.
+  const isVisible = scrollY > threshold && !/^\/apply\/?$/.test(pathname);
 
   const scrollToTop = () => {
     window.scrollTo({

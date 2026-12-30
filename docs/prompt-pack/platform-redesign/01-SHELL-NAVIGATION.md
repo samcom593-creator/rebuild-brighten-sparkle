@@ -30,8 +30,8 @@ whole app shares. After this area, no later area needs to touch the frame.
 
 `src/components/layout/**`, `src/components/command/**`, `src/components/ui/page-header.tsx` (only if a
 shared change is needed for the contract), `src/pages/Dashboard.tsx` (dispatch only, not the homes), the
-tests above, `docs/prompt-pack/platform-redesign/ROUTE_BOARD.md` (Pattern column), `src/data/shipped-data.ts`
-and the banner count. Routes and hrefs in `src/App.tsx` do not change in this area. Guards change only for
+tests above, `docs/prompt-pack/platform-redesign/ROUTE_BOARD.md` (Pattern column), one JSON file
+per change under `src/data/shipped/`. Routes and hrefs in `src/App.tsx` do not change in this area. Guards change only for
 the parity fixes in "Known defects" below, each after analysis H4 and each in its own commit.
 
 ## Known defects from the inventory (`ROUTE_BOARD.md`, "Findings")

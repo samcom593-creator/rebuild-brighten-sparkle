@@ -136,7 +136,7 @@ fi
 # ---------- check-metric-truth (wave-29) ----------
 # Trigger: any src/ tsx|ts|jsx|js, supabase/functions/ or supabase/migrations/,
 # api/ ts|tsx|js|mjs, or the script itself.
-if match '^(src/.*\.(tsx?|jsx?)$|supabase/(functions|migrations)/|api/.*\.(tsx?|jsx?|mjs)$|scripts/check-metric-truth\.mjs$)'; then
+if match '^(src/data/shipped/|shared/shipped-order\.mjs$|scripts/lib/shipped\.mjs$|vite\.config\.ts$|src/.*\.(tsx?|jsx?)$|supabase/(functions|migrations)/|api/.*\.(tsx?|jsx?|mjs)$|scripts/check-metric-truth\.mjs$)'; then
   echo "[pre-commit] Metric-truth-affecting file staged — running check:metric-truth…"
   node scripts/check-metric-truth.mjs
 fi
@@ -239,7 +239,7 @@ fi
 # ---------- check-forbidden-language (wave-29) ----------
 # Trigger: any user-facing text file. Script walks whole repo, so any new copy
 # anywhere should be scanned. ~1s when fired.
-if match '\.(tsx?|jsx?|md|html)$'; then
+if match '^src/data/shipped/|\.(tsx?|jsx?|md|html)$'; then
   echo "[pre-commit] Copy-affecting file staged — running check:forbidden-language…"
   node scripts/check-forbidden-language.mjs
 fi

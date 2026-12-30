@@ -33,7 +33,7 @@ export function PremiumLeadRule({ userId }: { userId: string }) {
   const rule = proof.data;
   if (!rule || (rule.proven && !rule.overridden)) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-md border p-3 text-sm">
+    <div className="flex flex-wrap items-center gap-2 rounded-md border p-3 text-sm text-card-foreground">
       <p className="min-w-0 flex-1 basis-48">
         {rule.overridden ? "Treated as proven for premium policyholders."
           : `New agent: premium policyholders are held until ${rule.minimum} deals. ${rule.minimum - rule.deals} to go.`}
@@ -90,7 +90,7 @@ export function LeadGapPanel() {
   if (!owner || (!gaps.isError && !gaps.data?.length)) return null;
   const waiting = gaps.data?.filter((row) => row.waiting) ?? [];
   return (
-    <section className="lm-card space-y-2 rounded-lg border p-3" aria-labelledby="lead-gaps-title">
+    <section className="lm-card space-y-2 rounded-lg border p-3 text-card-foreground" aria-labelledby="lead-gaps-title">
       <h2 id="lead-gaps-title" className="font-semibold">No leads right now</h2>
       {gaps.isError ? (
         <Button variant="outline" className="min-h-11" onClick={() => void gaps.refetch()}>Retry lead counts</Button>

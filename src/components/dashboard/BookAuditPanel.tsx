@@ -8,6 +8,7 @@
  * to transfer it to. fn_book_audit_run() snapshots this daily (pg_cron 07:00 Phoenix) and pages Sam only
  * when something NEW lands.
  */
+import { businessDateKey } from "@/lib/businessClock";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Download, ShieldAlert, FileWarning, ChevronDown, ChevronUp } from "lucide-react";
@@ -127,7 +128,7 @@ export function BookAuditPanel() {
 
   const exportCsv = () => {
     download(
-      `book-audit-${new Date().toISOString().slice(0, 10)}.csv`,
+      `book-audit-${businessDateKey()}.csv`,
       toCsv(filtered as unknown as Record<string, unknown>[], ["category", "agent_name", "client_name", "carrier", "product", "policy_number", "status", "annual_premium", "dated", "age_days", "reroute_to", "source", "item_key"]),
     );
   };

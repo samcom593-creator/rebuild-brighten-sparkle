@@ -12,6 +12,7 @@ import { GalaxyDialPad } from "@/components/dialer/GalaxyDialPad";
 import { DialerSoldDeals } from "@/components/dialer/DialerSoldDeals";
 import { GalaxyScriptView } from "@/components/dialer/GalaxyScriptView";
 import { GalaxyRunScore } from "@/components/dialer/GalaxyRunScore";
+import { clientCallTime, clientCallTimeText } from "@/lib/clientCallTime";
 import { breakStreak, loadRun, recordCall, runFlash, runTotals, saveRun, type DialerRun } from "@/lib/galaxyDialerRun";
 import { bringInCommand, type Helper, type HelperOnCall } from "@/lib/galaxyDialerHelpers";
 import "@/styles/galaxy-dialer-more.css";
@@ -239,6 +240,8 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     label: string; at: number; phone10: string; previousCall: string | null; callFirstId?: string;
   } | null>(null);
   const sendingDial = useRef(false);
+  // One outcome save at a time: a second tap while the first is still on its way is ignored.
+  const outcomeSaving = useRef(false);
   // The customer on hold, for this call only.
   const [heldFor, setHeldFor] = useState<string | null>(null);
   // The bar on other pages can fold to one line so it never sits on a page's own buttons. A new call or an ended call
@@ -431,6 +434,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     if ((state?.status === "incall" || state?.status === "dead") && text !== contactNotes) void send({ fn: "notes", text });
   };
   const chooseOutcome = (outcome: CallOutcome, when?: Date) => {
+    if (outcomeSaving.current) return;
     // Sold: the dialer pauses after saving it and the deal form opens with this person in it, so the next call does not
     // ring in while the agent is posting (Izayah sold on 12-10, kept dialing, and the deal was never posted).
     const isSale = outcome.code === "SALE";
@@ -460,7 +464,8 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
     setCallbackOpen(false);
     const next = outcomeStep({ status: state?.status ?? null, fresh: !feed.stale, sinceStatusMs: Date.now() - feed.statusSeenAt, settleMs: OUTCOME_SETTLE_MS });
     if (next === "send") {
-      void send({ fn: "outcome", code: outcome.code, callbackAt: when, note: notes.trim() || undefined });
+      outcomeSaving.current = true;
+      void send({ fn: "outcome", code: outcome.code, callbackAt: when, note: notes.trim() || undefined }).finally(() => { outcomeSaving.current = false; });
       return;
     }
     // Still "dead": the automatic hang-up did not take, and the dialer opens its outcome step only after one does.
@@ -704,6 +709,7 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
   const stateCode = ((lead?.state ?? "").trim() || (info?.state ?? "").trim()).toUpperCase();
   const place = [city, dialerStateName(stateCode)].filter(Boolean).join(", ");
   const theirTime = leadLocalTime(stateCode, new Date(now));
+  const callbackTheirs = clientCallTime(stateCode, new Date(callbackAt));
   const street = (info?.address ?? "").trim();
   const zip = (lead?.postal_code ?? "").trim() || (info?.zip ?? "").trim();
   // Only the do-not-call and already-a-client flags are used from the call history; the counts never show.
@@ -1092,8 +1098,9 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
         ) : null}
         {callbackOpen ? (
           <div className="gcs__callback">
-            <label><span>Call them back on</span><input type="datetime-local" value={callbackAt} min={localInputNow()} onChange={(e) => setCallbackAt(e.target.value)} /></label>
-            <button type="button" className="gcs__btn gcs__btn--go gcs__btn--small" disabled={!callbackAt || Number.isNaN(Date.parse(callbackAt))} onClick={() => chooseOutcome(CALL_OUTCOMES.find((o) => o.needsTime)!, new Date(callbackAt))}>Save call back</button>
+            <label><span>Call them back on</span><input type="datetime-local" value={callbackAt} min={localInputNow()} onChange={(e) => setCallbackAt(e.target.value)} />
+              {callbackTheirs ? <small role={callbackTheirs.ok ? undefined : "alert"} data-testid="client-call-time">{clientCallTimeText(callbackTheirs)}</small> : null}</label>
+            <button type="button" className="gcs__btn gcs__btn--go gcs__btn--small" disabled={!(Date.parse(callbackAt) > Date.now()) || callbackTheirs?.ok === false} onClick={() => chooseOutcome(CALL_OUTCOMES.find((o) => o.needsTime)!, new Date(callbackAt))}>Save call back</button>
           </div>
         ) : null}
         {runScore}

@@ -96,6 +96,16 @@ describe("sidebar items only reach routes their audience can open", () => {
     expect(samLinks.indexOf("/dashboard/money-inbox")).toBe(samLinks.indexOf("/dashboard/launch-board") - 1);
   });
 
+  it("shows Unsubscribe only to Sam with admin navigation", () => {
+    const links = (isSam?: boolean, seesAll = true) =>
+      flattenAgentCloudNav(filterAgentCloudNav(AGENT_CLOUD_PRIMARY_NAV, { seesAll, viewMode: "admin", isSam }))
+        .map((link) => link.href);
+    expect(links()).not.toContain("/dashboard/unsubscribe");
+    expect(links(false)).not.toContain("/dashboard/unsubscribe");
+    expect(links(true, false)).not.toContain("/dashboard/unsubscribe");
+    expect(links(true)).toContain("/dashboard/unsubscribe");
+  });
+
   it("never offers a retired destination", () => {
     for (const mode of Object.keys(MODE_ROLE)) {
       const hrefs = hrefsFor(mode as AccountMode);

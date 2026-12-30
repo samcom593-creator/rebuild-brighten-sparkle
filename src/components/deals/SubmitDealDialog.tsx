@@ -29,6 +29,7 @@ import { FIRST_RETRY_DELAY_MS, IN_PROGRESS_RETRY_MS, enqueue, isInFlight, isOffl
 import { TeamLookupError } from "@/components/shared/TeamLookupError";
 import { COVERAGE_REVIEW_QUERY_KEY, readCoverageHold, type CoverageHold } from "@/lib/dealCoverageReview";
 import { DealReferralRows } from "@/components/deals/DealReferralRows";
+import { cleanUsPhone, phoneProblem } from "@/lib/leadContact";
 
 type PremiumMode = "annual" | "semiannual" | "quarterly" | "monthly" | "single_pay" | "other";
 type PaymentMethod = "" | "bank_draft" | "credit_card" | "debit_card" | "direct_express" | "check" | "social_security";
@@ -681,7 +682,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   const validateStep = (index: number): string | null => {
     if (index === 0) {
       if (!form.clientFirstName.trim() || !form.clientLastName.trim()) return "Client first and last name are required.";
-      if (form.clientPhone.replace(/\D/g, "").length < 10) return "Enter a valid client phone number.";
+      if (!cleanUsPhone(form.clientPhone)) return phoneProblem(form.clientPhone) ?? "Enter the client's 10-digit phone number.";
       if (!form.clientDob) return "Client date of birth is required.";
     }
     if (index === 1) {
@@ -803,7 +804,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     const out: string[] = [];
     if (!form.clientFirstName.trim()) out.push("first name");
     if (!form.clientLastName.trim()) out.push("last name");
-    if (form.clientPhone.replace(/\D/g, "").length < 10) out.push("phone");
+    if (!cleanUsPhone(form.clientPhone)) out.push("phone");
     if (!form.clientDob) out.push("date of birth");
     if (!form.carrierId) out.push("carrier");
     if (!form.product.trim()) out.push("product");

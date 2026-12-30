@@ -12,6 +12,11 @@ export interface ShippedItem {
 
 export const SHIPPED: ShippedItem[] = [
   {
+    ts: "2026-12-29",
+    label: "When a lead needs a result, the reminder keeps client details out of error reports.",
+    commit: "lead-floor-d1",
+  },
+  {
     ts: "2026-11-28",
     label: "The production card can explain when a login has no producer profile even when there are no compensation details to display.",
     commit: "mp-gap-walkthrough-unlinked-production",

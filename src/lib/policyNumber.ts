@@ -1,3 +1,4 @@
+import { businessDateKey } from "@/lib/businessClock";
 // Paste artifacts, not data errors.
 //
 // A policy number copied out of a carrier portal or a spreadsheet arrives with
@@ -28,7 +29,7 @@ export function normalizePolicyNumber(raw: string | null | undefined): string {
 }
 
 /** Inclusive deadline: a sale dated 30 days ago may still be posted without a number. */
-export function isWithinPolicyNumberGrace(applicationDate: string, today = new Date().toISOString().slice(0, 10)): boolean {
+export function isWithinPolicyNumberGrace(applicationDate: string, today = businessDateKey()): boolean {
   const parseDay = (value: string) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN;
     const time = Date.parse(`${value}T00:00:00Z`);

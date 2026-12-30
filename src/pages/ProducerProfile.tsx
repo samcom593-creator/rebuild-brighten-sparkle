@@ -6,6 +6,7 @@
 // read-only (license_status, license_states, start_date, total_premium, etc).
 
 import { AgentPlayerCard, AgentPlayerStats } from "@/components/dashboard/AgentPlayerCard";
+import { AnimatedPlayerCard } from "@/components/profile/AnimatedPlayerCard";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
@@ -277,7 +278,7 @@ function AgentProducerView({ agentId }: { agentId: string }) {
 
       {/* 2026-12-08 Sam: FIFA-style player card leads every profile. */}
       <section aria-label="Player card" className="grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
-      <AgentPlayerCard agentId={a.agent_id} name={a.full_name ?? "—"} avatarUrl={getAvatarUrl(a.avatar_url ?? undefined)} />
+      <AnimatedPlayerCard agentId={a.agent_id} name={a.full_name ?? "—"} avatarUrl={getAvatarUrl(a.avatar_url ?? undefined)} />
       <div className="min-w-0 space-y-4">
       <Card>
         <CardContent className="flex flex-wrap items-center gap-4 p-5">

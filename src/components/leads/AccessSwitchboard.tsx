@@ -62,6 +62,7 @@ function useAccessBoard() {
       return (data as AccessRow[]) ?? [];
     },
     staleTime: 10_000,
+    refetchOnWindowFocus: "always", // the dialer page's switch moves this too
     retry: false,
     refetchInterval: (query) => (query.state.status === "error" && !query.state.data ? false : 60_000),
   });
@@ -151,10 +152,10 @@ export function AccessSwitchboard({ initialFilter = "all" }: { initialFilter?: S
       void queryClient.invalidateQueries({ queryKey: ["galaxy-dialer", "floor"] });
     }
   }
-  // The same switch as Team and leads on the dialer page.
+  // The same switch as Team and leads on the dialer page. It moves their leads with it (Sam 2026-12-28).
   const setSeat = (r: AccessPerson, on: boolean) => run(`${r.user_id}:seat`,
     () => rpc("galaxy_owner_dialer_seat", { p_user_id: r.user_id, p_on: on }),
-    on ? `${r.name}: dialer seat is on. They can dial within a minute.` : `${r.name}: dialer seat is off.`);
+    on ? `${r.name}: dialer seat is on and their leads are on. They can dial within a minute.` : `${r.name}: dialer seat is off and their leads are hidden.`);
   const setLeads = (r: AccessPerson, on: boolean) => run(`${r.user_id}:leads`,
     () => rpc("lead_view_pause_set", { p_user: r.user_id, p_on: !on }),
     on ? `${r.name} can see their leads again.` : `${r.name} cannot see any leads until you switch them back on.`);
@@ -299,8 +300,8 @@ export function AccessSwitchboard({ initialFilter = "all" }: { initialFilter?: S
             ))}
             <FinePrint label="How these switches work">
               <ul className="list-disc space-y-1 pl-4">
-                <li>Dialer: their Galaxy Dialer seat, the same switch as Team and leads on the dialer page. New seats start off.</li>
-                <li>Leads off: every lead is hidden from them on Galaxy until you switch it back. Nothing is taken away.</li>
+                <li>Dialer: their Galaxy Dialer seat, the same switch as Team and leads on the dialer page. It turns their leads on or off with it. New seats start off.</li>
+                <li>Leads: moves their leads alone. Off means every lead is hidden from them on Galaxy until you switch it back. Nothing is taken away.</li>
                 <li>Inactive closes their seat and hides their leads in one tap. It waits until a live call ends. Back on undoes it.</li>
                 <li>Slack and Discord hear about Inactive only for people who also had a login on the old dialer.</li>
               </ul>

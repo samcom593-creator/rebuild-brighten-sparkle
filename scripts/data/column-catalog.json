@@ -15638,6 +15638,19 @@
       "token_expires_at",
       "updated_at"
     ],
+    "owner_bulk_senders": [
+      "finished_at",
+      "last_received_at",
+      "messages_30d",
+      "one_click",
+      "opened_30d",
+      "requested_at",
+      "result",
+      "scanned_at",
+      "sender",
+      "sender_name",
+      "status"
+    ],
     "owner_priority_items": [
       "callback_application_id",
       "callback_appointment_at",

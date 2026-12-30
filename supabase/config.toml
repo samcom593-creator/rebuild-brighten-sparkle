@@ -898,3 +898,9 @@ verify_jwt = false
 
 [functions.dialer-supervise]
 verify_jwt = false
+
+# lead-number-finder (Sam 2026-12-29): pg_cron hourly calls it with the apex_bot_token bearer, which is not a
+# JWT. The handler compares the presented bearer against SERVICE_ROLE / APEX_BOT_TOKEN in constant time before
+# any read, lookup or write; verify_jwt must stay false or the gateway pre-rejects the cron caller.
+[functions.lead-number-finder]
+verify_jwt = false

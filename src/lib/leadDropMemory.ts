@@ -69,7 +69,7 @@ export type DropRecipe = { pool: PoolKey; limit: number; at: string; filters: Dr
 
 export type AgentDropMemory = {
   user_id: string;
-  /** The licence file. Shown for reference; it does not limit what can be dropped. */
+  /** The states they can write: licence file plus states of clients they wrote in the last year. It does not limit a drop. */
   licensed: string[];
   /** Every state this agent takes. */
   states: string[];

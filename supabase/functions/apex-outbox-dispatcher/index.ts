@@ -694,8 +694,7 @@ async function markSlackReceiptFailed(
 async function deliverSlack(sb: any, event: any): Promise<DispatchResult> {
   // Render first. An event type with no template is an operator problem, not
   // something to guess at; it must never reach a channel as a wrong sentence.
-  const text = renderSlackEventText(String(event.event_type ?? ""), event.payload ?? {});
-  if (text === null) {
+  if (renderSlackEventText(String(event.event_type ?? ""), event.payload ?? {}) === null) {
     return {
       state: "manual_action_required",
       manualReason:
@@ -786,6 +785,8 @@ async function deliverSlack(sb: any, event: any): Promise<DispatchResult> {
       continue;
     }
 
+    // Staff rooms get the manager, license and links on a hire; team rooms never do.
+    const text = renderSlackEventText(String(event.event_type ?? ""), event.payload ?? {}, channel.purpose);
     let response: Response;
     try {
       response = await fetch("https://slack.com/api/chat.postMessage", {

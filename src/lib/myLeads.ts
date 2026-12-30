@@ -1,7 +1,7 @@
 // The caller's own leads, shared by My Leads and the Home card (MP-BEST-3, 2026-11-19).
 //
 // Home had no path to the leads a person holds: 434 Home views by 21 people in 30 days, 420 of 656 handed-out leads
-// never called, and not one line on Home said "you have leads waiting". Both screens read my_lead_bundles() under one
+// never called, and not one line on Home said "you have leads waiting". Both screens read my_lead_list() under one
 // query key, so opening My Leads from the Home card paints from cache.
 import { supabase } from "@/integrations/supabase/client";
 import { isOpenLead } from "@/lib/leadBundles";
@@ -9,7 +9,7 @@ import { leadResponsePriority, type LeadResponseRow } from "@/lib/leadResponsePr
 import { holdLabels } from "@/lib/leadManagerFilters";
 import { isDialablePhone } from "@/lib/phone";
 
-/** The fields the Home card needs from my_lead_bundles(); My Leads reads the full row. */
+/** The fields the Home card needs from my_lead_list(); My Leads reads the full row. */
 export interface MyLeadRow extends LeadResponseRow {
   item_id: string;
   status: string;
@@ -35,7 +35,11 @@ export function assignedPosSource(row: Pick<MyLeadRow, "attrs" | "format" | "qua
 export const MY_LEADS_QUERY_KEY = ["my-leads"] as const;
 
 export async function fetchMyLeads<T extends MyLeadRow = MyLeadRow>(): Promise<T[]> {
-  const { data, error } = await supabase.rpc("my_lead_bundles" as never);
+  // A scalar JSON array is one API result even above the table row limit.
+  const list = await supabase.rpc("my_lead_list" as never);
+  // Vercel can serve the new client before the database deploy finishes.
+  const { data, error } = list.error?.code === "PGRST202"
+    ? await supabase.rpc("my_lead_bundles" as never) : list;
   if (error) throw new Error(error.message);
   if (!Array.isArray(data)) throw new Error("Your lead list could not be loaded. Refresh leads to try again.");
   return data as T[];

@@ -39,8 +39,9 @@ export function LeadHeadline({ lead, state }: { lead: CardRow; state: string | n
       )}
       {carrier && <span className={cn("rounded-md border px-1.5 py-0.5 font-semibold", tone.badge)}>{carrier}</span>}
       {policyholder && (premium || annual
-        ? <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{premium ? `${premium}/mo` : `${annual}/yr`}</span>
+        ? <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-sm font-bold tabular-nums text-emerald-700 dark:text-emerald-300">{premium ? `${premium} monthly` : `${annual} yearly`}</span>
         : <span className="rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">Monthly premium not on file</span>)}
+      {!premium && annual && monthly !== null && <span>About {money(monthly)} monthly</span>}
       {policyholder && (face
         ? <span className="rounded-md bg-muted/60 px-1.5 py-0.5 font-medium tabular-nums">Face {face}</span>
         : <span className="rounded-md bg-muted px-1.5 py-0.5 text-muted-foreground">Face amount not on file</span>)}
@@ -61,25 +62,21 @@ export function LeadHeadline({ lead, state }: { lead: CardRow; state: string | n
 }
 
 /** "Every carrier" plus one pill per carrier on the agent's list, with how many leads each holds. */
-export function CarrierFilterBar({ rows, value, onChange }: { rows: CardRow[]; value: string; onChange: (carrier: string) => void }) {
-  const counts = new Map<string, number>();
-  for (const r of rows) {
-    const c = leadCarrier(r);
-    if (c) counts.set(c, (counts.get(c) ?? 0) + 1);
-  }
-  if (counts.size === 0) return null;
-  const list = [...counts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-  const pill = "inline-flex h-10 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors data-[on=true]:text-white";
+export function CarrierFilterBar({ counts, value, onChange }: {
+  counts: ReadonlyMap<string,number>; value: string; onChange: (carrier: string) => void;
+}) {
+  const list = [...counts.entries()].filter(([name]) => !!name).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const pill = "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold motion-safe:transition-colors disabled:opacity-50 data-[on=true]:text-primary-foreground";
   return (
     <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by carrier" data-testid="carrier-filter">
       <button type="button" data-on={value === ""} aria-pressed={value === ""} onClick={() => onChange("")}
         className={cn(pill, "border-border bg-background hover:bg-muted data-[on=true]:border-primary data-[on=true]:bg-primary")}>
-        Every carrier <span className="tabular-nums opacity-80">{rows.length.toLocaleString()}</span>
+        Every carrier <span className="tabular-nums opacity-80">{(counts.get("") ?? 0).toLocaleString()}</span>
       </button>
       {list.map(([carrier, n]) => {
         const tone = carrierTone(carrier);
         return (
-          <button key={carrier} type="button" data-on={value === carrier} aria-pressed={value === carrier} onClick={() => onChange(value === carrier ? "" : carrier)}
+          <button key={carrier} type="button" disabled={!n && value !== carrier} data-on={value === carrier} aria-pressed={value === carrier} onClick={() => onChange(value === carrier ? "" : carrier)}
             className={cn(pill, "bg-background hover:bg-muted", tone.badge, tone.pill)}>
             {carrier} <span className="tabular-nums opacity-80">{n.toLocaleString()}</span>
           </button>

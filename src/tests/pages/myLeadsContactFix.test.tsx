@@ -21,7 +21,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (fn: string, args?: Record<string, unknown>) => {
       if (fn === "galaxy_my_dialer_leads") return Promise.resolve({ data: { ok: true, fresh: true, campaigns: [{ id: "X", on: true }] }, error: null });
-      if (fn === "my_lead_bundles") return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null });
+      if (fn === "my_lead_list") return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null });
       if (fn === "my_lead_reveal_phone") {
         db.reveals.push(String(args?.p_item));
         const row = db.leads.find((l) => l.item_id === args?.p_item);

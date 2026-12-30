@@ -5,7 +5,7 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
-import { isSamEmail } from "@/lib/samOnly";
+import { isDialerOwner } from "@/lib/samOnly";
 import { loadOwnerDialerFloor, OWNER_DIALER_FLOOR_KEY } from "@/lib/galaxyDialerQueries";
 import { VeteransPickupReport } from "@/components/dialer/VeteransPickupReport";
 import { DialerSalesCard } from "@/components/dialer/DialerSalesCard";
@@ -45,8 +45,8 @@ function Delta({ today, base }: { today: number; base: number }) {
  * Sam, 2026-12-09: "Make the analytics flawless ... Break that down, why that happened, what occurred, what was different."
  */
 export default function GalaxyDialerAnalytics() {
-  const { user } = useAuth();
-  const showPickup = isSamEmail(user?.email);
+  const { user, isAdmin } = useAuth();
+  const showPickup = isDialerOwner(user?.id, isAdmin);
   const pickup = useQuery({
     queryKey: OWNER_DIALER_FLOOR_KEY,
     queryFn: loadOwnerDialerFloor,

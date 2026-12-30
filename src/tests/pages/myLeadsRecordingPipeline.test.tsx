@@ -39,7 +39,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         if (db.attachment === "empty") return Promise.resolve({ data: null, error: null });
       }
       db.calls.push({ fn, args: args ?? {} });
-      if (fn === "my_lead_bundles") return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null });
+      if (fn === "my_lead_list") return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null });
       if (fn === "my_lead_reveal_phone") return Promise.resolve({ data: { phone: "6025550101" }, error: null });
       if (fn === "my_lead_source_history") return Promise.resolve({ data: [{ observation_id: "observation-1", policy_number: "TEST-ONLY-1", carrier: "Synthetic Carrier", ownership_claim: "supplier_reported", supplier_amount: 100, amount_cadence: "unknown" }, { observation_id: "observation-2", policy_number: "TEST-ONLY-2", carrier: "Synthetic Carrier", ownership_claim: "supplier_reported" }], error: null });
       if (fn === "my_lead_to_pipeline") return Promise.resolve({ data: { client_id: "c-1", created: true }, error: null });

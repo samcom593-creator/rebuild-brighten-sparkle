@@ -70,6 +70,9 @@ async function logClientError(scope: "query" | "mutation", key: string, error: u
           try { return JSON.stringify(error).slice(0, 500); } catch { return String(error); }
         })();
     if (isExpectedRefusal(message)) return;
+    // The result gate returns a client name and item ID for the card to navigate to.
+    // Keep that response on the card, including when it is repeated in an Error stack.
+    if (/^(?:[A-Za-z0-9_]{1,12} \| )?Log a result for /i.test(message.trimStart())) return;
     const stack = error instanceof Error ? error.stack : undefined;
     const { supabase } = await import("@/integrations/supabase/client");
     // function_errors is not anon-writable (RLS). On public pages (hall-of-fame,

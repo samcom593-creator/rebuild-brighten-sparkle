@@ -30,7 +30,7 @@ export function ProductionMixChart({ rows, hidden = false }: {
   const total = ranked.reduce((sum, row) => sum + row.ap, 0);
   return (
     <div className="production-mix-chart">
-      <p className="production-chart-caption">ALP by hierarchy · same selected dates</p>
+      <p className="production-chart-caption">Annual premium by agency, same dates</p>
       <div className="production-mix-chart__columns" aria-hidden="true"><span>Rank / hierarchy</span><span>ALP / share</span></div>
       <ul aria-label="Production by hierarchy chart" className="production-mix-chart__rows">
         {ranked.map((row) => {

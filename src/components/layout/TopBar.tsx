@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { HelpCircle, Home, Menu, Moon, Star, Sun } from "lucide-react";
+import { HelpCircle, Home, Menu, Star } from "lucide-react";
 // 2026-08-23 light/dark wave: this file used to import useTheme from
 // "next-themes". No <ThemeProvider> is mounted anywhere in this app, and
 // next-themes' hook falls back to a stub context when the provider is absent
@@ -34,7 +34,8 @@ import { supabase } from "@/integrations/supabase/client";
 export function TopBar() {
   const { pathname, search } = useLocation();
   const { user } = useAuth();
-  const { theme, setTheme } = useTheme();
+  // Light mode retired 2026-12-08 (Sam: one look, the money board's). The hook keeps <html> on dark.
+  useTheme();
   const { toggleSidebar } = useSidebarState();
   const favorites = useFavoriteRoutes((state) => state.favorites);
   const toggleFavorite = useFavoriteRoutes((state) => state.toggleFavorite);
@@ -63,7 +64,6 @@ export function TopBar() {
   const firstName = name.split(/\s+/)[0] || "there";
   const initials = (name || user?.email || "U").split(/[\s@]/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
   const crumbs = agentCloudBreadcrumb(pathname, search);
-  const isDark = theme === "dark";
 
   return (
     <header className="galaxy-topbar sticky top-0 z-40 hidden h-[60px] items-center justify-between border-b border-border bg-background px-5 lg:flex">
@@ -107,9 +107,6 @@ export function TopBar() {
         <NotificationBell className="h-11 w-11 text-muted-foreground [&>svg]:h-5 [&>svg]:w-5" />
         <Button asChild variant="ghost" size="icon" aria-label="Open support desk" className="h-11 w-11 text-muted-foreground hover:bg-accent hover:text-foreground">
           <Link to="/dashboard/help?tab=desk" aria-label="Open support desk"><HelpCircle className="h-5 w-5" /></Link>
-        </Button>
-        <Button variant="ghost" size="icon" className="h-11 w-11 text-muted-foreground hover:bg-accent hover:text-foreground" onClick={() => setTheme(isDark ? "light" : "dark")} aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}>
-          {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
         </Button>
         <SoundToggle />
         <RolePreviewMenu />

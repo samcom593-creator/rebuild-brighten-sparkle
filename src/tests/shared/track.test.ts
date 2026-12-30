@@ -304,4 +304,24 @@ describe("initTelemetry — flush on page lifecycle", () => {
 
     expect(beaconCarried("last_event")).toBe(true);
   });
+
+  it("marks rows from an automated browser so the funnel views can leave them out", async () => {
+    const userAgentSent = async (webdriver: boolean) => {
+      mockInsert.mockClear();
+      vi.useFakeTimers();
+      Object.defineProperty(navigator, "webdriver", { value: webdriver, configurable: true });
+      const { track } = await freshTrack();
+      track("apply_start");
+      vi.advanceTimersByTime(5000);
+      vi.useRealTimers();
+      await vi.waitFor(() => expect(mockInsert).toHaveBeenCalled());
+      return mockInsert.mock.calls[0][0][0].user_agent as string;
+    };
+    try {
+      expect(await userAgentSent(true)).toBe(`${navigator.userAgent} HeadlessAutomation`);
+      expect(await userAgentSent(false)).toBe(navigator.userAgent);
+    } finally {
+      Reflect.deleteProperty(navigator, "webdriver");
+    }
+  });
 });

@@ -69,7 +69,7 @@ interface AgentInfo {
 const SEVERITY_META: Record<string, { label: string; color: string; icon: any }> = {
   warning: { label: "Warning", color: "bg-amber-500/20 text-amber-400 border-amber-500/30", icon: AlertTriangle },
   critical: { label: "Critical", color: "bg-red-500/20 text-red-400 border-red-500/30", icon: Flame },
-  abandoned: { label: "Abandoned", color: "bg-gray-500/30 text-muted-foreground border-gray-500/40", icon: UserX },
+  abandoned: { label: "Abandoned", color: "bg-muted/60 text-muted-foreground border-border", icon: UserX },
 };
 
 const REASON_LABEL: Record<string, string> = {
@@ -425,7 +425,7 @@ export default function InactiveAgents({
       eyebrow="Admin · Recovery"
       eyebrowIcon={<UserX className="h-3 w-3" />}
       title="Inactive Agent Recovery"
-      subtitle="Review recorded activity, contact agents, and record recovery outcomes. Use the agent profile for manager or account changes."
+      subtitle="Review activity, contact agents, record outcomes."
       actions={scanButton}
     />
   );

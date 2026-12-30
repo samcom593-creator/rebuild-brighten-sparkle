@@ -16,6 +16,7 @@ interface CanonicalHireInput {
   instagramHandle?: string | null;
   managerId?: string | null;
   sourceApplicationId?: string | null;
+  startDate?: string;
   /** WP5 (2026-11-10): the stated reason a licensed hire has no NPN yet. With it the hire goes through (add-agent records
    *  it on the agent); without it a licensed hire still needs a 5-10 digit NPN. */
   npnMissingReason?: string | null;
@@ -91,6 +92,7 @@ export async function createCanonicalHire(input: CanonicalHireInput): Promise<Hi
       // hires enter the onboarding curriculum and contracting workflow.
       hasTrainingCourse: true,
       sourceApplicationId: input.sourceApplicationId || undefined,
+      startDate: input.startDate,
       npnMissingReason: npnMissingReason || undefined,
     },
   });
@@ -106,7 +108,7 @@ export async function createCanonicalHire(input: CanonicalHireInput): Promise<Hi
 
 export async function promoteApplicationToAgent(
   applicationId: string,
-  options: { managerId?: string | null; npn?: string | null } = {},
+  options: { managerId?: string | null; npn?: string | null; startDate?: string } = {},
 ): Promise<HireReceipt> {
   const { data: app, error } = await supabase
     .from("applications")
@@ -128,5 +130,23 @@ export async function promoteApplicationToAgent(
     instagramHandle: app.instagram_handle,
     managerId: options.managerId || app.assigned_agent_id,
     sourceApplicationId: app.id,
+    startDate: options.startDate,
   });
+}
+
+/** Use the same Phoenix business date as recruiting and the Sunday reminder. */
+export function nextPhoenixMonday(now = new Date()): string {
+  const localDate = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Phoenix", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(now);
+  const monday = new Date(`${localDate}T00:00:00Z`);
+  monday.setUTCDate(monday.getUTCDate() + ((8 - monday.getUTCDay()) % 7 || 7));
+  return monday.toISOString().slice(0, 10);
+}
+
+export async function confirmHireStart(agentId: string, startDate: string): Promise<void> {
+  const { error } = await supabase.rpc("set_expected_start", {
+    p_agent_id: agentId, p_expected_start_on: startDate, p_status: "confirmed",
+  });
+  if (error) throw new Error(error.message);
 }

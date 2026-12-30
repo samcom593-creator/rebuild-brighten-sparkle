@@ -1,6 +1,6 @@
-import { Suspense, lazy, useEffect, useLayoutEffect, useState } from "react";
+import { Suspense, lazy, useEffect, useLayoutEffect } from "react";
 import { APEX_BRAND } from "@/config/brand";
-import { Outlet, useMatch } from "react-router-dom";
+import { Outlet, useLocation, useMatch } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { SessionClockBanner } from "@/components/SessionClockBanner";
@@ -8,6 +8,7 @@ import { SidebarLayout } from "./SidebarLayout";
 import { PushNotificationPrompt } from "./PushNotificationPrompt";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { ComponentErrorBoundary } from "@/components/ComponentErrorBoundary";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { PageSkeleton } from "@/components/ui/page-skeleton";
 import { CommandPalette } from "@/components/command/CommandPalette";
 import { CelebrationProvider } from "@/components/celebrations/CelebrationProvider";
@@ -16,16 +17,16 @@ import { CelebrationProvider } from "@/components/celebrations/CelebrationProvid
 // channel/read/removeChannel counts; mounting the hire stream inside it changed
 // them (and its agents reads) and turned Verify core red on a2327d37.
 import { HireCelebrationProvider } from "@/components/celebrations/HireCelebrationProvider";
+import { ShareCelebrationProvider } from "@/components/celebrations/ShareCelebrationProvider";
 import { ProductionDemoProvider } from "@/components/demo/ProductionDemoProvider";
 import { RequireProfilePicture } from "@/components/profile/RequireProfilePicture";
 import { AgentCloudSetupChecklist } from "@/components/layout/AgentCloudSetupChecklist";
-import { DealMeteor } from "@/components/celebrations/DealMeteor";
 import { OfflineSyncStatus } from "@/components/layout/OfflineSyncStatus";
 // WAVE C1 · AskApex AI assistant docked bottom-right on every dashboard route.
 // Lazy to keep landing chunk clean.
 const PriorityBanner = lazy(() => import("@/pages/OwnerPriority").then(m => ({ default: m.PriorityBanner })));
-const DailyProductionSpotlight = lazy(() => import("@/components/celebrations/DailyProductionSpotlight").then(module => ({ default: module.DailyProductionSpotlight })));
-const DailyCloserIntro = lazy(() => import("@/components/celebrations/DailyCloserIntro"));
+const HypeBar = lazy(() => import("@/components/celebrations/HypeBar"));
+const MorningCheckin = lazy(() => import("@/components/celebrations/MorningCheckin"));
 const AskApex = lazy(() => import("@/components/ai/AskApex").then((m) => ({ default: m.AskApex })));
 // wave-18 (2026-06-04): TooltipProvider lives here, not in App.tsx. Every
 // dashboard component that mounts a <Tooltip> is rendered under this shell,
@@ -63,25 +64,6 @@ function InnerPageLoader() {
   return <PageSkeleton />;
 }
 
-function StartupProductionSpotlight() {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    // Let the destination page and its critical requests start before the
-    // once-a-day recap downloads and fetches its own data.
-    const timer = window.setTimeout(() => setReady(true), 600);
-    return () => window.clearTimeout(timer);
-  }, []);
-  if (!ready) return null;
-
-  return (
-    <ComponentErrorBoundary name="daily-production-spotlight">
-      <Suspense fallback={null}>
-        <DailyProductionSpotlight fallback={<DailyCloserIntro />} />
-      </Suspense>
-    </ComponentErrorBoundary>
-  );
-}
-
 /**
  * Authenticated shell that wraps all protected routes.
  * - Mounts the sidebar ONCE at the route level
@@ -114,6 +96,7 @@ function useRetryReadsAfterSessionRefresh() {
 
 export function AuthenticatedShell() {
   const profile = useMatch("/dashboard/profile");
+  const { pathname } = useLocation();
   useRetryReadsAfterSessionRefresh();
   // Default tab title for every signed-in page. Without it, any /dashboard/*
   // page that doesn't call usePageTitle kept index.html's public recruiting
@@ -134,25 +117,28 @@ export function AuthenticatedShell() {
         <ConfirmProvider>
           <ProductionDemoProvider>
           <SidebarLayout showPhoneBanner={true}>
+            <ComponentErrorBoundary name="hype-bar"><Suspense fallback={null}><HypeBar /></Suspense></ComponentErrorBoundary>
             <SessionClockBanner />
-            <Suspense fallback={null}><PriorityBanner /></Suspense>
+            <ErrorBoundary silent><Suspense fallback={null}><PriorityBanner /></Suspense></ErrorBoundary>
             <OfflineSyncStatus />
             <CelebrationProvider />
-            <DealMeteor />
             <HireCelebrationProvider />
+            <ShareCelebrationProvider />
             <CommandPalette />
             <PushNotificationPrompt />
             {profile && <RequireProfilePicture />}
             <AgentCloudSetupChecklist />
-            <ComponentErrorBoundary name="page-content">
+            <ComponentErrorBoundary name="page-content" resetKey={pathname}>
               <Suspense fallback={<InnerPageLoader />}>
                 <Outlet />
               </Suspense>
             </ComponentErrorBoundary>
-            <StartupProductionSpotlight />
-            <Suspense fallback={null}>
-              <AskApex />
-            </Suspense>
+            <ComponentErrorBoundary name="morning-checkin"><Suspense fallback={null}><MorningCheckin /></Suspense></ComponentErrorBoundary>
+            <ErrorBoundary silent>
+              <Suspense fallback={null}>
+                <AskApex />
+              </Suspense>
+            </ErrorBoundary>
           </SidebarLayout>
           </ProductionDemoProvider>
         </ConfirmProvider>

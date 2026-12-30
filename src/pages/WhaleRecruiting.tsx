@@ -175,7 +175,7 @@ export default function WhaleRecruiting() {
         eyebrow="Agency · Recruiting"
         eyebrowIcon={<Crown className="h-3 w-3" />}
         title="Whale Recruiting"
-        subtitle="High-value recruits in your pipeline — where they are, who to chase, what's next."
+        subtitle="High-value recruits in your pipeline."
         accent="primary"
       />
 
@@ -259,7 +259,7 @@ const HEAT_RANK: Record<Heat, number> = { hot: 3, warm: 2, cool: 1, cold: 0 };
 const HEAT_DOT: Record<Heat, string> = {
   hot:  "bg-rose-500",
   warm: "bg-amber-500",
-  cool: "bg-slate-400",
+  cool: "bg-muted-foreground/50",
   cold: "bg-slate-300",
 };
 

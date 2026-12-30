@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { Input } from "@/components/ui/input";
 import { supabase } from "@/integrations/supabase/client";
-import { formatPhoneDisplay } from "@/lib/phone";
+import { contactLinkProps, formatPhoneDisplay, phoneHref } from "@/lib/phone";
 import { ledgerDealKeys } from "@/lib/commissionLedger";
 import { useAuth } from "@/hooks/useAuth";
 
@@ -21,7 +21,7 @@ const outcomes = {
 };
 type Case = {
   id: string; intent: keyof typeof labels; first_name: string | null; email: string | null;
-  phone: string | null; state: string | null; reason: string | null; status: keyof typeof outcomes;
+  phone: string | null; book_invitation?: boolean; preferred_callback?: string | null; state: string | null; reason: string | null; status: keyof typeof outcomes;
   source: "callback" | "calendly" | "deal";
   deal_id: string | null; evidence: string | null; evidence_at: string | null; due_at: string;
   booking: { scheduled_at: string; canceled_at: string | null; no_show: boolean } | null;
@@ -63,7 +63,7 @@ function localInput(iso: string) {
   return new Date(time.getTime() - time.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 }
 
-const filters = { all: "All open", due: "Due now", booked: "Upcoming bookings", verify: "Verify with carrier", team: "Overdue through me" } as const;
+const filters = { all: "All open", policy: "Policy reviews", book: "Book callbacks", due: "Due now", booked: "Upcoming bookings", verify: "Verify with carrier", team: "Overdue through me" } as const;
 type Filter = keyof typeof filters;
 
 function upcoming(item: Case, now: number) {
@@ -74,8 +74,30 @@ function dueNow(item: Case, now: number) {
   return Date.parse(item.due_at) <= now && !upcoming(item, now);
 }
 
+// Notes the one-tap buttons write. They record a call to the client, so they never count as the carrier check.
+const callNotes = {
+  no_answer: "Called, no answer.",
+  reached: "Reached the client by phone.",
+  fixed_deal: "Client fixed it on the call. Waiting on the carrier to confirm.",
+  fixed: "Handled on the call.",
+} as const;
+const CALL_NOTES: ReadonlySet<string> = new Set(Object.values(callNotes));
+
 function needsCarrier(item: Case) {
-  return item.source === "deal" && !item.evidence_at;
+  return item.source === "deal" && (!item.evidence_at || CALL_NOTES.has(item.evidence ?? ""));
+}
+
+// One tap after a call (Sam, 2026-12-23: 118 cases were opened and none was ever touched because every
+// update needed a typed note and a date). A deal case is never called fixed here: the carrier confirms that.
+type QuickOutcome = "reached" | "no_answer" | "fixed";
+const DAY_MS = 86_400_000;
+function quickOutcome(item: Pick<Case, "status" | "source">, kind: QuickOutcome, now = Date.now()) {
+  const due = (days: number) => new Date(now + days * DAY_MS).toISOString();
+  if (kind === "no_answer") return { status: item.status, evidence: callNotes.no_answer, due_at: due(1) };
+  if (kind === "reached") return { status: "waiting_client" as const, evidence: callNotes.reached, due_at: due(2) };
+  return item.source === "deal"
+    ? { status: "waiting_carrier" as const, evidence: callNotes.fixed_deal, due_at: due(3) }
+    : { status: "resolved" as const, evidence: callNotes.fixed, due_at: due(0) };
 }
 
 function compareCases(left: Case, right: Case, now: number) {
@@ -86,7 +108,8 @@ export default function ClientServiceWorklist() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const [editing, setEditing] = useState<string>();
-  const [filter, setFilter] = useState<Filter>("all");
+  const [params] = useSearchParams();
+  const [filter, setFilter] = useState<Filter>(params.get("intent") === "book" ? "book" : params.get("intent") === "policy" ? "policy" : "all");
   const queryKey = ["client-service-worklist", user?.id];
   const queue = useQuery({ queryKey, enabled: Boolean(user?.id), queryFn: loadWorklist });
   const mutation = useMutation({
@@ -112,12 +135,16 @@ export default function ClientServiceWorklist() {
   const oversight = queue.data?.oversight;
   const counts = {
     all: cases.length,
+    book: cases.filter((item) => item.book_invitation).length,
+    policy: cases.filter((item) => item.intent === "policy").length,
     due: cases.filter((item) => dueNow(item, now)).length,
     booked: cases.filter((item) => upcoming(item, now)).length,
     verify: cases.filter(needsCarrier).length + deals.length,
     team: oversight?.total ?? 0,
   };
   const visibleCases = cases.filter((item) => {
+    if (filter === "book") return item.book_invitation;
+    if (filter === "policy") return item.intent === "policy";
     if (filter === "due") return dueNow(item, now);
     if (filter === "booked") return upcoming(item, now);
     if (filter === "verify") return needsCarrier(item);
@@ -174,7 +201,9 @@ export default function ClientServiceWorklist() {
               <p className="text-sm text-muted-foreground">{labels[item.intent]} · {outcomes[item.status]} · Due {new Date(item.due_at).toLocaleString()}</p>
               {needsCarrier(item) && <p className="text-sm font-medium">Confirm the status and deadline with the carrier before client follow-up.</p>}
               {item.reason && reasons[item.reason] && <p className="text-sm font-medium">{reasons[item.reason]}</p>}
-              <p className="text-sm">{[item.state, item.email, item.phone && formatPhoneDisplay(item.phone)].filter(Boolean).join(" · ")}</p>
+              <p className="text-sm">{[item.state, item.email].filter(Boolean).join(" · ")}</p>
+              {item.phone && phoneHref(item.phone) && <a className="inline-flex min-h-10 items-center underline" href={phoneHref(item.phone)!} {...contactLinkProps(phoneHref(item.phone))}>Call {formatPhoneDisplay(item.phone)}</a>}
+              {item.preferred_callback && <p className="text-sm">Preferred time · {item.preferred_callback} (client’s local time)</p>}
               {item.booking && <p className="text-sm">{item.booking.canceled_at ? "Canceled" : item.booking.no_show ? "No-show" : "Booked"} · {new Date(item.booking.scheduled_at).toLocaleString()}</p>}
               {item.evidence && <p className="text-sm"><span className="font-medium">Latest case note</span> · {item.evidence}</p>}
               {item.deal_id && queue.data.dealLinks[item.deal_id] && <Link
@@ -194,9 +223,17 @@ export default function ClientServiceWorklist() {
                     <Button type="button" variant="outline" onClick={() => setEditing(undefined)}>Cancel edit</Button>
                   </div>
                 </form>
-                : <div><Button type="button" variant="outline" onClick={() => setEditing(item.id)}>
-                  {needsCarrier(item) ? "Record carrier check" : "Update case"}
-                </Button></div>}
+                : <div className="flex flex-wrap gap-2" role="group" aria-label={`After the call: ${item.first_name || labels[item.intent]}`}>
+                  {(["reached", "no_answer", "fixed"] as const).map((kind) => (
+                    <Button key={kind} type="button" variant={kind === "reached" ? "default" : "outline"} className="h-11" disabled={mutation.isPending}
+                      onClick={() => mutation.mutate({ action: "update", id: item.id, ...quickOutcome(item, kind) })}>
+                      {kind === "reached" ? "Reached" : kind === "no_answer" ? "No answer" : "Fixed"}
+                    </Button>
+                  ))}
+                  <Button type="button" variant="outline" className="h-11" onClick={() => setEditing(item.id)}>
+                    {needsCarrier(item) ? "Record carrier check" : "Update case"}
+                  </Button>
+                </div>}
             </article>
           ))}
         </section>}

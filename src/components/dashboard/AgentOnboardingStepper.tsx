@@ -1,3 +1,4 @@
+import { hasWatchedOnboardingVideo, ONBOARDING_VIDEO } from "@/lib/onboardingMedia";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -28,7 +29,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { toast } from "sonner";
 import { COMPANY_HUB } from "@/components/recruiting/SlackJoinCard";
-import { SCHEDULING_LINKS, ONBOARDING_CONTACT } from "@/lib/apexConfig";
+import { ONBOARDING_CONTACT } from "@/lib/apexConfig";
 import { TRAINING_ROUTES } from "@/lib/trainingRoutes";
 import { cn } from "@/lib/utils";
 import { useRealtimeTable } from "@/shared/realtime/useRealtimeTable";
@@ -185,13 +186,13 @@ function buildCompleteLaunchSteps(
     },
     {
       key: "call",
-      label: "Book your onboarding call",
+      label: "Watch your onboarding video",
       detail: callBooked
         ? "Your onboarding call is on the calendar."
-        : "Book the 30-minute fast-track call so contracting, training, and launch ownership are clear.",
-      status: callBooked ? "complete" : licensed ? "available" : "locked",
-      action_label: callBooked || !licensed ? null : "Book your onboarding call",
-      action_url: callBooked || !licensed ? null : SCHEDULING_LINKS.onboarding,
+        : "Five minutes: where to sign in, when to show up, your first week and where the training lives.",
+      status: callBooked || hasWatchedOnboardingVideo() ? "complete" : licensed ? "available" : "locked",
+      action_label: callBooked || !licensed ? null : "Watch the video",
+      action_url: callBooked || !licensed ? null : ONBOARDING_VIDEO.path,
     },
     {
       key: "carriers",
@@ -207,15 +208,15 @@ function buildCompleteLaunchSteps(
     {
       key: "training",
       label: "Complete every onboarding module",
-      detail: training?.detail ?? `Finish the ${BRAND.shortName}, script, objections, ReadyMode, pipeline, deal-posting, and underwriting modules.`,
+      detail: training?.detail ?? `Finish the ${BRAND.shortName}, script, objections, dialer, pipeline, deal-posting, and underwriting modules.`,
       status: training?.status === "complete" ? "complete" : licensed ? "available" : "locked",
       action_label: training?.status === "complete" || !licensed ? null : "Resume training",
       action_url: training?.status === "complete" || !licensed ? null : TRAINING_ROUTES.fieldCourse,
     },
     {
       key: "dialer",
-      label: "Get ReadyMode field-ready",
-      detail: dialer?.status === "complete" ? dialer.detail : "Open My Leads on Day 1. Your manager can help with your first calling block and ReadyMode setup.",
+      label: "Get dialer-ready",
+      detail: dialer?.status === "complete" ? "Dialer access is confirmed." : "Open My Leads on Day 1. Your manager switches on your Galaxy Dialer seat and can help with your first calling block.",
       status: completeOrAvailable(dialer?.status === "complete"),
       action_label: dialer?.status === "complete" ? null : "Open My Leads",
       action_url: dialer?.status === "complete" ? null : "/dashboard/my-leads",
@@ -367,8 +368,6 @@ export function AgentOnboardingStepper({ agentId }: { agentId: string }) {
     );
   }
 
-  const completedSteps = steps.filter((step) => step.status === "complete").length;
-  const progressPercent = steps.length ? Math.round((completedSteps / steps.length) * 100) : 0;
   const nextStep = steps.find((step) => step.status === "current") ?? null;
   const nextExternal = Boolean(nextStep?.action_url && /^https?:\/\//.test(nextStep.action_url));
 
@@ -378,18 +377,11 @@ export function AgentOnboardingStepper({ agentId }: { agentId: string }) {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-primary">Your complete {BRAND.platformName} launch roadmap</p>
-            <h2 className="mt-1 text-xl font-bold">Nothing skipped. You always know what happens next.</h2>
+            <h2 className="mt-1 text-xl font-bold">Your next steps</h2>
             <p className="mt-1 text-sm text-muted-foreground">
-              {query.data.path === "licensed" ? "Licensed fast track" : "Licensing fast track"} · {completedSteps} of {steps.length} verified milestones complete
+              {query.data.path === "licensed" ? "Licensed fast track" : "Licensing fast track"}
             </p>
           </div>
-          <div className="min-w-28 text-left sm:text-right">
-            <p className="text-2xl font-bold tabular-nums text-primary">{progressPercent}%</p>
-            <p className="text-xs text-muted-foreground">launch progress</p>
-          </div>
-        </div>
-        <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted" aria-label={`${progressPercent}% complete`}>
-          <div className="h-full rounded-full bg-primary transition-[width] duration-200" style={{ width: `${progressPercent}%` }} />
         </div>
       </div>
 

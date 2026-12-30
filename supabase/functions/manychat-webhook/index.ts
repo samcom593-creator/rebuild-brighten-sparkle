@@ -48,6 +48,10 @@ const PARTNER_URL    = "https://kingofsales-brand.vercel.app/#f-collab";
 import { describeNtfyRefusal } from "../_shared/ntfy-post.ts";
 import { AGENT_SUPPORT_RE, BOT_CHECK_RE, LANE_REPLIES, NEED_HELP_RE, VENDOR_RE, WINBACK_RE } from "../_shared/brain-lanes.ts";
 import { escapeLikePattern } from "../_shared/like-escape.ts";
+// apex-financial.org registration ends 2027-01-10; the reply must name the live domain.
+// URLs in Shorts comments are not tappable (support.google.com/youtube/answer/13748639) and
+// youtube-comments posts this on Shorts too, so it also points at the channel's profile link.
+const YOUTUBE_ASK_REPLY = "apply here and i\u2019ll get you going 📩 https://galaxyfinancial.org/apply (on shorts, tap my name, then \"Apply to work with me\")";
 
 const NTFY_TOPIC = "https://ntfy.sh/sams-agent-yrkv9kbqp9e987nb";
 
@@ -97,7 +101,7 @@ async function emailProspect(to: string, lane: Lane, link: string, handle: strin
       body: JSON.stringify({
         from: "Sam James <alerts@galaxyfinancial.org>", reply_to: "info@kingofsales.net", to: [to],
         subject: subject[lane],
-        text: `yo${handle ? ` ${handle.replace(/^@/, "")}` : ""}, it's sam from ig.\n\n${line[lane]}\n${link}\n\nif something's not clear just reply here or dm me.\n\nsam`,
+        text: `yo${handle ? ` ${handle.replace(/^@/, "")}` : ""}, it's sam.\n\n${line[lane]}\n${link}\n\nif something's not clear just reply here or dm me.\n\nsam`,
       }),
     });
     const j = await r.json().catch(() => ({}));
@@ -775,7 +779,8 @@ function faqReply(text: string, st: ReturnType<typeof threadState>, rawSource: s
 // messages I want this to respond to... I can't waste my time even opening a
 // message like that." Handles come from system_settings.social_* (no redeploy
 // to change one), with the known ones as fallbacks.
-const SOCIAL_DEFAULTS: Record<string, string> = { instagram: "@sell4daddy", tiktok: "@sellfordaddy", youtube: "https://youtube.com/@sell4daddy", website: "https://sell4daddy.com", email: "info@kingofsales.net" };
+// No Instagram default: both accounts are disabled (Dec 2026). Never hand out an Instagram handle.
+const SOCIAL_DEFAULTS: Record<string, string> = { tiktok: "@sellfordaddy", youtube: "https://youtube.com/@sell4daddy", website: "https://sell4daddy.com", email: "info@kingofsales.net" };
 async function socialsReply(text: string): Promise<string | null> {
   const t = text.toLowerCase();
   const asks = /\b(your|ur|u|you|got a|have a|whats|what's|what is|add|follow|send me)\b/.test(t) || /\?/.test(t) || /^\s*(snap(chat)?|tik\s?tok|youtube|yt|insta(gram)?|ig|email|website)\W*$/.test(t);
@@ -796,10 +801,10 @@ async function socialsReply(text: string): Promise<string | null> {
   const { data } = await supabase.from("system_settings").select("key,value").like("key", "social_%");
   const map: Record<string, string> = { ...SOCIAL_DEFAULTS };
   for (const r of (data ?? []) as Array<{ key: string; value: string }>) { const v = String(r.value ?? "").trim().replace(/^"|"$/g, ""); if (v) map[r.key.replace("social_", "")] = v; }
-  if (which === "snapchat") return map.snapchat ? `snap's ${map.snapchat} 👻` : `i'm barely on snap, hit me on ig, i'm on there all day: ${map.instagram}`;
+  if (which === "snapchat") return map.snapchat ? `snap's ${map.snapchat} 👻` : `i'm barely on snap. tiktok's ${map.tiktok}`;
   if (which === "tiktok") return `tiktok's ${map.tiktok}`;
   if (which === "youtube") return `youtube's ${map.youtube}`;
-  if (which === "instagram") return `ig's ${map.instagram}`;
+  if (which === "instagram") return `ig's down right now. tiktok's ${map.tiktok}`;
   if (which === "email") return `${map.email}`;
   return `everything's on here: ${map.website}`;
 }
@@ -1273,6 +1278,9 @@ Deno.serve(async (req) => {
   if (channel === "comment" && decision.auto_reply && !decision.public_reply) decision.public_reply = ["sent you a message 🙏", "just messaged you", "check your messages 🙏"][text.length % 3];
   if (channel === "comment" && !decision.public_reply && decision.intent !== "spam") { decision.public_reply = commentFlavor(text) || null; decision.auto_reply = null; }
   if (channel === "story" && !decision.auto_reply && decision.intent !== "spam") { decision.auto_reply = "🔥"; decision.reply_path = "props"; }
+  // 2026-12-09: the pointer used to say "dm me 'apex' on ig @sell4daddy". That account is
+  // disabled (Dec 2026), so every hand-raiser was sent to a dead inbox. YouTube now points
+  // at the apply page, the one door that is open.
   // YouTube has no DM API: anything with intent gets a public pointer to the one
   // place the conversation can continue; props get the 🔥; nothing else is posted.
   if (channel === "youtube_comment" || channel === "tiktok_comment") {
@@ -1283,7 +1291,7 @@ Deno.serve(async (req) => {
     const ask = /\?|\b(how|put me on|link|info|dm|apex|join|team|mentor\w*|coach\w*|sign me up|i want|i need|tryna|let me|plug|tap in|price|cost|how much|curious|what (you|u) (do|did)|what do you do|teach me|show me|where do i|i wanna|help me)\b/i.test(text);
     const hater = /\b(stupid|idiot|dumb|dumbass|clown|loser|broke|fake|cap\b|scam|fraud|lame|trash|bum|corny|nobody cares|shut up|weird|cringe)\b/i.test(text);
     const strongIntent = !hater && ["opportunity", "licensed", "licensed_team", "mentorship", "partnership"].includes(decision.intent);
-    if (decision.auto_reply && !decision.public_reply && (strongIntent || (ask && !hater))) decision.public_reply = channel === "tiktok_comment" ? "dm me 'apex' and i'll get you going 📩" : "dm me 'apex' on ig @sell4daddy and i'll get you going 📩";
+    if (decision.auto_reply && !decision.public_reply && (strongIntent || (ask && !hater))) decision.public_reply = channel === "tiktok_comment" ? "dm me 'apex' and i'll get you going 📩" : YOUTUBE_ASK_REPLY;
     // Sam 2026-09-28: "YouTube is just about engagement. If it's a comment you
     // don't know what to say to, give it a fire emoji." Nothing goes unanswered.
     if (!decision.public_reply && decision.intent !== "spam") decision.public_reply = commentFlavor(text) || null;

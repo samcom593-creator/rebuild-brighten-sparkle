@@ -1,3 +1,5 @@
+import { PhoneNumberLink } from "@/components/shared/PhoneNumberLink";
+import { LicenseStatusFilter } from "@/components/shared/LicenseStatusFilter";
 // My Team's one list (OVERHAUL-myteam, 2026-10-31). Sam: "I literally just look at it and it gave me a
 // full headache." The brief: one clear list with stage colour, one next action per row, and no more than
 // four summary numbers.
@@ -50,10 +52,11 @@ import { GrowScoreboard, type ScoreTile } from "@/components/recruiting/GrowScor
 import { OverFiveKBadge } from "@/components/team/OverFiveKBadge";
 import { teamCarrierLine, useTeamCarrierSummary, type TeamCarrierStats } from "@/components/team/AgentCarrierBookPanel";
 import { useFirstStepLinks } from "@/hooks/useFirstStepLinks";
+import { comeBackText } from "@/components/dashboard/DashboardContactActions";
 import { buildFirstStepsText, firstNameOf, firstStepsLinkLines, type FirstStepLinks } from "@/lib/firstStepsLinks";
 import { contactLinkProps, formatPhoneDisplay, isDialablePhone, phoneHref, smsHref } from "@/lib/phone";
 import { firstGrapheme } from "@/lib/personInitials";
-import { carriersWords, ethosEvidenceDetail, ethosWords, instagramUrl, signInWords, soldWords, stateName, type TeamProfile } from "@/lib/teamProfile";
+import { carriersWords, ethosEvidenceDetail, ethosWords, instagramUrl, loginNudge, signInWords, soldWords, stateName, type TeamProfile } from "@/lib/teamProfile";
 import { plural, usdOrNull, type RosterRow } from "@/lib/teamRoster";
 import { TONE_CLASS, teamStepTone, type Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
@@ -202,7 +205,7 @@ export function TeamList({
     }, { replace: true });
   };
   const clearFilters = () => {
-    setParams((prev) => { const next = new URLSearchParams(prev); next.delete("state"); next.delete("ethos"); return next; }, { replace: true });
+    setParams((prev) => { const next = new URLSearchParams(prev); next.delete("state"); next.delete("ethos"); next.delete("license"); return next; }, { replace: true });
     setShown(PAGE);
   };
   const setEthosFilter = (value: TeamFilters["ethos"]) => { setParam("ethos", filters.ethos === value ? null : value); setShown(PAGE); };
@@ -253,11 +256,7 @@ export function TeamList({
             {meetingEnabled ? (
               <>
                 {needsContact && nextCall ? (
-                  <Button asChild className="h-11">
-                    <a href={nextCall} {...contactLinkProps(nextCall)} onClick={() => onOpenPerson(needsContact.row.agent_id)}>
-                      <Phone className="h-4 w-4" aria-hidden /> Call next
-                    </a>
-                  </Button>
+                  <PhoneNumberLink phone={needsContact.row.phone} name={needsContact.row.full_name ?? undefined} onClick={() => onOpenPerson(needsContact.row.agent_id)} />
                 ) : null}
                 <Button type="button" variant="outline" className="h-11" onClick={() => pickList("new_hires")}>
                   <UserRound className="h-4 w-4" aria-hidden /> New hires
@@ -343,6 +342,7 @@ export function TeamList({
           {/* 2026-11-27 (Sam): "filter by state, see who's in Wisconsin." The state list is built from the loaded facts, with
               how many people are in each; the two Ethos chips are the contract Sam reads for first. Off until the facts load. */}
           <div role="group" aria-label="Filter your team" className="flex flex-wrap items-center gap-2">
+            <LicenseStatusFilter value={filters.license ?? "all"} onChange={(value) => { setParam("license", value === "all" ? null : value); setShown(PAGE); }} />
             <Select value={filters.state ?? "all"} onValueChange={(value) => { setParam("state", value === "all" ? null : value); setShown(PAGE); }} disabled={!profileReady && !filters.state}>
               <SelectTrigger className="h-11 w-full bg-card text-[15px] sm:w-64" aria-label="Filter by state">
                 <SelectValue />
@@ -529,8 +529,8 @@ function MemberBubble({ name, tone, className }: { name: string | null; tone: To
 
 /**
  * The facts after the step: when anyone last talked to them (the fact the order runs on), the carrier book,
- * training stage, whose team, the two flags worth knowing, and the phone. The number is last and hidden on a
- * phone, where the Call button dials it and the card shows it; "No phone on file" always shows, because it is
+ * training stage, whose team, and the two flags worth knowing. Phone numbers live in the separate contact
+ * link outside the row button. A missing number is shown there too, because it is
  * why a row offers no call.
  */
 function Facts({ member, todayKey, showUpline, myAgentId, id, carrier }: { member: TeamMember; todayKey: string; showUpline: boolean; myAgentId: string | null; id: string; carrier?: TeamCarrierStats }) {
@@ -543,11 +543,12 @@ function Facts({ member, todayKey, showUpline, myAgentId, id, carrier }: { membe
   const training = trainingStageWords(facts);
   if (training) parts.push({ key: "training", text: training });
   if (showUpline && row.manager_name && row.manager_id !== myAgentId) parts.push({ key: "upline", text: `Upline ${row.manager_name}` });
+  const away = row.status === "active" ? loginNudge(member.profile) : null;
+  // No login / never signed in already read on the second line; only the days-away fact is new here.
+  if (away && away.days !== null) parts.push({ key: "login", text: away.text, className: cn("font-semibold", TONE_CLASS.warm.text) });
   if (facts && !facts.access.has_login && row.status === "active") parts.push({ key: "login", text: "No login yet", className: cn("font-semibold", TONE_CLASS.warm.text) });
   if (row.free_leads_qualified && row.status === "active") parts.push({ key: "free-leads", text: "Free leads", className: cn("font-semibold", TONE_CLASS.good.text) });
-  const phone = formatPhoneDisplay(row.phone);
-  if (phone) parts.push({ key: "phone", text: phone, className: "whitespace-nowrap tabular-nums", wideOnly: true });
-  else if (row.status === "active" && row.is_sync_only !== true) parts.push({ key: "no-phone", text: "No phone on file" });
+  // The phone number is a separate link outside the row-opening button.
   // Rendered even when empty, so the row's aria-describedby never names a missing element.
   if (parts.length === 0) return <span id={id} hidden />;
   return (
@@ -706,6 +707,7 @@ function RowActions({ member, name, isMe, meetingEnabled, onOpen, onMarkTalked, 
   const theirs = onTeam(row) && !isMe;
   const call = theirs ? phoneHref(row.phone) : null;
   const text = call ? smsHref(row.phone) : null;
+  const loginText = call && row.status === "active" && loginNudge(member.profile) ? smsHref(row.phone, comeBackText(name)) : null;
   const sendLinks = theirs ? (
     <SendLinksMenu row={row} name={name} links={links} linksFailed={linksFailed} onEmailFirstSteps={onEmailFirstSteps} emailing={emailingFirstSteps} profile={member.profile} compact />
   ) : null;
@@ -718,6 +720,7 @@ function RowActions({ member, name, isMe, meetingEnabled, onOpen, onMarkTalked, 
   if (!call) {
     return (
       <span className={cn("flex items-center gap-1.5", className)}>
+        <PhoneNumberLink phone={row.phone} name={name} />
         <Button type="button" variant="ghost" className="h-11 px-3" aria-label={`Open ${name}`} title={step.why} onClick={onOpen}>
           Open <ChevronRight className="h-4 w-4" aria-hidden />
         </Button>
@@ -726,21 +729,23 @@ function RowActions({ member, name, isMe, meetingEnabled, onOpen, onMarkTalked, 
       </span>
     );
   }
-  const why = step.kind === "call" ? step.why : "catch up";
   const blocked = markTalkedBlocked?.(row.agent_id) ?? null;
   // Call, Text and Links are icon-only on a phone (the name is in the accessible name); Talked keeps its word everywhere.
   const compact = "h-11 w-11 px-0 sm:w-auto sm:px-3";
   return (
     <span className={cn("flex items-center gap-1.5", className)}>
-      <Button asChild className="h-11 gap-1.5 px-3">
-        <a href={call} {...contactLinkProps(call)} aria-label={`Call ${name}: ${why}`} title={`Call: ${why}`} onClick={onOpen}>
-          <Phone className="h-4 w-4" aria-hidden /> Call
-        </a>
-      </Button>
+      <PhoneNumberLink phone={row.phone} name={name} onClick={onOpen} />
       {text ? (
         <Button asChild variant="outline" className={compact}>
           <a href={text} {...contactLinkProps(text)} aria-label={`Text ${name}`} title="Text">
             <MessageSquare className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Text</span>
+          </a>
+        </Button>
+      ) : null}
+      {loginText ? (
+        <Button asChild variant="outline" className={cn(compact, "border-amber-500/50 text-amber-700 dark:text-amber-300")}>
+          <a href={loginText} {...contactLinkProps(loginText)} aria-label={`Text ${name} their login link`} title="Not signing in: text them the login link">
+            <Link2 className="h-4 w-4" aria-hidden /> <span className="hidden sm:inline">Text login</span>
           </a>
         </Button>
       ) : null}
@@ -957,7 +962,7 @@ function EmptyList({ list, search, filters, factsState, profileState, onClearSea
   onEveryone: () => void;
 }) {
   const filterWords = teamFilterWords(filters);
-  if (filterWords && profileState !== "ready") {
+  if ((filters.state || filters.ethos) && profileState !== "ready") {
     return (
       <EmptyState
         icon={<ShieldAlert />}

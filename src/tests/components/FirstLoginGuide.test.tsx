@@ -12,6 +12,7 @@ import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { rememberOnboardingVideoWatched } from "@/lib/onboardingMedia";
 
 const db = vi.hoisted(() => ({
   agent: null as null | Record<string, unknown>,
@@ -151,15 +152,27 @@ describe("FirstLoginGuide — facts from my_activation_state (WP6)", () => {
     expect(db.rpcCalls).toContainEqual({ fn: "my_activation_state", args: { p_agent_id: "agent-1" } });
   });
 
-  it("shows a licensed hire the onboarding-call step with their booking link, in a new tab", async () => {
+  // Sam 2026-12-09: the onboarding video replaced the onboarding call. No booking link is offered.
+  it("shows a licensed hire the onboarding-video step, on the site, with no booking link", async () => {
     db.activation = activation();
     renderGuide();
     expect(await screen.findByText(/step 2 of 5/)).toBeInTheDocument();
-    expect(screen.getByText("Book your onboarding call")).toBeInTheDocument();
-    const cta = screen.getByRole("link", { name: /Book my call/ });
-    expect(cta).toHaveAttribute("href", "https://calendly.com/d/single-use-link");
-    expect(cta).toHaveAttribute("target", "_blank");
-    expect(cta).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByText("Watch your onboarding video")).toBeInTheDocument();
+    const cta = screen.getByRole("link", { name: /Watch now/ });
+    expect(cta).toHaveAttribute("href", "/welcome");
+    expect(cta).not.toHaveAttribute("target", "_blank");
+    expect(screen.queryByRole("link", { name: /Book my call/ })).not.toBeInTheDocument();
+  });
+
+  it("moves on once the onboarding video has been watched", async () => {
+    rememberOnboardingVideoWatched();
+    try {
+      db.activation = activation();
+      renderGuide();
+      expect(await screen.findByText(/step 3 of 5/)).toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem("galaxy.onboarding-video-watched");
+    }
   });
 
   it("never shows the onboarding-call step to an unlicensed hire", async () => {
@@ -167,7 +180,7 @@ describe("FirstLoginGuide — facts from my_activation_state (WP6)", () => {
     renderGuide();
     expect(await screen.findByText(/step 2 of 4/)).toBeInTheDocument();
     expect(screen.getByText("Start your training")).toBeInTheDocument();
-    expect(screen.queryByText("Book your onboarding call")).not.toBeInTheDocument();
+    expect(screen.queryByText("Watch your onboarding video")).not.toBeInTheDocument();
   });
 
   it("moves on once the call is booked, and points licensed training at the required course", async () => {
@@ -210,7 +223,7 @@ describe("FirstLoginGuide — facts from my_activation_state (WP6)", () => {
     db.activation = null;
     renderGuide();
     expect(await screen.findByText(/step 2 of 4/)).toBeInTheDocument();
-    expect(screen.queryByText("Book your onboarding call")).not.toBeInTheDocument();
+    expect(screen.queryByText("Watch your onboarding video")).not.toBeInTheDocument();
     expect(db.rpcCalls.length).toBe(1);
   });
 });

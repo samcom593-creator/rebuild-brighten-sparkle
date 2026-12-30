@@ -9,19 +9,16 @@ import { useEffect, useState } from "react";
  *   - 2026-06-10 evening: Sam gave up on light. "Honestly give up on the
  *     white. It's just too [much]." Flipped default back to dark.
  *     Toggle still works for anyone who wants light, but ships dark.
+ *   - 2026-12-08: light retired. Sam wanted every signed-in page in the money board's black, gold and green
+ *     ("remove the boring grey... make everything else match"), and the light tokens were the grey look. The
+ *     toggles are gone; a stored "light" from before is read as dark and overwritten.
  */
 type Theme = "light" | "dark";
 
 const STORAGE_KEY = "apex:theme:v2";
 
 function readStored(): Theme {
-  if (typeof window === "undefined") return "dark";
-  try {
-    const v = window.localStorage.getItem(STORAGE_KEY);
-    return v === "light" ? "light" : "dark";
-  } catch {
-    return "dark";
-  }
+  return "dark";
 }
 
 export function useTheme() {
@@ -38,13 +35,9 @@ export function useTheme() {
     }
   }, [theme]);
 
-  const setTheme = (next: Theme | "system") => {
-    if (next === "system") {
-      const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
-      setThemeState(prefersDark ? "dark" : "light");
-    } else {
-      setThemeState(next);
-    }
+  // Kept for callers' signatures; every request lands on dark.
+  const setTheme = (_next: Theme | "system") => {
+    setThemeState("dark");
   };
 
   return { theme, setTheme };

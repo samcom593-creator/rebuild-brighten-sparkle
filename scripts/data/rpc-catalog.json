@@ -284,6 +284,28 @@
         "raw": "p_intake_id uuid, p_comp_level text"
       }
     ],
+    "agency_day_off": [
+      {
+        "all": [
+          "p_day"
+        ],
+        "required": [
+          "p_day"
+        ],
+        "unnamed": false,
+        "raw": "p_day date"
+      }
+    ],
+    "agency_record_badges": [
+      {
+        "all": [
+          "p_agent"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_agent uuid DEFAULT NULL::uuid"
+      }
+    ],
     "agency_roster_production": [
       {
         "all": [
@@ -407,6 +429,18 @@
         "raw": "p_agent_id uuid"
       }
     ],
+    "agent_ip_production": [
+      {
+        "all": [
+          "p_agent_id"
+        ],
+        "required": [
+          "p_agent_id"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid"
+      }
+    ],
     "agent_launch_details": [
       {
         "all": [
@@ -417,6 +451,56 @@
         ],
         "unnamed": false,
         "raw": "p_agent_id uuid"
+      }
+    ],
+    "agent_login_link_consume": [
+      {
+        "all": [
+          "p_token",
+          "p_user_id"
+        ],
+        "required": [
+          "p_token",
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_token text, p_user_id uuid"
+      }
+    ],
+    "agent_login_link_resolve": [
+      {
+        "all": [
+          "p_token"
+        ],
+        "required": [
+          "p_token"
+        ],
+        "unnamed": false,
+        "raw": "p_token text"
+      }
+    ],
+    "agent_player_card": [
+      {
+        "all": [
+          "p_agent"
+        ],
+        "required": [
+          "p_agent"
+        ],
+        "unnamed": false,
+        "raw": "p_agent uuid"
+      }
+    ],
+    "agent_player_card_v2": [
+      {
+        "all": [
+          "p_agent"
+        ],
+        "required": [
+          "p_agent"
+        ],
+        "unnamed": false,
+        "raw": "p_agent uuid"
       }
     ],
     "agentlink_award_top_producers": [
@@ -1347,6 +1431,18 @@
         "raw": "p_rows jsonb"
       }
     ],
+    "book_deal_partner_names": [
+      {
+        "all": [
+          "p_deal_ids"
+        ],
+        "required": [
+          "p_deal_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_deal_ids uuid[]"
+      }
+    ],
     "book_flip_client_key": [
       {
         "all": [
@@ -1418,6 +1514,18 @@
         "required": [],
         "unnamed": false,
         "raw": "p_agent_ids uuid[] DEFAULT NULL::uuid[]"
+      }
+    ],
+    "book_review_summary": [
+      {
+        "all": [
+          "p_user"
+        ],
+        "required": [
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid"
       }
     ],
     "book_state_summary": [
@@ -1792,6 +1900,18 @@
         "raw": "p_call_ids uuid[]"
       }
     ],
+    "call_recordings_list": [
+      {
+        "all": [
+          "p_before",
+          "p_limit",
+          "p_view"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_view text DEFAULT 'mine'::text, p_limit integer DEFAULT 60, p_before timestamp with time zone DEFAULT NULL::timestamp with time zone"
+      }
+    ],
     "call_review_queue": [
       {
         "all": [
@@ -1858,6 +1978,14 @@
         "raw": "p_path text"
       }
     ],
+    "can_review_team_recordings": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "can_view_sold_calls": [
       {
         "all": [],
@@ -1905,6 +2033,14 @@
         "raw": "p_id uuid, p_reason text, p_outcome text DEFAULT NULL::text"
       }
     ],
+    "carrier_book_apply_client_matches": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "carrier_book_digest": [
       {
         "all": [
@@ -1945,6 +2081,14 @@
         "raw": "p_carrier text, p_note text"
       }
     ],
+    "carrier_book_match_client_data": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "carrier_book_match_client_only": [
       {
         "all": [],
@@ -1969,6 +2113,49 @@
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "carrier_coverage_counted_twice": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "carrier_coverage_rows": [
+      {
+        "all": [
+          "p_agent",
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 60, p_agent uuid DEFAULT NULL::uuid"
+      }
+    ],
+    "carrier_coverage_snapshot": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "carrier_failure_predates_repost": [
+      {
+        "all": [
+          "p_bucket",
+          "p_deal_id",
+          "p_status_on"
+        ],
+        "required": [
+          "p_bucket",
+          "p_deal_id",
+          "p_status_on"
+        ],
+        "unnamed": false,
+        "raw": "p_deal_id uuid, p_bucket text, p_status_on date"
       }
     ],
     "cc_dispose": [
@@ -2281,6 +2468,55 @@
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "combined_client_identity_reveal": [
+      {
+        "all": [
+          "p_policy_number"
+        ],
+        "required": [
+          "p_policy_number"
+        ],
+        "unnamed": false,
+        "raw": "p_policy_number text"
+      }
+    ],
+    "combined_client_identity_save": [
+      {
+        "all": [
+          "p_account",
+          "p_account_type",
+          "p_bank_name",
+          "p_policy_number",
+          "p_routing",
+          "p_ssn"
+        ],
+        "required": [
+          "p_policy_number"
+        ],
+        "unnamed": false,
+        "raw": "p_policy_number text, p_ssn text DEFAULT NULL::text, p_routing text DEFAULT NULL::text, p_account text DEFAULT NULL::text, p_bank_name text DEFAULT NULL::text, p_account_type text DEFAULT NULL::text"
+      }
+    ],
+    "combined_service_call_list": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "combined_service_policy_detail": [
+      {
+        "all": [
+          "p_policy_number"
+        ],
+        "required": [
+          "p_policy_number"
+        ],
+        "unnamed": false,
+        "raw": "p_policy_number text"
       }
     ],
     "commission_ledger_reconcile": [
@@ -2835,6 +3071,7 @@
         "all": [
           "p_carrier_exceptions",
           "p_expires_hours",
+          "p_has_team_or_downline",
           "p_kind",
           "p_license_status",
           "p_notes",
@@ -2848,7 +3085,15 @@
         ],
         "required": [],
         "unnamed": false,
-        "raw": "p_kind text DEFAULT 'hire'::text, p_target_role text DEFAULT 'hired_unlicensed'::text, p_target_manager_id uuid DEFAULT NULL::uuid, p_recipient_email text DEFAULT NULL::text, p_recipient_name text DEFAULT NULL::text, p_recipient_phone text DEFAULT NULL::text, p_license_status text DEFAULT NULL::text, p_offered_comp_pct numeric DEFAULT NULL::numeric, p_carrier_exceptions jsonb DEFAULT '[]'::jsonb, p_expires_hours integer DEFAULT 168, p_notes text DEFAULT NULL::text, p_permanent boolean DEFAULT false"
+        "raw": "p_kind text DEFAULT 'hire'::text, p_target_role text DEFAULT 'hired_unlicensed'::text, p_target_manager_id uuid DEFAULT NULL::uuid, p_recipient_email text DEFAULT NULL::text, p_recipient_name text DEFAULT NULL::text, p_recipient_phone text DEFAULT NULL::text, p_license_status text DEFAULT NULL::text, p_offered_comp_pct numeric DEFAULT NULL::numeric, p_carrier_exceptions jsonb DEFAULT '[]'::jsonb, p_expires_hours integer DEFAULT 168, p_notes text DEFAULT NULL::text, p_permanent boolean DEFAULT false, p_has_team_or_downline boolean DEFAULT NULL::boolean"
+      }
+    ],
+    "crm_agent_activity": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "crm_agent_contacts": [
@@ -3133,6 +3378,20 @@
         "raw": ""
       }
     ],
+    "deal_add_referrals": [
+      {
+        "all": [
+          "p_deal_id",
+          "p_people"
+        ],
+        "required": [
+          "p_deal_id",
+          "p_people"
+        ],
+        "unnamed": false,
+        "raw": "p_deal_id uuid, p_people jsonb"
+      }
+    ],
     "deal_coverage_can_decide": [
       {
         "all": [
@@ -3260,6 +3519,70 @@
         "raw": "p_agent_id uuid, p_carrier_id uuid, p_policy_number text"
       }
     ],
+    "deal_share_evidence": [
+      {
+        "all": [
+          "p_annual",
+          "p_deal_id",
+          "p_dob",
+          "p_name",
+          "p_phone",
+          "p_policy",
+          "p_sale"
+        ],
+        "required": [
+          "p_annual",
+          "p_deal_id",
+          "p_dob",
+          "p_name",
+          "p_phone",
+          "p_policy",
+          "p_sale"
+        ],
+        "unnamed": false,
+        "raw": "p_deal_id uuid, p_dob date, p_sale date, p_policy text, p_name text, p_phone text, p_annual numeric"
+      }
+    ],
+    "deal_share_lookup": [
+      {
+        "all": [
+          "p_agent_id",
+          "p_payload"
+        ],
+        "required": [
+          "p_agent_id",
+          "p_payload"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid, p_payload jsonb"
+      }
+    ],
+    "deal_share_match": [
+      {
+        "all": [
+          "p_agent_id",
+          "p_annual",
+          "p_carrier",
+          "p_dob",
+          "p_name",
+          "p_phone",
+          "p_policy",
+          "p_sale"
+        ],
+        "required": [
+          "p_agent_id",
+          "p_annual",
+          "p_carrier",
+          "p_dob",
+          "p_name",
+          "p_phone",
+          "p_policy",
+          "p_sale"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid, p_carrier uuid, p_dob date, p_sale date, p_policy text, p_name text, p_phone text, p_annual numeric"
+      }
+    ],
     "deal_split_partner_candidates": [
       {
         "all": [
@@ -3354,6 +3677,96 @@
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "dialer_access_active": [
+      {
+        "all": [
+          "p_uid"
+        ],
+        "required": [
+          "p_uid"
+        ],
+        "unnamed": false,
+        "raw": "p_uid integer"
+      }
+    ],
+    "dialer_access_board": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "dialer_access_check": [
+      {
+        "all": [
+          "p_uid"
+        ],
+        "required": [
+          "p_uid"
+        ],
+        "unnamed": false,
+        "raw": "p_uid integer"
+      }
+    ],
+    "dialer_access_inactive": [
+      {
+        "all": [
+          "p_uid"
+        ],
+        "required": [
+          "p_uid"
+        ],
+        "unnamed": false,
+        "raw": "p_uid integer"
+      }
+    ],
+    "dialer_access_set": [
+      {
+        "all": [
+          "p_on",
+          "p_uid"
+        ],
+        "required": [
+          "p_on",
+          "p_uid"
+        ],
+        "unnamed": false,
+        "raw": "p_uid integer, p_on boolean"
+      }
+    ],
+    "dialer_inactive_board": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "dialer_login_request": [
+      {
+        "all": [
+          "p_user_id"
+        ],
+        "required": [
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_user_id uuid"
+      }
+    ],
+    "dialer_login_status": [
+      {
+        "all": [
+          "p_user_id"
+        ],
+        "required": [
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_user_id uuid"
       }
     ],
     "dialer_payment_summary": [
@@ -3691,6 +4104,48 @@
         "raw": "p_raw text"
       }
     ],
+    "ethos_contract_manager_due": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "ethos_contract_owner_npns": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "ethos_contract_sheet_load": [
+      {
+        "all": [
+          "p_error",
+          "p_rows",
+          "p_source"
+        ],
+        "required": [
+          "p_rows"
+        ],
+        "unnamed": false,
+        "raw": "p_rows jsonb, p_error text DEFAULT NULL::text, p_source text DEFAULT NULL::text"
+      }
+    ],
+    "ethos_contract_waived": [
+      {
+        "all": [
+          "p_agent"
+        ],
+        "required": [
+          "p_agent"
+        ],
+        "unnamed": false,
+        "raw": "p_agent uuid"
+      }
+    ],
     "ethos_paste_rows_approved": [
       {
         "all": [],
@@ -3769,6 +4224,24 @@
         "raw": "p_agent uuid, p_fingerprint text"
       }
     ],
+    "fix_my_deal_amounts": [
+      {
+        "all": [
+          "p_deal_id",
+          "p_expected_version",
+          "p_face",
+          "p_payment"
+        ],
+        "required": [
+          "p_deal_id",
+          "p_expected_version",
+          "p_face",
+          "p_payment"
+        ],
+        "unnamed": false,
+        "raw": "p_deal_id uuid, p_payment numeric, p_face numeric, p_expected_version integer"
+      }
+    ],
     "flex_hire": [
       {
         "all": [
@@ -3790,6 +4263,30 @@
       }
     ],
     "fn_agent_ahl_exempt": [
+      {
+        "all": [
+          "p_agent_id"
+        ],
+        "required": [
+          "p_agent_id"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid"
+      }
+    ],
+    "fn_agent_call_contacts_core": [
+      {
+        "all": [
+          "p_agent_ids"
+        ],
+        "required": [
+          "p_agent_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_ids uuid[]"
+      }
+    ],
+    "fn_agent_can_write_business": [
       {
         "all": [
           "p_agent_id"
@@ -4416,6 +4913,18 @@
         "raw": ""
       }
     ],
+    "fn_book_client_key": [
+      {
+        "all": [
+          "p_name"
+        ],
+        "required": [
+          "p_name"
+        ],
+        "unnamed": false,
+        "raw": "p_name text"
+      }
+    ],
     "fn_book_parity_anchor": [
       {
         "all": [],
@@ -4721,6 +5230,20 @@
         "raw": "p_posted_at timestamp with time zone, p_created_at timestamp with time zone"
       }
     ],
+    "fn_cfo_premium_suspect": [
+      {
+        "all": [
+          "p_annual",
+          "p_face"
+        ],
+        "required": [
+          "p_annual",
+          "p_face"
+        ],
+        "unnamed": false,
+        "raw": "p_annual numeric, p_face numeric"
+      }
+    ],
     "fn_client_pipeline_action": [
       {
         "all": [
@@ -4803,6 +5326,14 @@
         "required": [],
         "unnamed": false,
         "raw": "p_limit integer DEFAULT 200"
+      }
+    ],
+    "fn_command_center_production": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "fn_commission_advance_factor": [
@@ -5760,6 +6291,38 @@
         ],
         "unnamed": false,
         "raw": "p_intake_id uuid"
+      }
+    ],
+    "fn_ethos_comp_band_factor": [
+      {
+        "all": [
+          "p_issue_age",
+          "p_product"
+        ],
+        "required": [
+          "p_issue_age",
+          "p_product"
+        ],
+        "unnamed": false,
+        "raw": "p_product text, p_issue_age integer"
+      }
+    ],
+    "fn_ethos_issue_age": [
+      {
+        "all": [
+          "p_age",
+          "p_age_on",
+          "p_dob",
+          "p_sold"
+        ],
+        "required": [
+          "p_age",
+          "p_age_on",
+          "p_dob",
+          "p_sold"
+        ],
+        "unnamed": false,
+        "raw": "p_age integer, p_age_on date, p_dob date, p_sold date"
       }
     ],
     "fn_ethos_level_for_pct": [
@@ -6769,6 +7332,16 @@
         "raw": "p_deal_id uuid"
       }
     ],
+    "fn_new_agent_wins": [
+      {
+        "all": [
+          "p_limit"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_limit integer DEFAULT 3"
+      }
+    ],
     "fn_new_hire_flow_claim": [
       {
         "all": [
@@ -7444,10 +8017,12 @@
     ],
     "fn_post_unlicensed_digest": [
       {
-        "all": [],
+        "all": [
+          "p_kind"
+        ],
         "required": [],
         "unnamed": false,
-        "raw": ""
+        "raw": "p_kind text DEFAULT 'digest'::text"
       }
     ],
     "fn_preview_xcel_progress": [
@@ -8064,6 +8639,14 @@
         "raw": "p_user_id uuid"
       }
     ],
+    "fn_recruit_queue_agent_app_ids": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "fn_recruit_sam_user_id": [
       {
         "all": [],
@@ -8115,6 +8698,26 @@
       }
     ],
     "fn_recruit_sla_pager_settle": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "fn_recruit_speed_to_lead": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [
+          "p_days"
+        ],
+        "unnamed": false,
+        "raw": "p_days integer"
+      }
+    ],
+    "fn_recruit_testimonial_of_day": [
       {
         "all": [],
         "required": [],
@@ -8196,6 +8799,14 @@
         "raw": "p_first_name text, p_cohort text"
       }
     ],
+    "fn_release_intake_on_first_npn": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "fn_repair_pack_phones": [
       {
         "all": [],
@@ -8217,6 +8828,14 @@
         "raw": "p_roles app_role[], p_allow_presenter boolean DEFAULT false"
       }
     ],
+    "fn_require_deal_policy_number": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "fn_rmd_match_keys": [
       {
         "all": [],
@@ -8231,6 +8850,18 @@
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "fn_roster_excluded_among": [
+      {
+        "all": [
+          "p_agent_ids"
+        ],
+        "required": [
+          "p_agent_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_ids uuid[]"
       }
     ],
     "fn_rpc_single_flight": [
@@ -8501,6 +9132,18 @@
         "raw": ""
       }
     ],
+    "fn_team_agent_ids": [
+      {
+        "all": [
+          "p_lead"
+        ],
+        "required": [
+          "p_lead"
+        ],
+        "unnamed": false,
+        "raw": "p_lead uuid"
+      }
+    ],
     "fn_team_copy_text": [
       {
         "all": [
@@ -8511,6 +9154,14 @@
         ],
         "unnamed": false,
         "raw": "tc call_training_team_copy"
+      }
+    ],
+    "fn_team_lead_agent_id": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "fn_team_meeting_expected": [
@@ -8673,6 +9324,24 @@
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "fn_unlicensed_slack_push": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "fn_unlicensed_wins_lines": [
+      {
+        "all": [
+          "p_limit"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_limit integer DEFAULT 3"
       }
     ],
     "fn_us_state_code": [
@@ -8934,6 +9603,40 @@
         "raw": ""
       }
     ],
+    "galaxy_assigned_dial_finish": [
+      {
+        "all": [
+          "p_callback_at",
+          "p_item",
+          "p_lead_id",
+          "p_note",
+          "p_outcome",
+          "p_revealed_at"
+        ],
+        "required": [
+          "p_callback_at",
+          "p_item",
+          "p_lead_id",
+          "p_note",
+          "p_outcome",
+          "p_revealed_at"
+        ],
+        "unnamed": false,
+        "raw": "p_item uuid, p_revealed_at timestamp with time zone, p_lead_id text, p_outcome text, p_callback_at timestamp with time zone, p_note text"
+      }
+    ],
+    "galaxy_assigned_dial_prepare": [
+      {
+        "all": [
+          "p_item"
+        ],
+        "required": [
+          "p_item"
+        ],
+        "unnamed": false,
+        "raw": "p_item uuid"
+      }
+    ],
     "galaxy_calendar_feed_owner": [
       {
         "all": [
@@ -8944,6 +9647,44 @@
         ],
         "unnamed": false,
         "raw": "p_token text"
+      }
+    ],
+    "galaxy_call_first_done": [
+      {
+        "all": [
+          "p_id"
+        ],
+        "required": [
+          "p_id"
+        ],
+        "unnamed": false,
+        "raw": "p_id bigint"
+      }
+    ],
+    "galaxy_checkin_today": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_checkins_admin": [
+      {
+        "all": [
+          "p_day"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_day date DEFAULT NULL::date"
+      }
+    ],
+    "galaxy_conversion_dashboard": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "galaxy_course_delivery_receipt": [
@@ -8959,7 +9700,428 @@
         "raw": "p_key text, p_provider_id text DEFAULT NULL::text"
       }
     ],
+    "galaxy_dialer_analytics": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 14"
+      }
+    ],
+    "galaxy_dialer_call_done": [
+      {
+        "all": [
+          "p_call",
+          "p_user"
+        ],
+        "required": [
+          "p_call",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user text, p_call jsonb"
+      }
+    ],
+    "galaxy_dialer_call_start": [
+      {
+        "all": [
+          "p_lead",
+          "p_user"
+        ],
+        "required": [
+          "p_lead",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user text, p_lead jsonb"
+      }
+    ],
+    "galaxy_dialer_can_supervise": [
+      {
+        "all": [
+          "p_dialer_user"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_dialer_user text DEFAULT NULL::text"
+      }
+    ],
+    "galaxy_dialer_event": [
+      {
+        "all": [
+          "p_counter",
+          "p_event",
+          "p_lead_id",
+          "p_message",
+          "p_user"
+        ],
+        "required": [
+          "p_counter",
+          "p_event",
+          "p_lead_id",
+          "p_message",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user text, p_event text, p_message text, p_lead_id text, p_counter integer"
+      }
+    ],
+    "galaxy_dialer_helpers": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_dialer_live_floor": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_dialer_merge_answer": [
+      {
+        "all": [
+          "p_id",
+          "p_join"
+        ],
+        "required": [
+          "p_id",
+          "p_join"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid, p_join boolean"
+      }
+    ],
+    "galaxy_dialer_merge_ask": [
+      {
+        "all": [
+          "p_agent",
+          "p_lead_first",
+          "p_lead_state"
+        ],
+        "required": [
+          "p_agent"
+        ],
+        "unnamed": false,
+        "raw": "p_agent uuid, p_lead_first text DEFAULT NULL::text, p_lead_state text DEFAULT NULL::text"
+      }
+    ],
+    "galaxy_dialer_merge_cancel": [
+      {
+        "all": [
+          "p_id"
+        ],
+        "required": [
+          "p_id"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid"
+      }
+    ],
+    "galaxy_dialer_merge_status": [
+      {
+        "all": [
+          "p_id"
+        ],
+        "required": [
+          "p_id"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid"
+      }
+    ],
+    "galaxy_dialer_option_ok": [
+      {
+        "all": [
+          "p_code"
+        ],
+        "required": [
+          "p_code"
+        ],
+        "unnamed": false,
+        "raw": "p_code text"
+      }
+    ],
+    "galaxy_dialer_phone_failed": [
+      {
+        "all": [
+          "p_reason"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_reason text DEFAULT NULL::text"
+      }
+    ],
+    "galaxy_dialer_report_issue": [
+      {
+        "all": [
+          "p_text"
+        ],
+        "required": [
+          "p_text"
+        ],
+        "unnamed": false,
+        "raw": "p_text text"
+      }
+    ],
+    "galaxy_dismiss_dialer_sale": [
+      {
+        "all": [
+          "p_id",
+          "p_reason"
+        ],
+        "required": [
+          "p_id"
+        ],
+        "unnamed": false,
+        "raw": "p_id bigint, p_reason text DEFAULT 'not_a_sale'::text"
+      }
+    ],
     "galaxy_free_sales_course": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_hype_bar": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_lead_access": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_lead_card_for_phone10": [
+      {
+        "all": [
+          "p_phone10"
+        ],
+        "required": [
+          "p_phone10"
+        ],
+        "unnamed": false,
+        "raw": "p_phone10 text"
+      }
+    ],
+    "galaxy_lead_card_lookup": [
+      {
+        "all": [
+          "p_phone"
+        ],
+        "required": [
+          "p_phone"
+        ],
+        "unnamed": false,
+        "raw": "p_phone text"
+      }
+    ],
+    "galaxy_leads_admitted": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_money_board": [
+      {
+        "all": [
+          "p_agent_id"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_agent_id uuid DEFAULT NULL::uuid"
+      }
+    ],
+    "galaxy_money_lanes": [
+      {
+        "all": [
+          "p_canons"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_canons uuid[] DEFAULT NULL::uuid[]"
+      }
+    ],
+    "galaxy_money_ledger": [
+      {
+        "all": [
+          "p_earners"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_earners uuid[] DEFAULT NULL::uuid[]"
+      }
+    ],
+    "galaxy_my_assigned_pos_items": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_call_first": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dial_pulse": [
+      {
+        "all": [
+          "p_campaign"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_campaign text DEFAULT NULL::text"
+      }
+    ],
+    "galaxy_my_dialer_billing": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dialer_dial_check": [
+      {
+        "all": [
+          "p_phone"
+        ],
+        "required": [
+          "p_phone"
+        ],
+        "unnamed": false,
+        "raw": "p_phone text"
+      }
+    ],
+    "galaxy_my_dialer_lead_card": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dialer_lead_card_base_20261221": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dialer_leads": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dialer_merge_asks": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dialer_payment_claim": [
+      {
+        "all": [
+          "p_cashapp_name"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_cashapp_name text DEFAULT NULL::text"
+      }
+    ],
+    "galaxy_my_dialer_recent_calls": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dialer_session": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dialer_state": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dialer_stats": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_dialer_user": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_quarter": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_money_extras": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_policyholder_queue_review": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_my_unposted_dialer_sales": [
       {
         "all": [],
         "required": [],
@@ -8982,6 +10144,154 @@
       }
     ],
     "galaxy_orientation_status": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_owner_agent_photos": [
+      {
+        "all": [
+          "p_ids"
+        ],
+        "required": [
+          "p_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_ids uuid[]"
+      }
+    ],
+    "galaxy_owner_dialer_billing": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_owner_dialer_campaign": [
+      {
+        "all": [
+          "p_id",
+          "p_on"
+        ],
+        "required": [
+          "p_id",
+          "p_on"
+        ],
+        "unnamed": false,
+        "raw": "p_id text, p_on boolean"
+      }
+    ],
+    "galaxy_owner_dialer_floor": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_owner_dialer_mark_paid": [
+      {
+        "all": [
+          "p_user_id"
+        ],
+        "required": [
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_user_id uuid"
+      }
+    ],
+    "galaxy_owner_dialer_payment_decide": [
+      {
+        "all": [
+          "p_id",
+          "p_ok"
+        ],
+        "required": [
+          "p_id",
+          "p_ok"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid, p_ok boolean"
+      }
+    ],
+    "galaxy_owner_dialer_pool": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_owner_dialer_sales": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 14"
+      }
+    ],
+    "galaxy_owner_dialer_seat": [
+      {
+        "all": [
+          "p_on",
+          "p_user_id"
+        ],
+        "required": [
+          "p_on",
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_user_id uuid, p_on boolean"
+      }
+    ],
+    "galaxy_owner_dialer_seat_states": [
+      {
+        "all": [
+          "p_states",
+          "p_types",
+          "p_user_id"
+        ],
+        "required": [
+          "p_states",
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_user_id uuid, p_states text[], p_types text[] DEFAULT NULL::text[]"
+      }
+    ],
+    "galaxy_owner_money_leaders": [
+      {
+        "all": [
+          "p_end",
+          "p_start"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_start date DEFAULT NULL::date, p_end date DEFAULT NULL::date"
+      }
+    ],
+    "galaxy_owner_seat_recordings": [
+      {
+        "all": [
+          "p_login",
+          "p_sales"
+        ],
+        "required": [
+          "p_login",
+          "p_sales"
+        ],
+        "unnamed": false,
+        "raw": "p_login text, p_sales boolean"
+      }
+    ],
+    "galaxy_pulse": [
       {
         "all": [],
         "required": [],
@@ -9026,6 +10336,55 @@
         "raw": "p_module_id uuid, p_position integer"
       }
     ],
+    "galaxy_seat_board": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "galaxy_seat_inactive": [
+      {
+        "all": [
+          "p_inactive",
+          "p_user_id"
+        ],
+        "required": [
+          "p_inactive",
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_user_id uuid, p_inactive boolean"
+      }
+    ],
+    "galaxy_seat_requests": [
+      {
+        "all": [
+          "p_request"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_request uuid DEFAULT NULL::uuid"
+      }
+    ],
+    "galaxy_submit_checkin": [
+      {
+        "all": [
+          "p_ap",
+          "p_hires",
+          "p_referrals",
+          "p_states"
+        ],
+        "required": [
+          "p_ap",
+          "p_hires",
+          "p_referrals"
+        ],
+        "unnamed": false,
+        "raw": "p_ap integer, p_referrals integer, p_hires integer, p_states text[] DEFAULT NULL::text[]"
+      }
+    ],
     "galaxy_submit_sales_quiz": [
       {
         "all": [
@@ -9040,6 +10399,20 @@
         ],
         "unnamed": false,
         "raw": "p_module_id uuid, p_answers jsonb, p_attempt_id uuid"
+      }
+    ],
+    "galaxy_team_daily": [
+      {
+        "all": [
+          "p_end",
+          "p_start"
+        ],
+        "required": [
+          "p_end",
+          "p_start"
+        ],
+        "unnamed": false,
+        "raw": "p_start date, p_end date"
       }
     ],
     "galaxy_worker_workspace_admitted": [
@@ -9125,6 +10498,14 @@
         ],
         "unnamed": false,
         "raw": "start_date date, end_date date"
+      }
+    ],
+    "get_agent_spotlight": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "get_application_seminar_invite": [
@@ -9482,6 +10863,22 @@
       }
     ],
     "guard_active_book_repost": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "guard_approved_dialer_script": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "guard_deal_premium_vs_face": [
       {
         "all": [],
         "required": [],
@@ -10092,6 +11489,14 @@
         "raw": "p_job_name text"
       }
     ],
+    "keep_scoreboard": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "kj_seminar_metrics": [
       {
         "all": [],
@@ -10164,14 +11569,27 @@
         "raw": ""
       }
     ],
+    "lead_agent_turn_on": [
+      {
+        "all": [
+          "p_user_id"
+        ],
+        "required": [
+          "p_user_id"
+        ],
+        "unnamed": false,
+        "raw": "p_user_id uuid"
+      }
+    ],
     "lead_assignable_agents": [
       {
         "all": [
+          "p_include_held",
           "p_search"
         ],
         "required": [],
         "unnamed": false,
-        "raw": "p_search text DEFAULT NULL::text"
+        "raw": "p_search text DEFAULT NULL::text, p_include_held boolean DEFAULT false"
       }
     ],
     "lead_bundle_archive": [
@@ -10422,6 +11840,32 @@
         "raw": "p_days integer DEFAULT 30, p_team boolean DEFAULT false"
       }
     ],
+    "lead_calling_holiday": [
+      {
+        "all": [
+          "p_day"
+        ],
+        "required": [
+          "p_day"
+        ],
+        "unnamed": false,
+        "raw": "p_day date"
+      }
+    ],
+    "lead_calling_hours": [
+      {
+        "all": [
+          "p_dow",
+          "p_state"
+        ],
+        "required": [
+          "p_dow",
+          "p_state"
+        ],
+        "unnamed": false,
+        "raw": "p_state text, p_dow integer"
+      }
+    ],
     "lead_calling_window": [
       {
         "all": [
@@ -10455,6 +11899,30 @@
         ],
         "unnamed": false,
         "raw": "p_value text"
+      }
+    ],
+    "lead_drop_prefs_set": [
+      {
+        "all": [
+          "p_states",
+          "p_user",
+          "p_usual"
+        ],
+        "required": [
+          "p_states",
+          "p_user",
+          "p_usual"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_states text[], p_usual text[]"
+      }
+    ],
+    "lead_drop_roster": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "lead_has_policy_info": [
@@ -10517,6 +11985,14 @@
         ],
         "unnamed": false,
         "raw": "p_item uuid"
+      }
+    ],
+    "lead_manager_contact_inventory": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "lead_move_unworked": [
@@ -10722,6 +12198,16 @@
         "raw": "p_user uuid, p_pause boolean DEFAULT true"
       }
     ],
+    "lead_pull_back_all": [
+      {
+        "all": [
+          "p_pause"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_pause boolean DEFAULT false"
+      }
+    ],
     "lead_recordings_recent": [
       {
         "all": [
@@ -10730,6 +12216,19 @@
         "required": [],
         "unnamed": false,
         "raw": "p_limit integer DEFAULT 50"
+      }
+    ],
+    "lead_remove_all": [
+      {
+        "all": [
+          "p_reason",
+          "p_user"
+        ],
+        "required": [
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_reason text DEFAULT NULL::text"
       }
     ],
     "lead_resale_pool_counts": [
@@ -10742,12 +12241,70 @@
         "raw": "p_filters jsonb DEFAULT '{}'::jsonb"
       }
     ],
+    "lead_scoreboard": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "lead_state_yield": [
       {
         "all": [],
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "lead_training_board": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "lead_training_check_in": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "lead_training_group_set": [
+      {
+        "all": [
+          "p_group",
+          "p_pack_size",
+          "p_pool",
+          "p_tiers",
+          "p_use_states"
+        ],
+        "required": [
+          "p_group",
+          "p_pack_size",
+          "p_pool",
+          "p_tiers",
+          "p_use_states"
+        ],
+        "unnamed": false,
+        "raw": "p_group text, p_pool text, p_pack_size integer, p_tiers text[], p_use_states boolean"
+      }
+    ],
+    "lead_view_pause_set": [
+      {
+        "all": [
+          "p_on",
+          "p_user"
+        ],
+        "required": [
+          "p_on",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_on boolean"
       }
     ],
     "leaderboard_agency_growth": [
@@ -10802,6 +12359,20 @@
       }
     ],
     "leaderboard_book_tenure": [
+      {
+        "all": [
+          "p_end",
+          "p_start"
+        ],
+        "required": [
+          "p_end",
+          "p_start"
+        ],
+        "unnamed": false,
+        "raw": "p_start date, p_end date"
+      }
+    ],
+    "leaderboard_owner_reported_pending_deals": [
       {
         "all": [
           "p_end",
@@ -10929,6 +12500,24 @@
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "log_team_dashboard_call": [
+      {
+        "all": [
+          "p_agent_id",
+          "p_id",
+          "p_note",
+          "p_outcome"
+        ],
+        "required": [
+          "p_agent_id",
+          "p_id",
+          "p_note",
+          "p_outcome"
+        ],
+        "unnamed": false,
+        "raw": "p_id uuid, p_agent_id uuid, p_outcome text, p_note text"
       }
     ],
     "manager_daily_accountability": [
@@ -11156,6 +12745,14 @@
         "raw": ""
       }
     ],
+    "my_flip_referrals": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "my_hire_activity": [
       {
         "all": [
@@ -11320,6 +12917,14 @@
         "raw": "p_item uuid"
       }
     ],
+    "my_lead_training_status": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "my_leads_set_state": [
       {
         "all": [
@@ -11392,6 +12997,14 @@
         "raw": ""
       }
     ],
+    "my_readymode_login": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "my_readymode_recordings": [
       {
         "all": [
@@ -11419,6 +13032,14 @@
       }
     ],
     "my_referral_status": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "my_team_name_status": [
       {
         "all": [],
         "required": [],
@@ -11570,6 +13191,46 @@
         "raw": ""
       }
     ],
+    "number_finder_record": [
+      {
+        "all": [
+          "p_credits",
+          "p_email",
+          "p_item",
+          "p_note",
+          "p_outcome",
+          "p_person_key",
+          "p_phones"
+        ],
+        "required": [
+          "p_item",
+          "p_outcome",
+          "p_person_key"
+        ],
+        "unnamed": false,
+        "raw": "p_item uuid, p_person_key text, p_outcome text, p_phones text[] DEFAULT '{}'::text[], p_email text DEFAULT NULL::text, p_credits integer DEFAULT 0, p_note text DEFAULT NULL::text"
+      }
+    ],
+    "number_finder_spent": [
+      {
+        "all": [
+          "p_hours"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_hours integer DEFAULT 24"
+      }
+    ],
+    "number_finder_targets": [
+      {
+        "all": [
+          "p_limit"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_limit integer DEFAULT 15"
+      }
+    ],
     "onboarding_drip": [
       {
         "all": [],
@@ -11610,7 +13271,37 @@
         "raw": ""
       }
     ],
+    "owner_agent_call_contacts": [
+      {
+        "all": [
+          "p_agent_ids"
+        ],
+        "required": [
+          "p_agent_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_ids uuid[]"
+      }
+    ],
+    "owner_carrier_coverage": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 60"
+      }
+    ],
     "owner_carrier_debt": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_daily_hires": [
       {
         "all": [],
         "required": [],
@@ -11629,6 +13320,24 @@
       }
     ],
     "owner_daily_roster": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_deal_proof": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 30"
+      }
+    ],
+    "owner_ethos_contract_check": [
       {
         "all": [],
         "required": [],
@@ -11662,6 +13371,43 @@
         ],
         "unnamed": false,
         "raw": "p_start date, p_end date"
+      }
+    ],
+    "owner_lead_gap": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_lead_proof": [
+      {
+        "all": [
+          "p_enabled",
+          "p_user"
+        ],
+        "required": [
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_enabled boolean DEFAULT NULL::boolean"
+      }
+    ],
+    "owner_lead_review": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_license_gap_check": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "owner_licensed_leads_board": [
@@ -11698,6 +13444,19 @@
         ],
         "unnamed": false,
         "raw": "p_event_id uuid, p_agent_id uuid, p_channel text, p_outcome text, p_note text"
+      }
+    ],
+    "owner_mark_flip_paid": [
+      {
+        "all": [
+          "p_deal_id",
+          "p_paid"
+        ],
+        "required": [
+          "p_deal_id"
+        ],
+        "unnamed": false,
+        "raw": "p_deal_id uuid, p_paid boolean DEFAULT true"
       }
     ],
     "owner_monday_rollcall": [
@@ -11808,6 +13567,18 @@
         "raw": "p_start date, p_end date"
       }
     ],
+    "owner_unsubscribe_request": [
+      {
+        "all": [
+          "p_senders"
+        ],
+        "required": [
+          "p_senders"
+        ],
+        "unnamed": false,
+        "raw": "p_senders text[]"
+      }
+    ],
     "owner_record_first_commission": [
       {
         "all": [
@@ -11822,6 +13593,26 @@
         ],
         "unnamed": false,
         "raw": "p_agent_id uuid, p_paid_on date, p_statement_ref text"
+      }
+    ],
+    "owner_record_lead_economics": [
+      {
+        "all": [
+          "p_evidence",
+          "p_month",
+          "p_net_receipts",
+          "p_spend",
+          "p_user"
+        ],
+        "required": [
+          "p_evidence",
+          "p_month",
+          "p_net_receipts",
+          "p_spend",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_month date, p_spend numeric, p_net_receipts numeric, p_evidence text"
       }
     ],
     "owner_record_production_followup": [
@@ -11840,12 +13631,76 @@
         "raw": "p_agent_id uuid, p_next_on date, p_note text"
       }
     ],
+    "owner_refill_lead_gap": [
+      {
+        "all": [
+          "p_agent"
+        ],
+        "required": [
+          "p_agent"
+        ],
+        "unnamed": false,
+        "raw": "p_agent uuid"
+      }
+    ],
+    "owner_review_lead_case": [
+      {
+        "all": [
+          "p_key",
+          "p_reason",
+          "p_user"
+        ],
+        "required": [
+          "p_key",
+          "p_reason",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_reason text, p_key text"
+      }
+    ],
+    "owner_set_lead_review": [
+      {
+        "all": [
+          "p_pause",
+          "p_reason",
+          "p_user"
+        ],
+        "required": [
+          "p_pause",
+          "p_reason",
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_pause boolean, p_reason text"
+      }
+    ],
+    "owner_speed_to_lead": [
+      {
+        "all": [
+          "p_days"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_days integer DEFAULT 7"
+      }
+    ],
     "owner_system_overview": [
       {
         "all": [],
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "owner_zero_earner_calls": [
+      {
+        "all": [
+          "p_limit"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_limit integer DEFAULT 30"
       }
     ],
     "perf_bot_core": [
@@ -12042,6 +13897,20 @@
         "raw": "p_client_id uuid, p_agent_id uuid"
       }
     ],
+    "plaque_amount_text": [
+      {
+        "all": [
+          "p_amount",
+          "p_type"
+        ],
+        "required": [
+          "p_amount",
+          "p_type"
+        ],
+        "unnamed": false,
+        "raw": "p_type text, p_amount numeric"
+      }
+    ],
     "plaque_auto_generate_svg": [
       {
         "all": [],
@@ -12062,6 +13931,20 @@
         ],
         "unnamed": false,
         "raw": "p_type text, p_color text"
+      }
+    ],
+    "plaque_date_label": [
+      {
+        "all": [
+          "p_date",
+          "p_type"
+        ],
+        "required": [
+          "p_date",
+          "p_type"
+        ],
+        "unnamed": false,
+        "raw": "p_type text, p_date date"
       }
     ],
     "plaque_label": [
@@ -12269,6 +14152,22 @@
         ],
         "unnamed": false,
         "raw": "p_campaign_key text, p_source_batch_id text"
+      }
+    ],
+    "private_deal_slack_recipient": [
+      {
+        "all": [
+          "p_deal",
+          "p_installation",
+          "p_kind"
+        ],
+        "required": [
+          "p_deal",
+          "p_installation",
+          "p_kind"
+        ],
+        "unnamed": false,
+        "raw": "p_deal uuid, p_kind text, p_installation uuid"
       }
     ],
     "producer_call_matches_client": [
@@ -12611,6 +14510,14 @@
         ],
         "unnamed": false,
         "raw": "p_campaign_key text, p_source_batch_id text, p_selections jsonb, p_actor uuid"
+      }
+    ],
+    "queue_policy_review_owner_alert": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "queue_sms": [
@@ -13094,6 +15001,30 @@
         ],
         "unnamed": false,
         "raw": "p_search text, p_stage text, p_type text, p_monday text, p_active text, p_intent text, p_page integer"
+      },
+      {
+        "all": [
+          "p_active",
+          "p_intent",
+          "p_license",
+          "p_monday",
+          "p_page",
+          "p_search",
+          "p_stage",
+          "p_type"
+        ],
+        "required": [
+          "p_active",
+          "p_intent",
+          "p_license",
+          "p_monday",
+          "p_page",
+          "p_search",
+          "p_stage",
+          "p_type"
+        ],
+        "unnamed": false,
+        "raw": "p_search text, p_stage text, p_type text, p_monday text, p_active text, p_intent text, p_page integer, p_license text"
       }
     ],
     "recruiting_pipeline_rollup": [
@@ -13136,6 +15067,16 @@
         ],
         "unnamed": false,
         "raw": "p_application_id uuid"
+      }
+    ],
+    "refresh_agent_ethos_contract_status": [
+      {
+        "all": [
+          "p_alert"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_alert boolean DEFAULT true"
       }
     ],
     "refresh_call_audio_team_visible": [
@@ -13890,6 +15831,27 @@
         "raw": "p_start date, p_end date"
       }
     ],
+    "search_call_recordings": [
+      {
+        "all": [
+          "p_before",
+          "p_before_id",
+          "p_call_id",
+          "p_from",
+          "p_include_pending",
+          "p_include_transcript",
+          "p_limit",
+          "p_max_seconds",
+          "p_min_seconds",
+          "p_search",
+          "p_through",
+          "p_view"
+        ],
+        "required": [],
+        "unnamed": false,
+        "raw": "p_view text DEFAULT 'mine'::text, p_limit integer DEFAULT 60, p_before timestamp with time zone DEFAULT NULL::timestamp with time zone, p_before_id uuid DEFAULT NULL::uuid, p_from date DEFAULT NULL::date, p_through date DEFAULT NULL::date, p_min_seconds integer DEFAULT NULL::integer, p_max_seconds integer DEFAULT NULL::integer, p_search text DEFAULT NULL::text, p_call_id uuid DEFAULT NULL::uuid, p_include_transcript boolean DEFAULT false, p_include_pending boolean DEFAULT true"
+      }
+    ],
     "search_people": [
       {
         "all": [
@@ -14374,6 +16336,18 @@
         "raw": "p_url text"
       }
     ],
+    "set_my_team_name": [
+      {
+        "all": [
+          "p_name"
+        ],
+        "required": [
+          "p_name"
+        ],
+        "unnamed": false,
+        "raw": "p_name text"
+      }
+    ],
     "set_owner_overview_settings": [
       {
         "all": [
@@ -14519,6 +16493,20 @@
         ],
         "unnamed": false,
         "raw": "p_agent_id uuid, p_carrier text, p_received boolean"
+      }
+    ],
+    "set_team_dashboard_contact": [
+      {
+        "all": [
+          "p_action",
+          "p_agent_id"
+        ],
+        "required": [
+          "p_action",
+          "p_agent_id"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid, p_action text"
       }
     ],
     "set_work_commitment": [
@@ -15097,6 +17085,26 @@
         "raw": "p_checked_at timestamp with time zone, p_rows jsonb"
       }
     ],
+    "sync_profile_auth_email": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "team_agent_call_contacts": [
+      {
+        "all": [
+          "p_agent_ids"
+        ],
+        "required": [
+          "p_agent_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_ids uuid[]"
+      }
+    ],
     "team_attendance_day": [
       {
         "all": [
@@ -15105,6 +17113,14 @@
         "required": [],
         "unnamed": false,
         "raw": "p_date date DEFAULT NULL::date"
+      }
+    ],
+    "team_call_floor": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "team_carrier_book_summary": [
@@ -15143,6 +17159,74 @@
         "required": [],
         "unnamed": false,
         "raw": ""
+      }
+    ],
+    "team_dashboard_call_history": [
+      {
+        "all": [
+          "p_agent_id"
+        ],
+        "required": [
+          "p_agent_id"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid"
+      }
+    ],
+    "team_dashboard_contact_extras": [
+      {
+        "all": [
+          "p_agent_ids"
+        ],
+        "required": [
+          "p_agent_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_ids uuid[]"
+      }
+    ],
+    "team_dashboard_contacts": [
+      {
+        "all": [
+          "p_agent_ids"
+        ],
+        "required": [
+          "p_agent_ids"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_ids uuid[]"
+      }
+    ],
+    "team_issue_agent_login_link": [
+      {
+        "all": [
+          "p_agent_id"
+        ],
+        "required": [
+          "p_agent_id"
+        ],
+        "unnamed": false,
+        "raw": "p_agent_id uuid"
+      }
+    ],
+    "team_log_onboarding_contact": [
+      {
+        "all": [
+          "p_agent_id",
+          "p_channel",
+          "p_event_id",
+          "p_note",
+          "p_outcome"
+        ],
+        "required": [
+          "p_agent_id",
+          "p_channel",
+          "p_event_id",
+          "p_note",
+          "p_outcome"
+        ],
+        "unnamed": false,
+        "raw": "p_event_id uuid, p_agent_id uuid, p_channel text, p_outcome text, p_note text"
       }
     ],
     "team_meeting_attendance_day": [

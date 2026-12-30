@@ -21,9 +21,11 @@
  *  14. Mark reviewed + Mark recovered buttons (agent_notes with canonical tag)
  */
 
+import { businessDateKey } from "@/lib/businessClock";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { AgentCarrierBookPanel } from "@/components/team/AgentCarrierBookPanel";
+import { IpProduction } from "@/components/team/IpProduction";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Sheet,
@@ -241,7 +243,7 @@ export default function ProducerDetailsDrawer({
 
   function markReviewed() {
     writeNote.mutate(
-      { note: `[REVIEWED] Producer trend reviewed on ${new Date().toISOString().slice(0, 10)}` },
+      { note: `[REVIEWED] Producer trend reviewed on ${businessDateKey()}` },
       {
         onSuccess: () => toast.success("Marked reviewed"),
         onError: (e: any) => toast.error(e?.message ?? "Failed to mark reviewed"),
@@ -251,7 +253,7 @@ export default function ProducerDetailsDrawer({
 
   function markRecovered() {
     writeNote.mutate(
-      { note: `[RECOVERED] Producer recovered on ${new Date().toISOString().slice(0, 10)}` },
+      { note: `[RECOVERED] Producer recovered on ${businessDateKey()}` },
       {
         onSuccess: () => toast.success("Marked recovered"),
         onError: (e: any) => toast.error(e?.message ?? "Failed to mark recovered"),
@@ -305,6 +307,8 @@ export default function ProducerDetailsDrawer({
             Weekly ALP trend, coaching history, and next-best-action for this producer.
           </SheetDescription>
         </SheetHeader>
+
+        <IpProduction agentId={producer.producer_id} className="mt-5" />
 
         <div className="mt-5 space-y-3"><Button asChild variant="outline" className="w-full"><Link to={`/dashboard/profile?agentId=${producer.producer_id}`}>Open complete producer profile</Link></Button><AgentCarrierBookPanel key={producer.producer_id} agentId={producer.producer_id} compact /></div>
 

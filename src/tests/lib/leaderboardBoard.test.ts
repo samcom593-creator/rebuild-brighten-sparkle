@@ -53,7 +53,6 @@ function row(over: Partial<TeamBoardRow> & { rank: number; agentKey: string; ap:
     avatarUrl: null,
     deals: 2,
     monthAp: Math.max(over.ap, BOARD_MONTHLY_MINIMUM),
-    estEarnings: null,
     readable: false,
     firstPolicyDate: null,
     agency: "APEX Financial",
@@ -141,9 +140,9 @@ describe("parseTeamBoard", () => {
   it("reads every field, sorts by rank, and keeps an unreadable estimate null", () => {
     const parsed = parseTeamBoard(payload);
     expect(parsed.rows.map((r) => r.agentKey)).toEqual(["k1", "k2"]);
-    expect(parsed.rows[0]).toMatchObject({ name: "One", avatarUrl: null, estEarnings: 24784.39, readable: true, isViewer: true, firstPolicyDate: null });
-    expect(parsed.rows[1]).toMatchObject({ deals: 23, ap: 38302, estEarnings: null, cheers: 2, cheeredByMe: true, cheerNames: ["Tyler"] });
-    expect(parsed.me).toEqual({ monthAp: 41307.32, monthDeals: 24, ap: 41307.32, deals: 24, estEarnings: 24784.39 });
+    expect(parsed.rows[0]).toMatchObject({ name: "One", avatarUrl: null, readable: true, isViewer: true, firstPolicyDate: null });
+    expect(parsed.rows[1]).toMatchObject({ deals: 23, ap: 38302, cheers: 2, cheeredByMe: true, cheerNames: ["Tyler"] });
+    expect(parsed.me).toEqual({ monthAp: 41307.32, monthDeals: 24, ap: 41307.32, deals: 24 });
     expect(parsed.belowBarAp).toBe(1411);
     expect(parsed.agencyGap).toEqual([{ agency: "Vantage Financial", deals: 6, ap: 7571.28 }]);
     expect(parsed.fullReader).toBe(true);
@@ -274,7 +273,7 @@ describe("the four numbers above the board", () => {
 
   it("show the viewer's rank, sales and the gap to the person above", () => {
     const rows = OCTOBER.map((r) => (r.rank === 7 ? { ...r, isViewer: true } : r));
-    const [rank, sales, next] = boardTiles(board({ rows, me: { monthAp: 9456, monthDeals: 3, ap: 9456, deals: 3, estEarnings: 11820 } }), "month", TODAY);
+    const [rank, sales, next] = boardTiles(board({ rows, me: { monthAp: 9456, monthDeals: 3, ap: 9456, deals: 3 } }), "month", TODAY);
     expect(rank).toMatchObject({ label: "Your rank", value: 7, hint: "of 10 agents on the board", tone: "gold" });
     expect(sales).toMatchObject({ label: "Your sales", value: 9456, hint: "3 deals in October" });
     expect(next).toMatchObject({ label: "Gap to #6", hint: "Six Person", tone: "warm" });
@@ -283,32 +282,32 @@ describe("the four numbers above the board", () => {
 
   it("show the leader their lead, or say nobody else is on the board", () => {
     const rows = OCTOBER.map((r) => (r.rank === 1 ? { ...r, isViewer: true } : r));
-    const lead = boardTiles(board({ rows, me: { monthAp: 41307.32, monthDeals: 24, ap: 41307.32, deals: 24, estEarnings: 0 } }), "month", TODAY)[2];
+    const lead = boardTiles(board({ rows, me: { monthAp: 41307.32, monthDeals: 24, ap: 41307.32, deals: 24 } }), "month", TODAY)[2];
     expect(lead).toMatchObject({ label: "Your lead", hint: "ahead of Agent 2", tone: "good" });
     expect(lead.value).toBeCloseTo(3005.32, 2);
-    const alone = boardTiles(board({ rows: [rows[0]], me: { monthAp: 41307.32, monthDeals: 24, ap: 41307.32, deals: 24, estEarnings: 0 } }), "month", TODAY)[2];
+    const alone = boardTiles(board({ rows: [rows[0]], me: { monthAp: 41307.32, monthDeals: 24, ap: 41307.32, deals: 24 } }), "month", TODAY)[2];
     expect(alone).toMatchObject({ label: "Your lead", value: null, hint: "Nobody else on the board yet" });
   });
 
   it("tell an agent under the bar how far they have to go, from their own month", () => {
-    const tiles = boardTiles(board({ rows: OCTOBER, me: { monthAp: 1411, monthDeals: 1, ap: 1411, deals: 1, estEarnings: 846.6 } }), "month", TODAY);
+    const tiles = boardTiles(board({ rows: OCTOBER, me: { monthAp: 1411, monthDeals: 1, ap: 1411, deals: 1 } }), "month", TODAY);
     expect(tiles[0]).toMatchObject({ value: null, hint: "Not on the board yet" });
     expect(tiles[1]).toMatchObject({ value: 1411, hint: "1 deal in October" });
     expect(tiles[2]).toMatchObject({ label: "To make the board", value: 3589, hint: "more in October" });
     // The same agent on today's board still counts against the whole month.
-    const today = boardTiles(board({ rows: OCTOBER.slice(0, 2), me: { monthAp: 1411, monthDeals: 1, ap: 0, deals: 0, estEarnings: 0 } }), "today", TODAY);
+    const today = boardTiles(board({ rows: OCTOBER.slice(0, 2), me: { monthAp: 1411, monthDeals: 1, ap: 0, deals: 0 } }), "today", TODAY);
     expect(today[1]).toMatchObject({ value: 0, hint: "0 deals sold today" });
     expect(today[2]).toMatchObject({ label: "To make the board", value: 3589 });
   });
 
   it("say how far short a closed month ended, never 'more' for last month", () => {
-    const last = boardTiles(board({ monthStart: "2026-09-01", rows: OCTOBER, me: { monthAp: 3216, monthDeals: 2, ap: 3216, deals: 2, estEarnings: 0 } }), "last_month", TODAY);
+    const last = boardTiles(board({ monthStart: "2026-09-01", rows: OCTOBER, me: { monthAp: 3216, monthDeals: 2, ap: 3216, deals: 2 } }), "last_month", TODAY);
     expect(last[0]).toMatchObject({ value: null, hint: "Not on the board" });
     expect(last[2]).toMatchObject({ label: "Short of the board", value: 1784, hint: "in September" });
   });
 
   it("show the leader to someone on the bar with no sale in the window, or with no agent record", () => {
-    const noSale = boardTiles(board({ rows: OCTOBER.slice(0, 3), me: { monthAp: 9456, monthDeals: 3, ap: 0, deals: 0, estEarnings: 0 } }), "today", TODAY);
+    const noSale = boardTiles(board({ rows: OCTOBER.slice(0, 3), me: { monthAp: 9456, monthDeals: 3, ap: 0, deals: 0 } }), "today", TODAY);
     expect(noSale[0]).toMatchObject({ value: null, hint: "No sale today yet" });
     expect(noSale[2]).toMatchObject({ label: "Leader", value: 41307.32, hint: "Agent 1" });
     expect(noSale[3]).toMatchObject({ value: 3, kind: "count" });
@@ -319,7 +318,7 @@ describe("the four numbers above the board", () => {
   });
 
   it("are a true zero for an empty board and a dash only where nothing is known", () => {
-    const tiles = boardTiles(board({ rows: [], me: { monthAp: 0, monthDeals: 0, ap: 0, deals: 0, estEarnings: 0 } }), "month", TODAY);
+    const tiles = boardTiles(board({ rows: [], me: { monthAp: 0, monthDeals: 0, ap: 0, deals: 0 } }), "month", TODAY);
     expect(tiles[3]).toMatchObject({ value: 0, hint: "0 credited deals" });
     expect(tiles[2]).toMatchObject({ label: "To make the board", value: 5000 });
     const leaderless = boardTiles(board({ rows: [] }), "week", TODAY)[2];
@@ -328,9 +327,9 @@ describe("the four numbers above the board", () => {
 });
 
 describe("rows", () => {
-  it("say deals, average a deal, the income estimate only when the viewer may see it, and tenure", () => {
-    expect(rowFacts(row({ rank: 1, agentKey: "x", ap: 41307.32, deals: 24, estEarnings: 24784.39, firstPolicyDate: "2026-08-23" }), TODAY))
-      .toEqual(["24 deals", "avg $1,721", "est. income $24,784", "2 months in"]);
+  it("say deals, average a deal and tenure, never income", () => {
+    expect(rowFacts(row({ rank: 1, agentKey: "x", ap: 41307.32, deals: 24, firstPolicyDate: "2026-08-23" }), TODAY))
+      .toEqual(["24 deals", "avg $1,721", "2 months in"]);
     expect(rowFacts(row({ rank: 1, agentKey: "x", ap: 1411, deals: 1 }), TODAY)).toEqual(["1 deal"]);
   });
 

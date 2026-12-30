@@ -1,3 +1,5 @@
+import { businessDateKey } from "@/lib/businessClock";
+import { BUSINESS_TZ } from "@/lib/calendarTime";
 import { useState } from "react";
 import { Loader2, Upload, CheckCircle2, AlertCircle, DollarSign } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -95,7 +97,7 @@ function parse(raw: string): Parsed[] {
     const dates = cleaned.filter(p => /^\d{2}\/\d{2}\/\d{4}$/.test(p));
     const effectiveDate = dates[0]
       ? (() => { const [m, d, y] = dates[0].split("/"); return `${y}-${m}-${d}`; })()
-      : new Date().toISOString().slice(0, 10);
+      : businessDateKey(Date.now(), BUSINESS_TZ);
 
     if (monthly > 0 && agentName && client && carrier) {
       out.push({ client, carrier, product, policyNumber, monthly, annual, effectiveDate, agentName });
@@ -267,7 +269,7 @@ export default function BulkDeals() {
                 eyebrow="Admin · Import"
         eyebrowIcon={<Upload className="h-3 w-3" />}
         title="Bulk Deal Import"
-        subtitle="Paste raw deal text, fill in each insured's date of birth and phone, then Insert. The deals guard refuses a row without a carrier match, a full insured name, a birth date and a 10-digit phone, so those rows are held here with the reason and never sent. Rows whose policy number already exists are SKIPPED and a re-paste will not update them."
+        subtitle="Paste raw deal text, fix each row, then Insert."
       />
 
       <GlassCard className="p-4 space-y-3">

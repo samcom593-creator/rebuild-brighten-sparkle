@@ -51,7 +51,7 @@ export default function CallLab() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Training" eyebrowIcon={<Mic className="h-4 w-4" aria-hidden />} title="Call Lab" subtitle="Practice a real sales conversation. Choose a prospect, speak or type your responses, then review specific feedback and retry your weakest objection." actions={<ModeToggle mode={mode} onChange={setMode} />} />
+      <PageHeader eyebrow="Training" eyebrowIcon={<Mic className="h-4 w-4" aria-hidden />} title="Call Lab" subtitle="Practice a sales conversation, then review." actions={<ModeToggle mode={mode} onChange={setMode} />} />
       <p className="text-sm text-muted-foreground">{mode === "coach" ? "Coach mode gives you prompts for handling the prospect’s objections during the call." : "Practice mode keeps coaching until the report so you can test yourself."} No real customer is called. Only the practice transcript is saved.</p>
       <MicCheck onDemo={() => { const s = scenarios.data?.find((x) => x.id === DEMO_SCENARIO_ID); if (s) void start(s, "demo"); else toast.error("The demo scenario is not loaded yet."); }} demoReady={Boolean(scenarios.data?.some((x) => x.id === DEMO_SCENARIO_ID)) && starting === null} />
       {focus && preselect && <p className="rounded-lg border border-primary/40 bg-primary/5 px-4 py-2 text-sm">Drill loaded: this run opens straight into the objection you missed. Start the matching scenario below.</p>}
@@ -128,7 +128,10 @@ function MicCheck({ onDemo, demoReady }: { onDemo: () => void; demoReady: boolea
       <span className="font-medium">Before you dial</span>
       <Button size="sm" variant="outline" onClick={check} disabled={state === "checking"}><Mic className="mr-2 h-4 w-4" aria-hidden />{state === "checking" ? "Say something…" : "Check mic"}</Button>
       <div className="h-2 w-32 overflow-hidden rounded-full bg-muted" aria-hidden><div className="h-full bg-primary" style={{ width: `${Math.round((level ?? 0) * 100)}%` }} /></div>
-      <Button size="sm" variant="outline" onClick={() => speakWithBrowser("This is the prospect's fallback voice. The live call uses a natural voice when available.", {})}><Volume2 className="mr-2 h-4 w-4" aria-hidden />Test speaker</Button>
+      <Button size="sm" variant="outline" onClick={async () => {
+        const result = await speakWithBrowser("This is the practice prospect's voice.", {}).done;
+        if (result === "failed") toast.error("Browser voice playback failed. Check the audio output or use typed practice.");
+      }}><Volume2 className="mr-2 h-4 w-4" aria-hidden />Test speaker</Button>
       <Button size="sm" variant="outline" onClick={onDemo} disabled={!demoReady}><Play className="mr-2 h-4 w-4" aria-hidden />Watch a demo</Button>
       <span className="text-muted-foreground">{state === "ok" ? "Microphone works." : state === "denied" ? "Microphone blocked. Allow it in the browser site settings." : speechRecognitionSupported() ? "Chrome or Edge, headphones on, quiet room." : "Voice recognition is unavailable here. Use typed practice or watch the demo."}</span>
     </div>

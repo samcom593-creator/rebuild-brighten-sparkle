@@ -101,6 +101,8 @@ async function callback(body: Record<string, unknown>, request: Request) {
   const intent = field(body, "intent"), first_name = field(body, "first_name");
   const email = field(body, "email").toLowerCase(), state = field(body, "state");
   const reason = field(body, "reason"), request_key = field(body, "request_key");
+  const preferred = field(body, "preferred_callback");
+  if (preferred && (intent !== "policy" || !["Morning (9 AM–noon)", "Afternoon (noon–3 PM)", "Late afternoon (3–5 PM)"].includes(preferred))) return response({ ok: false }, 400);
   const rawPhone = field(body, "phone");
   const phone = rawPhone.replace(/\D/g, "");
   if (!intents.includes(intent) || !first_name || first_name.length > 80 || !validEmail(email) ||
@@ -120,7 +122,7 @@ async function callback(body: Record<string, unknown>, request: Request) {
   const dueAt = new Date(requestedAt.getTime() + (urgent ? 0 : 24 * 60 * 60 * 1000));
   const { data: saved, error } = await database.from("client_service_cases").upsert({
     owner_user_id: owner, intent, source: "callback", first_name, email, phone, state,
-    reason: reason || null, request_key, callback_requested_at: requestedAt.toISOString(), due_at: dueAt.toISOString(),
+    book_invitation: intent === "policy" && body.book_invitation === true, preferred_callback: preferred || null, reason: reason || null, request_key, callback_requested_at: requestedAt.toISOString(), due_at: dueAt.toISOString(),
   }, { onConflict: "request_key", ignoreDuplicates: true }).select("id").maybeSingle();
   if (error) return response({ ok: false }, 503);
   if (!saved) {
@@ -139,6 +141,11 @@ async function staff(action: string, body: Record<string, unknown>, request: Req
   if (!token) return response({ ok: false }, 401);
   const { data: { user }, error: authError } = await database.auth.getUser(token);
   if (authError || !user) return response({ ok: false }, 401);
+  if (action === "book_summary") {
+    const { data, error } = await database.rpc("client_service_list", { p_user: user.id });
+    if (error) return response({ ok: false }, 503);
+    return data?.book_summary ? response(data.book_summary) : response({ ok: false }, 403);
+  }
   if (action === "list") {
     const { data, error } = await database.rpc("client_service_list", { p_user: user.id });
     return error ? response({ ok: false }, 503) : response({ ok: true, ...data });
@@ -188,6 +195,6 @@ Deno.serve(async (request) => {
   }
   if (action === "booking") return await booking(body, request);
   if (action === "callback") return await callback(body, request);
-  if (["list", "claim", "update"].includes(action)) return await staff(action, body, request);
+  if (["list", "claim", "update", "book_summary"].includes(action)) return await staff(action, body, request);
   return response({ ok: false }, 400);
 });

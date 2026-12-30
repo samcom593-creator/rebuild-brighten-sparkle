@@ -1,6 +1,6 @@
 {
-  "frozen_at": "2026-12-04T23:23:10.715Z",
-  "count": 25,
+  "frozen_at": "2026-12-05T23:42:57.028Z",
+  "count": 27,
   "functions": [
     "apex_is_admin()",
     "check_banned_prospect(p_email text, p_phone text, p_first_name text, p_last_name text)",
@@ -26,6 +26,8 @@
     "public_seminar_meeting()",
     "resolve_application_for_invitee(p_email text, p_phone text)",
     "resolve_application_for_invitee(p_email text, p_phone text, p_instagram text)",
-    "save_partial_application(p_session_id text, p_email text, p_phone text, p_first_name text, p_last_name text, p_city text, p_state text, p_step_completed integer, p_form_data jsonb, p_user_agent text)"
+    "save_partial_application(p_session_id text, p_email text, p_phone text, p_first_name text, p_last_name text, p_city text, p_state text, p_step_completed integer, p_form_data jsonb, p_user_agent text)",
+    "side_agreement_get(p_token text)",
+    "side_agreement_sign(p_token text, p_name text, p_signature text, p_ua text)"
   ]
 }

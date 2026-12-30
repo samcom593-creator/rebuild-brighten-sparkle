@@ -4,7 +4,6 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import ContentCommand from "@/pages/admin/ContentCommand";
 import ContentQueue from "@/pages/ContentQueue";
 import SocialDashboard from "@/pages/SocialDashboard";
 import { SocialDraftReviewDialog } from "@/components/content/SocialDraftReviewDialog";
@@ -56,30 +55,14 @@ function mount(page: React.ReactNode) {
 }
 
 describe("owner content review", () => {
-  it("opens a complete version review and uses the canonical owner RPC; cannot mark shipped", async () => {
-    mount(<ContentCommand />);
-    await screen.findAllByText("Draft for review");
-    expect(screen.queryByRole("button", { name: "Shipped" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Approve selected" })).toBeNull();
-    fireEvent.click(screen.getAllByRole("button", { name: "Review" })[0]);
+  it("opens a complete version review and uses the canonical owner RPC", async () => {
+    mount(<SocialDraftReviewDialog draftId={1} ownerOnly onClose={vi.fn()} />);
     await screen.findByText("The full owner script");
     expect(db.writes).toEqual([]);
     fireEvent.click(screen.getByRole("checkbox", { name: /I reviewed this copy/ }));
     fireEvent.click(screen.getByRole("button", { name: "Approve reviewed version" }));
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("approve_social_draft", { p_id: 1, p_seen_hash: fullDraft.content_hash }));
     expect(db.writes).toEqual([]);
-  });
-  it("keeps stale owner edits open and requires a returned row", async () => {
-    db.receipt = false;
-    mount(<ContentCommand />);
-    await screen.findAllByText("Draft for review");
-    fireEvent.click(screen.getAllByRole("button", { name: "Edit" })[0]);
-    fireEvent.change(screen.getByPlaceholderText("Body/script"), { target: { value: "My edited script" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
-    expect(db.writes[0].filters).toEqual({ id: 1, content_hash: fullDraft.content_hash, status: fullDraft.status });
-    expect(screen.getByDisplayValue("My edited script")).toBeInTheDocument();
-    expect(toast.success).not.toHaveBeenCalled();
   });
   it("clears a previous account's review error when the signed-in account changes", async () => {
     rpc.mockImplementation(async name => ({ data: name === "social_draft_review" ? fullDraft : name === "approve_social_draft" ? "changed" : null, error: null }));

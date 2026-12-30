@@ -493,6 +493,7 @@ export interface TeamFilters {
    * hold the contract yet, so "none" never lists them: the chip is the people to call about Ethos.
    */
   ethos: "back" | "none" | null;
+  license?: "licensed" | "unlicensed" | "pending" | null;
 }
 
 export const NO_TEAM_FILTERS: TeamFilters = { state: null, ethos: null };
@@ -500,11 +501,13 @@ export const NO_TEAM_FILTERS: TeamFilters = { state: null, ethos: null };
 /** The filters as the URL carries them (?state=WI&ethos=back); anything unreadable is no filter. */
 export function parseTeamFilters(get: (key: string) => string | null): TeamFilters {
   const ethos = get("ethos");
-  return { state: parseStateCode(get("state")), ethos: ethos === "back" || ethos === "none" ? ethos : null };
+  const license = get("license");
+  return { state: parseStateCode(get("state")), ethos: ethos === "back" || ethos === "none" ? ethos : null,
+    license: license === "licensed" || license === "unlicensed" || license === "pending" ? license : null };
 }
 
 export function hasTeamFilters(f: TeamFilters): boolean {
-  return f.state !== null || f.ethos !== null;
+  return f.state !== null || f.ethos !== null || Boolean(f.license);
 }
 
 /**
@@ -513,6 +516,8 @@ export function hasTeamFilters(f: TeamFilters): boolean {
  */
 export function matchesTeamFilters(member: TeamMember, f: TeamFilters): boolean {
   if (!hasTeamFilters(f)) return true;
+  if (f.license && member.row.license_status !== f.license) return false;
+  if (!f.state && !f.ethos) return true;
   const p = member.profile;
   if (!p) return false;
   if (f.state && p.home_state !== f.state && !p.license_states.includes(f.state)) return false;
@@ -524,6 +529,7 @@ export function matchesTeamFilters(member: TeamMember, f: TeamFilters): boolean 
 /** "in Wisconsin", "with verified Ethos contracts", "in Wisconsin with no Ethos on file"; null with no filter on. */
 export function teamFilterWords(f: TeamFilters): string | null {
   const parts: string[] = [];
+  if (f.license) parts.push(f.license === "pending" ? "with a pending license" : `who are ${f.license}`);
   if (f.state) parts.push(`in ${stateName(f.state)}`);
   if (f.ethos === "back") parts.push("with verified Ethos contracts");
   if (f.ethos === "none") parts.push("with unverified Ethos contracts");

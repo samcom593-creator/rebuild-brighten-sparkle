@@ -13,6 +13,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ShareLinkRow } from "@/components/team/ShareLinkRow";
+import { TeamNameCard } from "@/components/team/TeamNameCard";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Badge } from "@/components/ui/badge";
 import { EmailTypoHint } from "@/components/ui/email-typo-hint";
@@ -20,7 +22,7 @@ import { formatPhoneDisplay, maskUsPhoneInput } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import {
   ADVANCE_TIER, ETHOS_LEVELS, MGN_DEFAULT, VERDICT_COPY, contractingDownlines, parseGrid, pctLabel,
-  STAGE_ORDER, downlineStage, type Actor, type BoardRow, type DownlineRow, type Verdict,
+  STAGE_ORDER, downlineStage, READY_HINT, type Actor, type BoardRow, type DownlineRow, type Verdict,
 } from "@/lib/contractingDownlines";
 
 /**
@@ -80,7 +82,9 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
   const [confirmAdd, setConfirmAdd] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const joinUrl = actor?.ref_slug ? `${PUBLIC_SITE}/contract/${encodeURIComponent(actor.ref_slug)}` : null;
-  const options = useMemo(() => levelOptions(actor?.cap_pct, actor?.default_pct ?? 60), [actor?.cap_pct, actor?.default_pct]);
+  // Dec 8 2026 (Sam): pick anything; the server writes anything at or above your own level at 5% below it.
+  const options = useMemo(() => levelOptions(null, actor?.default_pct ?? 60), [actor?.default_pct]);
+  const belowYou = actor?.cap_pct != null ? Math.max(60, actor.cap_pct - 5) : null;
 
   // ── 1. The one link ─────────────────────────────────────────────────────────────────────────
   const [mgn, setMgn] = useState<string | null>(null);
@@ -94,6 +98,11 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
       else toast.error(r.data?.error ?? r.error ?? "Not saved.");
     } finally { setSavingLink(false); }
   };
+  const noteReview = (v: Verdict | null | undefined) => {
+    for (const r of ((v as { review?: Array<{ code: string; message: string }> } | null)?.review ?? [])) {
+      if (r.code === "comp_set_below_upline" || r.code === "contracted_under_owner") toast.message(r.message, { duration: 9000 });
+    }
+  };
   const copy = async (text: string, what: string) => { try { await navigator.clipboard.writeText(text); toast.success(`${what} copied.`); } catch { toast.error("Could not copy. Select and copy it by hand."); } };
 
   // ── 2. Add one ──────────────────────────────────────────────────────────────────────────────
@@ -103,10 +112,11 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
   const [oneLic, setOneLic] = useState(false);
   const [oneEo, setOneEo] = useState(false);
   const [oneReason, setOneReason] = useState("");
+  const [oneNote, setOneNote] = useState("");
   const [oneConfirmDown, setOneConfirmDown] = useState(false);
   const [oneVerdict, setOneVerdict] = useState<Verdict | null>(null);
   const [oneBusy, setOneBusy] = useState<"check" | "submit" | null>(null);
-  const oneRow = (): DownlineRow => ({ row_key: "one", ...one, phone: one.phone, npn: one.npn.replace(/\D/g, ""), comp_pct: oneComp ? Number(oneComp) : null, request_type: oneType, license_attested: oneLic, eo_attested: oneEo, reason: oneReason || undefined, confirm_downgrade: oneConfirmDown });
+  const oneRow = (): DownlineRow => ({ row_key: "one", ...one, phone: one.phone, npn: one.npn.replace(/\D/g, ""), comp_pct: oneComp ? Number(oneComp) : null, request_type: oneType, license_attested: oneLic, eo_attested: oneEo, reason: oneReason || undefined, note: oneNote.trim() || undefined, confirm_downgrade: oneConfirmDown });
   const checkOne = async () => { setOneBusy("check"); try { const r = await contractingDownlines.verdict([oneRow()]); setOneVerdict(r.data?.results?.[0] ?? { ok: false, verdict: "error", message: r.error ?? "Could not check." }); } finally { setOneBusy(null); } };
   const submitOne = async () => {
     setOneBusy("submit");
@@ -114,7 +124,8 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
       const r = await contractingDownlines.submit([oneRow()]);
       const v = r.data?.results?.[0] ?? { ok: false, verdict: "error" as const, message: r.error ?? "Not saved." };
       setOneVerdict(v);
-      if (v.ok) { toast.success(`${one.first_name} ${one.last_name} saved at ${pctLabel(v.comp_pct)} · ${ADVANCE_TIER}${v.delivery === "queued" ? " · queued for Ethos" : ""}.`); setOne(EMPTY); setOneComp(""); setOneLic(false); setOneEo(false); setOneReason(""); setOneConfirmDown(false); void qc.invalidateQueries({ queryKey: ["contracting-downlines"] }); }
+      noteReview(v);
+      if (v.ok) { toast.success(`${one.first_name} ${one.last_name} saved at ${pctLabel(v.comp_pct)}${actor?.is_admin ? ` · ${ADVANCE_TIER}` : ""}${v.delivery === "queued" ? " · queued for Ethos" : ""}.`); setOne(EMPTY); setOneComp(""); setOneLic(false); setOneEo(false); setOneReason(""); setOneNote(""); setOneConfirmDown(false); void qc.invalidateQueries({ queryKey: ["contracting-downlines"] }); }
       else toast.error(v.message ?? VERDICT_COPY[v.verdict]?.label ?? "Not saved.");
     } finally { setOneBusy(null); }
   };
@@ -161,7 +172,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
   const [editBusy, setEditBusy] = useState(false);
   const [editProblem, setEditProblem] = useState<{ field: string; text: string; suggestion?: string } | null>(null);
   const editTrigger = useRef<HTMLButtonElement>(null);
-  const openEdit = (r: BoardRow, mode: "comp" | "request", trigger: HTMLButtonElement) => { editTrigger.current = trigger; setEditMode(mode); setEditing(r); setEditProblem(null); setEdit({ first_name: r.first_name ?? "", last_name: r.last_name ?? "", email: r.email ?? "", phone: r.phone ? maskUsPhoneInput(formatPhoneDisplay(r.phone)) : "", npn: r.npn ?? "", comp_pct: r.comp_pct != null ? String(r.comp_pct) : "", reason: "" }); };
+  const openEdit = (r: BoardRow, mode: "comp" | "request", trigger: HTMLButtonElement) => { editTrigger.current = trigger; setEditMode(mode); setEditing(r); setEditProblem(null); setEdit({ first_name: r.first_name ?? "", last_name: r.last_name ?? "", email: r.email ?? "", phone: r.phone ? maskUsPhoneInput(formatPhoneDisplay(r.phone)) : "", npn: r.npn ?? r.application_npn ?? "", comp_pct: r.comp_pct != null ? String(r.comp_pct) : "", reason: "" }); };
   const compChanged = Boolean(edit.comp_pct && Number(edit.comp_pct) !== editing?.comp_pct);
   const saveEdit = async () => {
     if (!editing?.agent_id) return;
@@ -214,7 +225,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
         <Input id="mgn-url" placeholder={MGN_DEFAULT} value={mgnValue} onChange={(e) => setMgn(e.target.value)} className="h-10 font-mono text-xs" />
         <Button type="button" className="h-10" disabled={savingLink || mgn === null} onClick={() => void saveLink()}>{savingLink ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : "Save"}</Button>
       </div>
-      <p className="text-xs text-muted-foreground">Where your Join link sends licensed people after Galaxy. Must start with https://mgnagenthub.com/.</p>
+      <p className="text-xs text-muted-foreground">Where licensed joiners land. Starts with https://mgnagenthub.com/.</p>
     </div>
   );
 
@@ -224,7 +235,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
   const query = agentSearch.trim().toLowerCase();
   const board = rows.filter((row) =>
     (!contracts || !exceptionsOnly || needsCheck(row)) &&
-    [row.display_name, row.npn, row.email].some((value) => value?.toLowerCase().includes(query))
+    [row.display_name, row.npn, row.application_npn, row.email].some((value) => value?.toLowerCase().includes(query))
   );
 
   return (
@@ -249,44 +260,43 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
       {!contracts && <ol className="grid gap-4 md:grid-cols-2" aria-label="How growing your team works">
         <li className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">1</span><UserPlus className="h-4 w-4 text-muted-foreground" aria-hidden /><h2 className="text-base font-semibold">Recruit</h2></div>
-          <p className="text-sm text-muted-foreground">Share your recruiting link anywhere. People apply, you interview them.</p>
+          <p className="text-sm text-muted-foreground">Share it anywhere. They apply, you interview.</p>
           {recruitUrl ? (
             <div className="space-y-2">
               <Input readOnly value={recruitUrl} className="h-10 font-mono text-xs" aria-label="Your recruiting link" />
-              <div className="flex flex-wrap gap-2">
-                <Button type="button" variant="outline" className="h-10" onClick={() => void copy(recruitUrl, "Recruiting link")}><ClipboardCopy className="mr-1 h-4 w-4" aria-hidden /> Copy</Button>
-                <Button asChild type="button" variant="ghost" className="h-10"><Link to="/dashboard/recruiting">See applicants</Link></Button>
-              </div>
+              <ShareLinkRow url={recruitUrl} what="recruiting link" message="Apply to join my team at Galaxy Financial here:" />
+              <Button asChild type="button" variant="ghost" className="h-10"><Link to="/dashboard/recruiting">See applicants</Link></Button>
             </div>
           ) : recruitQ.isLoading ? <p className="text-xs text-muted-foreground" role="status">Loading your link…</p> : recruitQ.isError ? <p className="text-xs text-destructive" role="alert">Your recruiting link did not load. <button type="button" className="underline" onClick={() => void recruitQ.refetch()}>Try again</button></p> : <p className="text-xs text-destructive">Your recruiting link is not set up. Ask an admin.</p>}
-          <p className="text-xs text-muted-foreground">This credits the application to you. Hiring and account creation happen afterward.</p>
         </li>
 
         <li className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">2</span><Handshake className="h-4 w-4 text-muted-foreground" aria-hidden /><h2 className="text-base font-semibold">Hire &amp; contract</h2></div>
-          <p className="text-sm text-muted-foreground">For an existing applicant, use Hire in recruiting so their application and agent account stay linked. For someone joining directly, share your contracting join link. It saves their details and reports account setup and the Ethos request separately.</p>
+          <p className="text-sm text-muted-foreground">Applicant? Hire them in Recruiting. Joining directly? Send your join link.</p>
           {joinUrl ? (
             <div className="space-y-2">
               <Input readOnly value={joinUrl} className="h-10 font-mono text-xs" aria-label="Your contracting join link" />
-              <Button type="button" variant="outline" className="h-10" onClick={() => void copy(joinUrl, "Contracting join link")}><ClipboardCopy className="mr-1 h-4 w-4" aria-hidden /> Copy contracting join link</Button>
+              <ShareLinkRow url={joinUrl} what="contracting join link" message="You are hired. Open this link, enter your details, and your contracting starts:" />
             </div>
           ) : <p className="text-xs text-destructive">Your agent record has no link slug yet. Ask an admin.</p>}
-          <p className="text-xs text-muted-foreground">Licensed requests default to {actor.default_pct}% · {ADVANCE_TIER}, subject to the submission checks. Unlicensed people continue to licensing first.</p>
+          <p className="text-xs text-muted-foreground">Pick any comp for your agent. Anything at or above your own level{actor.cap_pct != null ? ` (${actor.cap_pct}%)` : ""} is written at 5% below you{belowYou != null ? ` (${belowYou}%)` : ""}; the default is {actor.default_pct}%{actor.is_admin ? ` · ${ADVANCE_TIER}` : ""}. Unlicensed hires get licensed first and still show on your team.</p>
+          <p className="text-xs text-muted-foreground">Not Ethos-contracted yet? Your hire is contracted directly under Samuel James and still counts on your team.</p>
         </li>
 
         <li className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">3</span><ListChecks className="h-4 w-4 text-muted-foreground" aria-hidden /><h2 className="text-base font-semibold">Track submission receipts</h2></div>
-          <p className="text-sm text-muted-foreground">Use the board below to resolve account setup, missing details and delivery holds. A queued request is waiting for delivery; a sheet receipt confirms submission to MGN.</p>
+          <p className="text-sm text-muted-foreground">Clear setup, missing details and holds on the board below.</p>
           {mgnLinkEditor}
         </li>
 
         <li className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">4</span><CheckCircle2 className="h-4 w-4 text-muted-foreground" aria-hidden /><h2 className="text-base font-semibold">Confirm carrier approval</h2></div>
-          <p className="text-sm text-muted-foreground">Check the carrier portal before marking a carrier confirmed. An application, agent account or sheet submission does not establish an appointment or authorization to write business.</p>
+          <p className="text-sm text-muted-foreground">Check the carrier portal first. An application or sheet receipt is not an appointment.</p>
           <Button asChild variant="outline" className="h-10"><Link to="/dashboard/team?view=contracting">Open carrier review</Link></Button>
           {actor.is_admin ? <Button asChild variant="ghost" className="h-10"><Link to="/dashboard/contracting/documents">View writing numbers</Link></Button> : null}
         </li>
       </ol>}
+      {!contracts && <TeamNameCard />}
       {contracts && joinUrl && <div className="flex flex-wrap items-center gap-2">
         <Input readOnly aria-label="Your contracting join link" value={joinUrl} className="max-w-lg" />
         <Button variant="outline" onClick={() => void copy(joinUrl, "Contracting link")}>Copy contracting link</Button>
@@ -311,7 +321,8 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
             <select id="o-type" className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={oneType} onChange={(e) => setOneType(e.target.value as "contracting" | "transfer")}><option value="contracting">New contracting</option><option value="transfer">Transfer (already appointed elsewhere)</option></select></div>
           <div className="space-y-1"><Label htmlFor="o-comp">Comp</Label>
             <select id="o-comp" className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={oneComp} onChange={(e) => setOneComp(e.target.value)}><option value="">Default · {actor.default_pct}%</option>{options.map((o) => <option key={o.pct} value={o.pct}>{o.label}</option>)}</select></div>
-          <div className="space-y-1"><Label>Advance</Label><Input readOnly value={ADVANCE_TIER} className="h-11" aria-label="Advance pay tier" /></div>
+          {/* Sam 2026-12-09: the advance tier is the owner's to see. Managers still submit it; they are not shown it. */}
+          {actor.is_admin ? <div className="space-y-1"><Label>Advance</Label><Input readOnly value={ADVANCE_TIER} className="h-11" aria-label="Advance pay tier" /></div> : null}
         </div>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4" checked={oneLic} onChange={(e) => setOneLic(e.target.checked)} /><span>I confirm this person holds a current life licence and the NPN is theirs. <span className="text-muted-foreground">(Ethos contracts licensed agents only.)</span></span></label>
         <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 h-4 w-4" checked={oneEo} onChange={(e) => setOneEo(e.target.checked)} /><span>They have $1M E&amp;O coverage. <span className="text-muted-foreground">(Leave unticked if unsure — the sheet will say FALSE.)</span></span></label>
@@ -323,11 +334,12 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
               <div className="space-y-2">
                 <label className="flex items-start gap-2"><input type="checkbox" className="mt-1 h-4 w-4" checked={oneConfirmDown} onChange={(e) => setOneConfirmDown(e.target.checked)} /><span>Yes, lower {oneVerdict.existing_name ?? "them"} from {oneVerdict.current_pct}% to {oneVerdict.proposed_pct}%.</span></label>
                 <Input placeholder="Reason (required to lower a level)" className="h-11" value={oneReason} onChange={(e) => setOneReason(e.target.value)} />
+                <Textarea placeholder="Comment for your agent or MGN (optional, anything you want)" className="min-h-[2.75rem]" maxLength={500} value={oneNote} onChange={(e) => setOneNote(e.target.value)} aria-label="Comment for your agent" />
               </div>
             ) : null}
           </div>
         ) : oneVerdict?.ok && oneVerdict.dry_run ? (
-          <p className="flex items-center gap-2 text-sm text-emerald-500"><CheckCircle2 className="h-4 w-4" aria-hidden /> Ready: {pctLabel(oneVerdict.comp_pct)} · {oneVerdict.advance} · under {oneVerdict.sub_agency}{oneVerdict.existing_name ? ` · updates ${oneVerdict.existing_name}'s existing record` : ""}.</p>
+          <p className="flex items-center gap-2 text-sm text-emerald-500"><CheckCircle2 className="h-4 w-4" aria-hidden /> Ready: {pctLabel(oneVerdict.comp_pct)}{actor.is_admin ? ` · ${oneVerdict.advance}` : ""} · under {oneVerdict.sub_agency}{oneVerdict.existing_name ? ` · updates ${oneVerdict.existing_name}'s existing record` : ""}.</p>
         ) : null}
         <div className="flex flex-wrap gap-2">
           <Button type="button" variant="outline" className="h-11" disabled={oneBusy !== null} onClick={() => void checkOne()}>{oneBusy === "check" ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : "Check"}</Button>
@@ -338,7 +350,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
       {/* 3 · upload */}
       <GlassCard className="space-y-4 p-4 sm:p-5">
         <h2 className="text-base font-semibold">Upload downlines from a spreadsheet</h2>
-        <p className="text-sm text-muted-foreground">Copy the rows out of your sheet (with the header row) and paste, or choose a CSV. Columns are matched by name: first, last, email, mobile, NPN, comp (a % or "Level 14"), request type. Blank comp = the default. SSN is never read.</p>
+        <p className="text-sm text-muted-foreground">Paste rows with the header, or choose a CSV. Columns: first, last, email, mobile, NPN, comp, request type. SSN is never read.</p>
         <Textarea value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={"First\tLast\tEmail\tMobile\tNPN\tComp\nAda\tLovelace\tada@example.com\t(555) 010-0001\t21000002\t60"} className="min-h-28 font-mono text-xs" aria-label="Paste rows" />
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" className="h-11" onClick={() => parse(paste)}><Upload className="mr-1 h-4 w-4" aria-hidden /> Read rows</Button>
@@ -388,7 +400,8 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
           <h2 className="text-base font-semibold">Where everyone is ({board.length})</h2>
           <Button type="button" variant="outline" size="sm" className="h-10" onClick={() => void boardQ.refetch()}><RefreshCw className="mr-1 h-4 w-4" aria-hidden /> Refresh</Button>
         </div>
-        <p className="text-xs text-muted-foreground">A sheet receipt confirms submission to MGN. Carrier approval is confirmed separately on the agent&apos;s contracting review.</p>
+        <p className="text-xs text-muted-foreground">Sheet receipt = sent to MGN. Carrier approval is confirmed separately.</p>
+        {board.some((r) => downlineStage(r).key === "ready") && <p className="text-xs text-muted-foreground"><span className="font-medium text-amber-500">NPN on file</span> · {READY_HINT}</p>}
         <Input type="search" aria-label="Find an agent" placeholder="Find by name, NPN or email" value={agentSearch} onChange={(event) => setAgentSearch(event.target.value)} />
         {contracts && <label className="flex min-h-10 items-center gap-2 text-sm"><input type="checkbox" checked={exceptionsOnly} onChange={e=>setExceptionsOnly(e.target.checked)} /> Show only profile gaps ({rows.filter(needsCheck).length})</label>}
         {boardQ.isLoading ? <p className="text-sm text-muted-foreground" role="status">Loading…</p> : boardQ.isError ? <p className="text-sm text-destructive" role="alert">The board did not load. <button type="button" className="underline" onClick={() => void boardQ.refetch()}>Try again</button></p> : !board.length ? <p className="text-sm text-muted-foreground">{rows.length ? "No agents match these filters." : "No downlines yet."}</p> : (
@@ -398,8 +411,8 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
               <tbody className="block md:table-row-group">
                 {[...board].sort((a, b) => STAGE_ORDER[downlineStage(a).key] - STAGE_ORDER[downlineStage(b).key] || a.display_name.localeCompare(b.display_name)).map((r) => { const st = downlineStage(r); const rowKey = r.agent_id ?? r.intake_id ?? r.display_name; return (
                   <tr key={rowKey} className="grid grid-cols-[minmax(0,1fr)_auto] border-t border-border align-top first:border-t-0 md:table-row">
-                    <td className="order-1 min-w-0 break-words p-2 md:table-cell">{r.display_name}<div className="text-muted-foreground">{r.email}</div>{r.ethos_note?.startsWith("Direct referral") && <span className="mt-1 inline-block rounded border border-primary/40 px-2 py-0.5 text-xs font-medium text-primary">Direct referral</span>}</td>
-                    <td className="order-3 col-span-2 min-w-0 p-2 md:table-cell md:min-w-48"><span className={cn("font-medium", st.tone === "ok" && "text-emerald-500", st.tone === "warn" && "text-amber-500", st.tone === "pending" && "text-sky-500", st.tone === "muted" && "text-muted-foreground")}>{st.label}</span><div className="text-muted-foreground">{st.hint}</div>
+                    <td className="order-1 min-w-0 break-words p-2 md:table-cell">{r.display_name}{r.email ? <div className="truncate text-muted-foreground" title={r.email}>{r.email}</div> : null}{r.ethos_note?.startsWith("Direct referral") && <span className="mt-1 inline-block rounded border border-primary/40 px-2 py-0.5 text-xs font-medium text-primary">Direct referral</span>}</td>
+                    <td className="order-3 col-span-2 min-w-0 p-2 md:table-cell md:min-w-48"><span className={cn("font-medium", st.tone === "ok" && "text-emerald-500", st.tone === "warn" && "text-amber-500", st.tone === "pending" && "text-sky-500", st.tone === "muted" && "text-muted-foreground")}>{st.label}</span>{st.key !== "ready" && <div className="text-muted-foreground">{st.hint}</div>}
                       {contracts && <div className="mt-2 space-y-1 border-t pt-2">
                         <div>Galaxy licensed profile · {r.licensed_once ? (r.galaxy_profile_ok ? "Matched" : "Check account or NPN") : "No licensed record"}</div>
                         <div>MGN Agent Hub · {r.hub_id ? <a className="underline" href={`https://mgnagenthub.com/agents/${r.hub_id}`} target="_blank" rel="noopener noreferrer">{r.hub_status === "approved" ? "Approved" : r.hub_status === "pending" ? "Pending approval" : "Inactive"}</a> : "Needs verification"}</div>
@@ -424,6 +437,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
                           <Button type="button" size="sm" className="h-9" onClick={() => setConfirmAdd(r.agent_id)}>Add to sheet</Button>
                         )
                       ) : null}
+                      {st.key === "npn_missing" && r.agent_id ? <Button type="button" size="sm" className="min-h-11" aria-label={`Add NPN for ${r.display_name}`} onClick={(event) => openEdit(r, "request", event.currentTarget)}>Add NPN</Button> : null}
                       {r.agent_id ? <><Button asChild type="button" size="sm" variant="outline" className="min-h-11"><Link to={`/dashboard/team?view=contracting&review=${r.agent_id}`}>Review agent</Link></Button><Button type="button" size="sm" variant="ghost" className="min-h-11" onClick={(event) => openEdit(r, "request", event.currentTarget)}>Edit request</Button></> : <Button asChild type="button" size="sm" variant="outline" className="min-h-11"><Link to="/dashboard/team">Resolve account setup</Link></Button>}
                       </div>
                     </td>
@@ -451,7 +465,7 @@ export default function ContractingDownlines({ contracts = false }: { contracts?
               <div className="space-y-1"><Label htmlFor="e-last">Legal last name</Label><Input id="e-last" className="h-11" value={edit.last_name} onChange={(e) => setEdit((s) => ({ ...s, last_name: e.target.value }))} /></div>
               <div className="space-y-1"><Label htmlFor="e-email">Email</Label><Input id="e-email" type="email" className="h-11" value={edit.email} onChange={(e) => setEdit((s) => ({ ...s, email: e.target.value }))} /><EmailTypoHint value={edit.email} onAccept={(n) => setEdit((s) => ({ ...s, email: n }))} /></div>
               <div className="space-y-1"><Label htmlFor="e-phone">Mobile</Label><Input id="e-phone" type="tel" className="h-11" value={edit.phone} onChange={(e) => setEdit((s) => ({ ...s, phone: maskUsPhoneInput(e.target.value) }))} /></div>
-              <div className="space-y-1"><Label htmlFor="e-npn">NPN</Label><Input id="e-npn" inputMode="numeric" className="h-11" value={edit.npn} onChange={(e) => setEdit((s) => ({ ...s, npn: e.target.value.replace(/[^0-9]/g, "").slice(0, 10) }))} /></div>
+              <div className="space-y-1"><Label htmlFor="e-npn">NPN</Label><Input id="e-npn" inputMode="numeric" className="h-11" value={edit.npn} aria-describedby={editing.application_npn ? "e-npn-source" : undefined} onChange={(e) => setEdit((s) => ({ ...s, npn: e.target.value.replace(/[^0-9]/g, "").slice(0, 10) }))} />{editing.application_npn && <p id="e-npn-source" className="text-xs text-muted-foreground">From their application. Check it at nipr.com before you save.</p>}</div>
               </>}
               <div className="space-y-1"><Label htmlFor="e-comp">New Ethos comp</Label><select id="e-comp" className="h-11 w-full rounded-md border border-input bg-background px-3 text-sm" value={edit.comp_pct} onChange={(e) => setEdit((s) => ({ ...s, comp_pct: e.target.value }))}><option value="">Keep {editing.comp_pct != null ? `${editing.comp_pct}%` : "(not set)"}</option>{options.map((o) => <option key={o.pct} value={o.pct}>{o.label}</option>)}</select></div>
               <div className="space-y-1 sm:col-span-2"><Label htmlFor="e-reason">Reason</Label><Input id="e-reason" className="h-11" placeholder="Required for a comp change" aria-required={compChanged} value={edit.reason} onChange={(e) => setEdit((s) => ({ ...s, reason: e.target.value }))} /></div>

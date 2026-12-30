@@ -8,7 +8,7 @@ function Skeleton({ className, ...props }: React.HTMLAttributes<HTMLDivElement>)
   return (
     <div
       className={cn(
-        "rounded-md bg-muted/60 motion-safe:animate-pulse",
+        "ui-skeleton rounded-md bg-muted/60 motion-safe:animate-pulse",
         "supports-[background:linear-gradient(0deg,_red,_red)]:motion-safe:bg-[linear-gradient(110deg,hsl(var(--muted)/0.5)_8%,hsl(var(--muted)/0.9)_18%,hsl(var(--muted)/0.5)_33%)]",
         "supports-[background:linear-gradient(0deg,_red,_red)]:motion-safe:bg-[length:200%_100%]",
         "supports-[background:linear-gradient(0deg,_red,_red)]:motion-safe:animate-[shimmer_var(--motion-shimmer,1.6s)_linear_infinite]",

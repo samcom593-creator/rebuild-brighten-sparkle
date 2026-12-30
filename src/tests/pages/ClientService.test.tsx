@@ -29,7 +29,7 @@ beforeEach(() => {
 describe("Client Service", () => {
   it("offers direct policy booking before asking for contact information", async () => {
     open();
-    fireEvent.click(await screen.findByRole("button", { name: "Book my 15-minute policy review" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Book my 10-minute policy review" }));
     await vi.waitFor(() => expect(invoke).toHaveBeenCalledWith("client-service", expect.objectContaining({ body: { action: "booking", event: "policy", state: null } })));
     expect(screen.queryByLabelText("State of residence")).toBeNull();
     expect(screen.queryByLabelText("Email")).toBeNull();

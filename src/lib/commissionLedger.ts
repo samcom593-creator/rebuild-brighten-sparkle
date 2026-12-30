@@ -840,16 +840,17 @@ export function monthBuckets(rows: CommissionRow[], todayKey: string): MonthSumm
 }
 
 /**
- * The commission type tiles for finances_overview(p_scope 'mine'), measured
- * from finances_overview_base on 2026-10-15:
- *   direct_ytd        your own production at your comp level; the server falls
- *                     back to 60 percent when no rate is on file
+ * The commission type tiles for finances_overview(p_scope 'mine'). Since
+ * 2026-12-09 the server adds up the same ledger as the Finances board:
+ *   direct_ytd        what your own deals paid when they posted, plus later
+ *                     months that landed on policies shown in force; the
+ *                     server falls back to 60 percent when no rate is on file
  *   override_pending  always 0 in the 'mine' scope, which keeps only your own
  *                     rows, every one of them 'direct'
- *   trail_pending     direct estimate x 0.25 over the last 365 days, a fixed
- *                     multiplier, not a carrier schedule
- *   renewal_pending   direct estimate x 0.05 on production 730 or more days
- *                     old, a fixed multiplier
+ *   trail_pending     later months not yet due on policies in force or too
+ *                     new to tell; a projection, not a carrier schedule
+ *   renewal_pending   full first-year estimate x 0.05 on production 730 or
+ *                     more days old, a fixed multiplier
  * Only Direct YTD can show a figure, and only with the contract rate on file.
  * Override, trail and renewal show text whatever the server returned, so a
  * structural zero or an assumed multiplier never reads as money.

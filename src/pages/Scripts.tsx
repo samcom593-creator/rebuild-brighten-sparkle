@@ -28,6 +28,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
+import { ScriptBody } from "@/components/scripts/ScriptBody";
 
 interface ScriptRow {
   id: string;
@@ -126,7 +127,7 @@ export default function Scripts() {
         eyebrow="Library"
         eyebrowIcon={<ScrollText className="h-3 w-3" />}
         title="Scripts"
-        subtitle="Every Galaxy sales script — inbound, objections, recruiting, brand voice. Click to copy."
+        subtitle="Every Galaxy sales script. Click to copy."
         actions={
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="text-11">{scripts.data?.length ?? 0} scripts</Badge>
@@ -139,7 +140,7 @@ export default function Scripts() {
       />
 
       {/* Premium gradient hero (v6 §31 — amber) */}
-      <div className="relative overflow-hidden rounded-3xl border border-amber-500/25 bg-gradient-to-br from-slate-950 via-slate-900 to-amber-950 text-white shadow-[0_0_48px_-12px_hsl(168_70%_45%/0.25)]">
+      <div className="relative overflow-hidden rounded-3xl border border-amber-500/25 bg-gradient-to-br from-black via-black to-amber-950 text-white shadow-[0_0_48px_-12px_hsl(168_70%_45%/0.25)]">
         <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-amber-500/15 blur-3xl pointer-events-none" />
         <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
         <div className="relative p-5">
@@ -182,6 +183,7 @@ export default function Scripts() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
+            aria-label="Search scripts"
             placeholder="Search scripts, tags, body…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -230,7 +232,7 @@ export default function Scripts() {
                       <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                         <Badge variant="outline" className="text-11 capitalize">{s.category}</Badge>
                         {(s.tags ?? []).slice(0, 3).map((t) => (
-                          <Badge key={t} variant="outline" className="text-11 bg-slate-500/10 border-slate-500/30">
+                          <Badge key={t} variant="outline" className="text-11 bg-muted/60 border-border">
                             <Tag className="h-2.5 w-2.5 mr-1" /> {t}
                           </Badge>
                         ))}
@@ -240,6 +242,7 @@ export default function Scripts() {
                       variant={isCopied ? "default" : "outline"}
                       size="sm"
                       className={isCopied ? "bg-emerald-600 hover:bg-emerald-700" : ""}
+                      aria-label={isCopied ? `Copied ${s.title}` : `Copy script: ${s.title}`}
                       onClick={() => copy(s)}
                     >
                       {isCopied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
@@ -250,21 +253,22 @@ export default function Scripts() {
                       agent sees roughly the first eight lines and has to scroll a
                       tiny window through the whole call. Long scripts get room and
                       an expand control instead. */}
-                  <pre
+                  <div
                     className={cn(
-                      "text-12 text-foreground/85 whitespace-pre-wrap font-sans leading-relaxed bg-muted/30 rounded-md p-3 overflow-auto",
+                      "rounded-md bg-muted/30 p-3 overflow-auto",
                       s.body.length > 1500
-                        ? expandedId === s.id ? "max-h-[70vh]" : "max-h-96"
-                        : "max-h-48",
+                        ? expandedId === s.id ? "max-h-[75vh]" : "max-h-96"
+                        : "max-h-72",
                     )}
                   >
-                    {s.body}
-                  </pre>
+                    <ScriptBody body={s.body} compact={s.body.length <= 1500} />
+                  </div>
                   {s.body.length > 1500 && (
                     <Button
                       variant="ghost"
                       size="sm"
                       className="mt-2 h-7 px-2 text-11"
+                      aria-expanded={expandedId === s.id}
                       onClick={() => setExpandedId(expandedId === s.id ? null : s.id)}
                     >
                       {expandedId === s.id ? "Collapse" : "Expand full script"}

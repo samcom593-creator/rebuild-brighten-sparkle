@@ -18,7 +18,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity, AlertTriangle, ArrowRight, BarChart3, Briefcase, Building2, Calendar, ChevronRight,
   CircleDollarSign, Clock, Crown, DollarSign, FileCheck, Filter, Flame, GraduationCap, Layers,
-  Phone, PlayCircle, Radio, RefreshCw, ShieldAlert, ShieldCheck, Sparkles,
+  Phone, PlayCircle, Radio, RefreshCw, Share2, ShieldAlert, ShieldCheck, Sparkles,
   Target, TrendingDown, TrendingUp, X, Trophy, UserPlus, Users, Wallet, Zap,
 } from "lucide-react";
 import { format, formatDistanceToNow } from "date-fns";
@@ -33,8 +33,20 @@ import { ensureCurrentAgentRecord } from "@/lib/ensureCurrentAgentRecord";
 import { useAuth } from "@/hooks/useAuth";
 import { useProductionRealtime } from "@/hooks/useProductionRealtime";
 import { GoalTrackerCard } from "@/components/dashboard/GoalTrackerCard";
+import { GoldTrendChart, type GoldTrendPoint } from "@/components/charts/GoldTrendChart";
+import { rollingAverage } from "@/lib/rollingAverage";
+import { CountUp } from "@/components/ui/delight/CountUp";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import { productionCardFilename, renderProductionCardBlob } from "@/lib/productionCard";
+import { sharePng } from "@/lib/winPostCard";
 import { MyDailyStandard } from "@/components/dashboard/MyDailyStandard";
+import { incomePace, weekChange } from "@/lib/productionCoach";
+import { resolveAgentIdentity } from "@/lib/agentIdentity";
+import { useRolePreview } from "@/hooks/useRolePreview";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
+import { businessDateKey, monthStartKey, shiftDateKey } from "@/lib/businessClock";
+import { dailyTotals, loadAgencyDeals, loadMergedAgents, lowProducers, mixBy, mondayOf, priorRange, sumPremium, weekOverWeek } from "@/lib/agencyProduction";
 import { useAgentMomentum } from "@/hooks/useAgentMomentum";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { PageHeader } from "@/components/ui/page-header";
@@ -50,8 +62,9 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "
 import { getNextBestAction } from "@/lib/nextBestAction";
 import { priorityBadgeClasses } from "@/lib/priority";
 import { NextStepCard } from "@/components/dashboard/NextStepCard";
-import { SubmitDealDialog } from "@/components/deals/SubmitDealDialog";
 import { ApplicantHome } from "@/components/onboarding/ApplicantHome";
+import { PageLoadingSkeleton } from "@/components/ui/page-loading-skeleton";
+import { QueryState } from "@/components/ui/query-state";
 import { UpcomingChargebackCard } from "@/components/dashboard/AgentPeerAndChargebackCards";
 import { LapsesDrilldownModal } from "@/components/dashboard/LapsesDrilldownModal";
 import { RecentActivationsPanel } from "@/components/dashboard/RecentActivationsPanel";
@@ -63,13 +76,21 @@ import { RecruiterBountyCard } from "@/components/dashboard/RecruiterBountyCard"
 import { JoinYourTeam } from "@/components/dashboard/JoinYourTeam";
 import { AgentOnboardingStepper } from "@/components/dashboard/AgentOnboardingStepper";
 import { FirstLoginGuide } from "@/components/dashboard/FirstLoginGuide";
+import { QuarterProductionCard } from "@/components/dashboard/QuarterProductionCard";
+import { UnlicensedPathCard } from "@/components/dashboard/UnlicensedPathCard";
+import { SalesTrainingGuidance } from "@/components/dashboard/SalesTrainingGuidance";
 // v26 audit fix: AgentLinkBookTruthCard + CarrierBreakdownCard + BookTrendCard
 // imports removed. They lived in the deleted whole-book footer. KPIs now
-// truth-sourced from agentlink_deals_snapshot, so the redundant footer was
+// truth-sourced from v_production_unified, so the redundant footer was
 // just visual debt.
 import { DEAL_TRUTH_STATUS_FILTER, dealTruthWindowOr, getDealTruthTimestamp } from "@/lib/dealTruth";
 import { APPLICATION_RECORD_TYPE } from "@/shared/api/applicationRecordType";
 import { contactLinkProps, phoneHref } from "@/lib/phone";
+import { agencyChipLabel, rankBand, rankCellLabel, teamTileHint, teamTileValue, type RankBand } from "@/lib/agentRankBand";
+
+// v_agent_command_center returns numeric columns as string | number; rankBand takes a number.
+const numOrNull = (v: string | number | null | undefined): number | null =>
+  v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v);
 
 // ─── Formatters ─────────────────────────────────────────────────────────────
 function fmtUsd(n: number, compact = false): string {
@@ -144,7 +165,9 @@ interface Deal {
 // ─── Main ───────────────────────────────────────────────────────────────────
 export default function AgentCommandDashboard() {
   usePageTitle("Command Center · Galaxy");
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin: actualAdmin } = useAuth();
+  const { previewRole } = useRolePreview();
+  const isAdmin = actualAdmin && previewRole !== "agent";
   const queryClient = useQueryClient();
   const momentum = useAgentMomentum(!isAdmin);
 
@@ -152,13 +175,15 @@ export default function AgentCommandDashboard() {
   // NOTE: All hooks below must run unconditionally (including for admins)
   // to preserve hook order across renders if isAdmin toggles. Queries are
   // gated by `enabled: !isAdmin && !!...` so admins don't waste requests.
-  const { data: meAgent } = useQuery({
+  const meAgentQuery = useQuery({
     queryKey: ["me-agent-row", user?.id],
     enabled: !isAdmin && !!user?.id,
     queryFn: async () => {
       // One identity rule for the whole app (src/lib/agentIdentity): the resolved
       // id, not "newest row for this login", which returned a merged-away row.
-      const resolvedId = await ensureCurrentAgentRecord(user!.id);
+      const preview = actualAdmin ? await resolveAgentIdentity(supabase, user!.id) : null;
+      if (preview?.status === "error") throw new Error(preview.message);
+      const resolvedId = preview ? (preview.status === "resolved" ? preview.agentId : null) : await ensureCurrentAgentRecord(user!.id);
       if (!resolvedId) return null;
       const { data, error } = await (supabase as any)
         .from("agents")
@@ -173,12 +198,14 @@ export default function AgentCommandDashboard() {
       return agent as { id: string; license_status: string | null; license_progress: string | null; first_deal_at: string | null } | null;
     },
   });
+  const meAgent = meAgentQuery.data;
 
   const agentId = meAgent?.id ?? null;
 
   // ── Command center row ──────────────────────────────────────────────────
+  const businessToday = useBusinessToday();
   const cc = useQuery({
-    queryKey: ["cc-self", agentId],
+    queryKey: ["cc-self", agentId, businessToday],
     enabled: !isAdmin && !!agentId,
     refetchInterval: 300_000,
     staleTime: 55_000,
@@ -193,7 +220,7 @@ export default function AgentCommandDashboard() {
   });
 
   const daily = useQuery({
-    queryKey: ["daily-self", agentId],
+    queryKey: ["daily-self", agentId, businessToday],
     enabled: !isAdmin && !!agentId,
     queryFn: async () => {
       const since = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
@@ -228,7 +255,6 @@ export default function AgentCommandDashboard() {
   // projected" tile showed a spinner. Comp % comes from the agent's own goal, as it always did
   // whenever this returned nothing.
 
-  const businessToday = useBusinessToday();
   const monthYear = businessToday.slice(0, 7);
   const goal = useQuery({
     queryKey: ["goal-self", agentId, monthYear],
@@ -296,6 +322,7 @@ export default function AgentCommandDashboard() {
   });
 
   useProductionRealtime(() => {
+    void queryClient.invalidateQueries({ queryKey: ["daily-self", agentId] });
     void queryClient.invalidateQueries({ queryKey: ["deals-self", agentId] });
     void queryClient.invalidateQueries({ queryKey: ["cc-self", agentId] });
     void queryClient.invalidateQueries({ queryKey: ["lifetime-self", agentId] });
@@ -306,10 +333,10 @@ export default function AgentCommandDashboard() {
   const stats = cc.data;
   const apMtd = Number(stats?.ap_mtd ?? 0);
   const apWtd = Number(stats?.ap_wtd ?? 0);
-  const ap30 = Number(stats?.ap_30d ?? 0);
   const commissionLifetimeUsd = (stats?.commission_lifetime_cents ?? 0) / 100;
   const closeRate = stats?.close_rate_mtd_pct ?? null;
-  const trend = stats?.ap_trend_pct ?? null;
+  const ready = !!stats && [stats.ap_mtd, stats.ap_wtd, stats.deals_mtd, stats.deals_wtd]
+    .every(value => value != null && value !== "" && Number.isFinite(Number(value)));
   const hoursMtd = Number(stats?.hours_called_mtd ?? 0);
   const hoursWtd = Number(stats?.hours_called_wtd ?? 0);
 
@@ -318,9 +345,11 @@ export default function AgentCommandDashboard() {
     const map = new Map<string, Daily>();
     for (const d of daily.data ?? []) map.set(d.production_date, d);
     const out: { day: string; ap: number; deals: number; hours: number }[] = [];
+    // Phoenix business days, not UTC: after 5 PM Phoenix the UTC date is already tomorrow, which put an empty
+    // "tomorrow" bar at the end of the chart and dropped the oldest day.
+    const [by, bm, bd] = businessToday.split("-").map(Number);
     for (let i = 29; i >= 0; i--) {
-      const date = new Date(Date.now() - i * 86400000);
-      const key = date.toISOString().slice(0, 10);
+      const key = new Date(Date.UTC(by, bm - 1, bd - i)).toISOString().slice(0, 10);
       const row = map.get(key);
       out.push({
         day: key,
@@ -330,7 +359,45 @@ export default function AgentCommandDashboard() {
       });
     }
     return out;
-  }, [daily.data]);
+  }, [daily.data, businessToday]);
+
+  // Production board chart: gold bars per day, green 7-day average line (red when the last week fell).
+  const [chartMode, setChartMode] = useState<"ap" | "deals">("ap");
+  const chartPoints = useMemo<GoldTrendPoint[]>(() => {
+    const values = sparkline.map((d) => (chartMode === "ap" ? d.ap : d.deals));
+    const avg = rollingAverage(values, 7);
+    return sparkline.map((d, i) => {
+      const date = new Date(`${d.day}T12:00:00`);
+      return {
+        key: d.day, label: format(date, "EEE, MMM d"), short: format(date, "M/d"), bar: values[i], line: avg[i],
+        note: chartMode === "ap" ? `${d.deals} ${d.deals === 1 ? "deal" : "deals"}` : fmtUsd(d.ap, true),
+      };
+    });
+  }, [sparkline, chartMode]);
+  const change = daily.data ? weekChange(chartPoints.map(p => p.bar)) : null;
+  const trend = chartMode === "ap" ? change?.percent ?? null : weekChange(sparkline.map(p => p.ap))?.percent ?? null;
+  const chartUp = !change || change.delta >= 0;
+  const canShare = ready && !!daily.data && !cc.isError && !daily.isError;
+  const [savingCard, setSavingCard] = useState(false);
+  const saveProductionCard = async () => {
+    if (!canShare) return;
+    setSavingCard(true);
+    try {
+      const name = cc.data?.full_name || cc.data?.display_name || AGENT_NAME_FALLBACK;
+      const blob = await renderProductionCardBlob({
+        name, month: monthLabel, premium: apMtd, trendPct: trend, dealsMonth: Number(cc.data?.deals_mtd ?? 0), premiumWeek: apWtd,
+        best: bestDay ? { label: format(new Date(`${bestDay.day}T12:00:00`), "MMM d"), amount: bestDay.ap } : null,
+        days: sparkline.map((d) => d.ap), average: rollingAverage(sparkline.map((d) => d.ap), 7),
+      });
+      const how = await sharePng(blob, productionCardFilename(name, monthLabel), "My Galaxy production");
+      if (how === "downloaded") toast.success("Image saved. Post it.");
+    } catch {
+      toast.error("The image could not be made. Try again.");
+    } finally {
+      setSavingCard(false);
+    }
+  };
+  const bestDay = sparkline.reduce<(typeof sparkline)[number] | null>((top, d) => (d.ap > 0 && (!top || d.ap > top.ap) ? d : top), null);
 
   // Goal pacing — projection to month end
   const [year, month, dayOfMonth] = businessToday.split("-").map(Number);
@@ -343,10 +410,9 @@ export default function AgentCommandDashboard() {
   const hasCompSet = rawCompPct !== null && rawCompPct !== undefined && Number.isFinite(Number(rawCompPct)) && Number(rawCompPct) > 0;
   const compPct = hasCompSet ? Number(rawCompPct) / 100 : null;
   const monthApProjected = stats?.ap_mtd != null && Number.isFinite(apMtd) ? (apMtd / dayOfMonth) * daysInMonth : null;
-  const monthCommissionProjected = compPct === null || monthApProjected === null ? null : monthApProjected * compPct;
-  const goalProgressPct = incomeGoal > 0 && monthCommissionProjected !== null
-    ? Math.min(100, (monthCommissionProjected / incomeGoal) * 100)
-    : 0;
+  const monthCommissionProjected = goal.isError || compPct === null || monthApProjected === null ? null : monthApProjected * compPct;
+  const pace = incomePace(monthCommissionProjected, incomeGoal);
+  const goalProgressPct = pace?.pct ?? 0;
 
   // ── Render ──────────────────────────────────────────────────────────────
   // Admin (Sam) sees a totally different page — the agency view.
@@ -359,6 +425,21 @@ export default function AgentCommandDashboard() {
   // login and signs them straight in here; until 2026-09-07 this branch was a
   // "We're finishing your profile — Email Sam" dead end (399 logins, 2 that
   // day). ApplicantHome shows their status and the exact next steps instead.
+  // The agent lookup has three outcomes and only one of them is an applicant.
+  // Until 2026-12-08 "still loading" and "the read failed" fell through to the
+  // applicant branch as well: every producer saw the applicant welcome ("here's
+  // exactly what's next", "Book your onboarding call") on each Home load (13
+  // working agents in one day's request log), and kept seeing it for as long as
+  // the lookup failed.
+  if (meAgentQuery.isPending) return <PageLoadingSkeleton />;
+  if (meAgentQuery.isError && !meAgent) {
+    return (
+      <div className="px-4 py-6 sm:px-6">
+        <QueryState status="error" label="your workspace" error={meAgentQuery.error} onRetry={() => void meAgentQuery.refetch()} />
+      </div>
+    );
+  }
+  if (!meAgent && actualAdmin) return <p role="status">Agent preview requires a linked producer profile.</p>;
   if (!meAgent && !cc.isLoading) {
     return <ApplicantHome />;
   }
@@ -375,10 +456,10 @@ export default function AgentCommandDashboard() {
       : { to: "/dashboard/my-leads", label: "Work my leads" };
 
   return (
-    <div className="page-enter px-4 sm:px-6 pb-24 space-y-5">
+    <div className="page-enter sm:px-6 pb-6 space-y-5">
       {/* ── HERO ─────────────────────────────────────────────── */}
       <PageHeader
-        eyebrow={`${stats?.agent_code ?? "—"} · ${stats?.license_status ?? "unlicensed"}`}
+        eyebrow={[stats?.agent_code?.trim(), stats?.license_status ?? meAgent?.license_status ?? "Status pending"].filter(Boolean).join(" · ")}
         eyebrowIcon={<ShieldCheck className="h-3 w-3" />}
         title={`Welcome back, ${displayName.split(" ")[0]}`}
         subtitle={
@@ -387,9 +468,11 @@ export default function AgentCommandDashboard() {
               {stats?.manager_name ? <>Reporting to <span className="text-foreground font-medium">{stats.manager_name}</span> · </> : null}
               <span className="text-foreground font-medium">{stats?.onboarding_stage?.replaceAll("_", " ") ?? "—"}</span>
             </span>
-            {stats?.activity_state && stats.activity_state !== "active" && (
-              <Badge variant="outline" className="text-xs bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/40">
-                {stats.activity_state.replaceAll("_", " ")}
+            {/* Sam 2026-12-18: agents never see a red activity verdict ("slipping", "inactive warning",
+                "never dialed") about themselves. Only the positive state is shown. */}
+            {stats?.activity_state === "active_today" && (
+              <Badge variant="outline" className="text-xs bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/40">
+                Active today
               </Badge>
             )}
             {isStrong && (
@@ -412,22 +495,173 @@ export default function AgentCommandDashboard() {
         }
       />
 
-      {agentId && !meAgent?.first_deal_at && !stats?.last_production_date && (
-        <GlassCard className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="min-w-0">
-            <h2 className="text-base font-semibold">Start calling on Day 1</h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Work your assigned leads with your manager. When you close through another agent’s carrier portal, use Comp split in Post a Deal so both agents get credit.
-            </p>
+      {/* Sam 12-25: an unlicensed hire sees their path before anything else on Home. */}
+      {agentId && meAgent && meAgent.license_status !== "licensed" ? <UnlicensedPathCard /> : null}
+
+      {/* ── PRODUCTION BOARD ──────────────────────────────────── */}
+      {/* Sam 2026-12-08: "the analytics looked kind of cheap... I like graphs way more." The four KPI tiles, the
+          30-day area chart and the daily-deals bars are one board now, in the Finances money board's look. */}
+      <section className="money-board" aria-label="Your production">
+        {!ready ? (cc.isPending ? <Skeleton className="h-48" /> :
+          <p role="alert">Production totals unavailable. <button type="button" className="underline" onClick={() => void cc.refetch()}>Retry totals</button></p>
+        ) : <>
+        {(cc.isError || daily.isError) && <p role="status" className="mb-3 text-sm">Refresh failed. Last available figures shown.{" "}
+          <button type="button" className="underline" onClick={() => { if (cc.isError) void cc.refetch(); if (daily.isError) void daily.refetch(); }}>Retry refresh</button>
+        </p>}
+        <div className="money-board__top">
+          <div>
+            <p className="money-board__eyebrow"><Flame className="size-4" aria-hidden />Your production</p>
+            <p className="money-board__who">Last 30 days · <strong>{daily.data ? fmtUsd(sparkline.reduce((n, d) => n + d.ap, 0)) : "—"}</strong> premium · <strong>{daily.data ? fmtNum(sparkline.reduce((n, d) => n + d.deals, 0)) : "—"}</strong> deals</p>
           </div>
-          <div className="flex flex-wrap gap-2 sm:shrink-0">
-            <Button asChild variant="outline" className="h-11">
-              <Link to="/dashboard/my-leads"><Phone className="mr-1.5 h-4 w-4" aria-hidden /> Open My Leads</Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="money-chip money-chip--gold"><Crown className="size-4" aria-hidden />
+              {agencyChipLabel(rankBand(stats?.rank_agency_mtd, numOrNull(stats?.ap_mtd)), apMtd, fmtUsd)}
+            </span>
+            <button type="button" className="money-link money-link--solid" disabled={savingCard || !canShare} onClick={() => void saveProductionCard()}>
+              <Share2 className="size-4" aria-hidden />{savingCard ? "Making image…" : "Save for Instagram"}
+            </button>
+          </div>
+        </div>
+
+        <div className="money-board__hero">
+          <p className="money-board__label">Annual premium · {monthLabel} so far</p>
+          <p className="money-board__number">
+            <span className="money-board__figure">{cc.isLoading ? "—" : <CountUp value={apMtd} format={(n) => fmtUsd(n)} />}</span>
+          </p>
+          <p className="money-board__sub">
+            This week <b>{fmtUsd(apWtd)}</b> · <b className="is-green">{fmtNum(stats?.deals_wtd ?? 0)} deals this week</b>
+          </p>
+        </div>
+
+        <div className="money-board__controls">
+          <div className="money-seg" role="group" aria-label="Chart shows">
+            <button type="button" aria-pressed={chartMode === "ap"} onClick={() => setChartMode("ap")}>Premium</button>
+            <button type="button" aria-pressed={chartMode === "deals"} onClick={() => setChartMode("deals")}>Deals</button>
+          </div>
+        </div>
+
+        {/* Positive-only for agents (Sam 2026-12-18): the weekly chip appears only when this week beat the last. */}
+        {change && change.delta > 0 && <p className="money-board__sub">
+          <span className="money-chip money-chip--up">
+            <TrendingUp className="size-4" aria-hidden />
+            {chartMode === "ap" ? fmtUsd(change.delta, true) : fmtNum(change.delta)} ahead
+          </span>{" "} {chartMode === "ap" ? "Premium" : "Deals"} · last 7 full days vs the 7 before
+        </p>}
+        {daily.isError && !daily.data ? (
+          <p className="money-panel__empty">Daily history is unavailable.</p>
+        ) : daily.isLoading ? (
+          <div className="money-chart__frame" aria-hidden />
+        ) : sparkline.every((d) => d.ap === 0 && d.deals === 0) ? (
+          <p className="money-panel__empty">Your chart starts with your first posted deal. <Link to="/numbers" className="font-bold underline">Log today's numbers</Link> to begin it.</p>
+        ) : (
+          <GoldTrendChart
+            points={chartPoints}
+            format={chartMode === "ap" ? (n) => fmtUsd(n) : (n) => (Number.isInteger(n) ? fmtNum(n) : n.toFixed(1))}
+            barLabel={chartMode === "ap" ? "Premium that day" : "Deals that day"}
+            lineLabel="7-day average"
+            up={chartUp}
+            ariaLabel={chartMode === "ap" ? "Annual premium by day, last 30 days" : "Deals by day, last 30 days"}
+          />
+        )}
+
+        <div className="money-split">
+          <BoardTile tone="green" label="Deals this month" value={fmtNum(stats?.deals_mtd ?? 0)} hint={`${fmtNum(stats?.deals_wtd ?? 0)} this week`} icon={<Trophy className="size-3.5" aria-hidden />} />
+          <BoardTile tone="gold" label="Est. month-end commission" icon={<CircleDollarSign className="size-3.5" aria-hidden />}
+            value={monthCommissionProjected === null ? "—" : fmtUsd(monthCommissionProjected, true)}
+            hint={goal.isError ? "Goal unavailable" : goal.isPending ? "Checking goal" : !hasCompSet ? "Set your comp rate to see an estimate" : incomeGoal > 0 ? `${fmtPct(goalProgressPct)} of $${fmtNum(incomeGoal)} goal` : "Set a monthly goal"} />
+          <BoardTile tone="cyan" label="Best day · 30 days" icon={<Zap className="size-3.5" aria-hidden />}
+            value={bestDay ? fmtUsd(bestDay.ap, true) : "—"} hint={bestDay ? format(new Date(`${bestDay.day}T12:00:00`), "EEE, MMM d") : daily.data ? "No posted day yet" : "History unavailable"} />
+          <BoardTile tone="plain" label="Team rank · MTD" icon={<Users className="size-3.5" aria-hidden />}
+            value={teamTileValue(rankBand(stats?.rank_team_mtd, numOrNull(stats?.ap_mtd)))}
+            hint={teamTileHint(rankBand(stats?.rank_agency_wtd, numOrNull(stats?.ap_wtd)))} />
+        </div>
+        </>}
+      </section>
+
+      {/* ── RECENT DEALS + PIPELINE ───────────────────────────── */}
+      <div className="grid gap-3 lg:grid-cols-3">
+        {/* Recent deals */}
+        <GlassCard className="p-4 lg:col-span-2">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">Recent deals</p>
+              <h3 className="text-lg font-bold">Last 8 closed</h3>
+            </div>
+            <Button asChild size="sm" variant="ghost">
+              <Link to="/dashboard/my-deals">All deals <ArrowRight className="h-3 w-3 ml-1" /></Link>
             </Button>
-            <SubmitDealDialog trigger={<Button className="h-11"><FileCheck className="mr-1.5 h-4 w-4" aria-hidden /> Post a Deal</Button>} />
+          </div>
+          {deals.isLoading ? (
+            <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-12 w-full" />)}</div>
+          ) : deals.isError ? (
+            <p role="status" className="text-sm">Recent deals could not load.{" "}
+              <button className="font-semibold underline" type="button" onClick={() => void deals.refetch()}>Retry</button>
+            </p>
+          ) : (deals.data ?? []).length === 0 ? (
+            <EmptyState
+              icon={<Trophy className="h-6 w-6" />}
+              title="Your first deal shows here"
+              description="Post it the moment the policy submits. It appears here within seconds."
+              actions={<Button asChild size="sm" variant="outline"><Link to="/dashboard/agent-pipeline">Open pipeline</Link></Button>}
+            />
+          ) : (
+            <ul className="divide-y divide-border/40">
+              {(deals.data ?? []).map((d) => (
+                <li key={d.id} className="py-2.5 flex items-center justify-between gap-3 hover:bg-primary/[0.04] rounded px-2 -mx-2 transition-colors">
+                  <div className="min-w-0">
+                    <p className="font-semibold truncate">
+                      {d.shared ? "Comp split" : [d.client_first_name, d.client_last_name].filter(Boolean).join(" ") || "—"}
+                    </p>
+                    <p className="text-xs text-muted-foreground truncate">
+                      {d.product_sold ?? "—"} · {d.pipeline_stage ?? d.status ?? "—"}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-bold tabular-nums text-emerald-500 dark:text-emerald-400">
+                      {d.shared && d.annual_premium === null ? "Share pending" : fmtUsd(Number(d.annual_premium ?? 0), true)}
+                    </p>
+                    <p className="text-[12px] text-muted-foreground">
+                      {d.posted_at ? formatDistanceToNow(new Date(d.posted_at), { addSuffix: true }) : "—"}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </GlassCard>
+
+        {/* Pipeline funnel */}
+        <GlassCard className="p-4">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">Your pipeline</p>
+              <h3 className="text-lg font-bold">Applicants</h3>
+            </div>
+            <Briefcase className="h-5 w-5 text-muted-foreground" />
+          </div>
+          <FunnelStrip
+            steps={[
+              { label: "Assigned", value: stats?.apps_assigned ?? 0, color: "bg-primary" },
+              { label: "Open", value: stats?.apps_open ?? 0, color: "bg-emerald-500" },
+              { label: "Need contact", value: stats?.apps_needing_contact ?? 0, color: "bg-rose-500" },
+              { label: "New (7d)", value: stats?.apps_new_7d ?? 0, color: "bg-rose-500" },
+            ]}
+          />
+          <div className="mt-4 pt-3 border-t border-border/40 flex items-center justify-between text-sm">
+            <span className="text-muted-foreground">
+              {stats?.apps_needing_contact ? `${stats.apps_needing_contact} need contact now` : "Pipeline clean"}
+            </span>
+            <Button asChild size="sm" variant="ghost">
+              <Link to="/dashboard/recruit-pipeline">Open <ChevronRight className="h-3 w-3 ml-0.5" /></Link>
+            </Button>
           </div>
         </GlassCard>
-      )}
+      </div>
+
+      {/* Sam 12-25: their own quarter, which they can hide and unhide. */}
+      {agentId && <QuarterProductionCard />}
+
+      {agentId && <SalesTrainingGuidance agentId={agentId} />}
 
       {/* This is the real post-login destination. Keep the complete launch
           roadmap here—not only on the retired legacy portal—so every new
@@ -454,7 +688,7 @@ export default function AgentCommandDashboard() {
           ) : dialerToday.data ? (
             <p className="text-sm text-muted-foreground">
               <strong className="text-foreground">{dialerToday.data.dialer_calls.toLocaleString()} dialer calls</strong>
-              {" · "}{dialerToday.data.calls.toLocaleString()} ReadyMode calls synced
+              {" · "}{dialerToday.data.calls.toLocaleString()} calls synced
             </p>
           ) : <p className="text-sm text-muted-foreground">Loading today’s calls…</p>}
         </GlassCard>
@@ -493,113 +727,6 @@ export default function AgentCommandDashboard() {
       {/* MP-303: this agent's production goal + pace + projected income. */}
       <GoalTrackerCard agentId={agentId} scope="personal" />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <KpiTile
-          icon={DollarSign}
-          label="MTD Annual Premium"
-          value={fmtUsd(apMtd)}
-          subValue={`${fmtUsd(apWtd, true)} this week`}
-          trendPct={trend}
-          color="text-emerald-500 dark:text-emerald-400"
-          loading={cc.isLoading}
-        />
-        <KpiTile
-          icon={Trophy}
-          label="MTD Deals"
-          value={fmtNum(stats?.deals_mtd ?? 0)}
-          subValue={`${fmtNum(stats?.deals_wtd ?? 0)} this week`}
-          color="text-rose-500 dark:text-rose-400"
-          loading={cc.isLoading}
-        />
-        <KpiTile
-          icon={CircleDollarSign}
-          label="Estimated month-end commission"
-          value={monthCommissionProjected === null ? "—" : fmtUsd(monthCommissionProjected, true)}
-          subValue={!hasCompSet ? "Set your comp rate to see an estimate" : incomeGoal > 0 ? `${fmtPct(goalProgressPct)} of $${fmtNum(incomeGoal)} goal` : "Set a monthly goal →"}
-          color="text-primary"
-          loading={cc.isLoading}
-        />
-        <KpiTile
-          icon={Crown}
-          label="Agency rank · MTD"
-          value={Number(stats?.ap_mtd ?? 0) > 0 && stats?.rank_agency_mtd ? `#${stats.rank_agency_mtd}` : "—"}
-          subValue={`Team: ${stats?.rank_team_mtd ? `#${stats.rank_team_mtd}` : "—"} · Close: ${fmtPct(closeRate, 0)}`}
-          color="text-primary"
-          loading={cc.isLoading}
-        />
-      </div>
-
-      {/* ── PRODUCTION TREND + PIPELINE ───────────────────────── */}
-      <div className="grid gap-3 lg:grid-cols-3">
-        {/* 30-day AP area */}
-        <GlassCard className="p-4 lg:col-span-2">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">30-day production</p>
-              <h3 className="text-lg font-bold">Annual premium by day</h3>
-            </div>
-            <Badge variant="outline" className="text-xs">{fmtUsd(ap30, true)} · last 30d</Badge>
-          </div>
-          {daily.isLoading ? (
-            <Skeleton className="h-[220px] w-full" />
-          ) : sparkline.every((d) => d.ap === 0) ? (
-            <EmptyState
-              icon={<BarChart3 className="h-6 w-6" />}
-              title="No production logged in the last 30 days"
-              description="Log your daily numbers — calls, presentations, and deals — and they'll show up here."
-              actions={<Button asChild size="sm" variant="outline"><Link to="/numbers">Log today's numbers</Link></Button>}
-            />
-          ) : (
-            <ResponsiveContainer width="100%" height={220}>
-              <AreaChart data={sparkline}>
-                <defs>
-                  <linearGradient id="apGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%"  stopColor="hsl(var(--primary))" stopOpacity={0.6} />
-                    <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border)/0.4)" />
-                <XAxis dataKey="day" tickFormatter={(d) => format(new Date(d), "MMM d")} fontSize={13} stroke="hsl(var(--muted-foreground))" />
-                <YAxis fontSize={13} stroke="hsl(var(--muted-foreground))" tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
-                <Tooltip
-                  contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8 }}
-                  labelFormatter={(d) => format(new Date(d), "PPP")}
-                  formatter={(v: number) => fmtUsd(v)}
-                />
-                <Area type="monotone" dataKey="ap" stroke="hsl(var(--primary))" fill="url(#apGrad)" name="AP" />
-              </AreaChart>
-            </ResponsiveContainer>
-          )}
-        </GlassCard>
-
-        {/* Pipeline funnel */}
-        <GlassCard className="p-4">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">Your pipeline</p>
-              <h3 className="text-lg font-bold">Applicants</h3>
-            </div>
-            <Briefcase className="h-5 w-5 text-muted-foreground" />
-          </div>
-          <FunnelStrip
-            steps={[
-              { label: "Assigned", value: stats?.apps_assigned ?? 0, color: "bg-primary" },
-              { label: "Open", value: stats?.apps_open ?? 0, color: "bg-emerald-500" },
-              { label: "Need contact", value: stats?.apps_needing_contact ?? 0, color: "bg-rose-500" },
-              { label: "New (7d)", value: stats?.apps_new_7d ?? 0, color: "bg-rose-500" },
-            ]}
-          />
-          <div className="mt-4 pt-3 border-t border-border/40 flex items-center justify-between text-sm">
-            <span className="text-muted-foreground">
-              {stats?.apps_needing_contact ? `${stats.apps_needing_contact} need contact now` : "Pipeline clean"}
-            </span>
-            <Button asChild size="sm" variant="ghost">
-              <Link to="/dashboard/recruit-pipeline">Open <ChevronRight className="h-3 w-3 ml-0.5" /></Link>
-            </Button>
-          </div>
-        </GlassCard>
-      </div>
-
       {/* ── ACTIVITY + GOAL PACE + STANDING (3-up) ─────────────── */}
       <div className="grid gap-3 lg:grid-cols-3">
         {/* Activity */}
@@ -609,19 +736,14 @@ export default function AgentCommandDashboard() {
             <Activity className="h-5 w-5 text-muted-foreground" />
           </div>
           <div className="space-y-3">
-            <StatRow label="Pages Called · MTD" value={`${hoursMtd.toFixed(0)}`} />
-            <StatRow label="Pages Called · WTD" value={`${hoursWtd.toFixed(0)}`} />
-            <StatRow label="Presentations · MTD" value={fmtNum(stats?.presentations_mtd ?? 0)} />
-            <StatRow label="Presentations · WTD" value={fmtNum(stats?.presentations_wtd ?? 0)} />
-            <StatRow label="Last production day" value={
-              stats?.last_production_date
-                ? formatDistanceToNow(new Date(stats.last_production_date), { addSuffix: true })
-                : "—"
-            } muted={!stats?.last_production_date} />
+            <StatRow label="Pages Called · MTD" value={stats?.hours_called_mtd != null ? hoursMtd.toFixed(0) : "—"} />
+            <StatRow label="Pages Called · WTD" value={stats?.hours_called_wtd != null ? hoursWtd.toFixed(0) : "—"} />
+            <StatRow label="Presentations · MTD" value={stats?.presentations_mtd != null ? fmtNum(stats.presentations_mtd) : "—"} />
+            <StatRow label="Presentations · WTD" value={stats?.presentations_wtd != null ? fmtNum(stats.presentations_wtd) : "—"} />
           </div>
           {stats?.next_action && (
             <div className="mt-4 pt-3 border-t border-border/40">
-              <p className="text-xs text-muted-foreground mb-1">Next best action</p>
+              <p className="text-xs text-muted-foreground mb-1">Next step</p>
               <p className="text-sm font-semibold flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-primary" /> {stats.next_action}
               </p>
@@ -635,7 +757,9 @@ export default function AgentCommandDashboard() {
             <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">Income goal · {monthLabel}</p>
             <Target className="h-5 w-5 text-muted-foreground" />
           </div>
-          {!hasCompSet ? (
+          {goal.isPending || cc.isPending ? <Skeleton className="h-16" /> : goal.isError || cc.isError || !ready ? (
+            <p role="status">Income pace unavailable. <button type="button" className="underline" onClick={() => { if (goal.isError) void goal.refetch(); if (!ready || cc.isError) void cc.refetch(); }}>Retry</button></p>
+          ) : !hasCompSet ? (
             <p className="text-sm text-muted-foreground">Set your personal comp rate in your income goal to see a projection. Posted ALP and paid commission remain separate.</p>
           ) : incomeGoal > 0 ? (
             <>
@@ -643,7 +767,8 @@ export default function AgentCommandDashboard() {
                 <span className="text-3xl font-bold tabular-nums">{monthCommissionProjected === null ? "—" : fmtUsd(monthCommissionProjected, true)}</span>
                 <span className="text-sm text-muted-foreground">of {fmtUsd(incomeGoal, true)}</span>
               </div>
-              <Progress value={goalProgressPct} className="h-2.5" />
+              <Progress value={goalProgressPct} aria-label="Projected income as a share of goal" className="h-2.5" />
+              {pace && pace.gap > 0 && compPct && <p className="mt-2 text-sm font-semibold">To hit the goal at your comp rate, average {fmtUsd(Math.ceil(Math.max(0, incomeGoal / compPct - apMtd) / (daysInMonth - dayOfMonth + 1)))} posted AP per calendar day including today. Estimated before chargebacks.</p>}
               <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
                 <div className="rounded-md border border-border/40 p-2">
                   <p className="text-muted-foreground">Month progress</p>
@@ -651,8 +776,8 @@ export default function AgentCommandDashboard() {
                 </div>
                 <div className="rounded-md border border-border/40 p-2">
                   <p className="text-muted-foreground">Pace status</p>
-                  <p className={`font-bold text-base ${goalProgressPct >= monthProgressPct ? "text-emerald-500 dark:text-emerald-400" : "text-rose-500 dark:text-rose-400"}`}>
-                    {goalProgressPct >= monthProgressPct ? "Ahead" : "Behind"}
+                  <p className={`font-bold text-base ${pace && pace.gap <= 0 ? "text-emerald-500 dark:text-emerald-400" : ""}`}>
+                    {!pace ? "—" : pace.gap < 0 ? fmtUsd(-pace.gap, true) + " above goal" : pace.gap === 0 ? "On target" : "Building"}
                   </p>
                 </div>
               </div>
@@ -675,15 +800,14 @@ export default function AgentCommandDashboard() {
             <Trophy className="h-5 w-5 text-muted-foreground" />
           </div>
           <div className="grid grid-cols-3 gap-2">
-            <RankCell label="Agency MTD" rank={Number(stats?.ap_mtd ?? 0) > 0 ? (stats?.rank_agency_mtd ?? null) : null} />
-            <RankCell label="Agency WTD" rank={Number(stats?.ap_wtd ?? 0) > 0 ? (stats?.rank_agency_wtd ?? null) : null} />
-            <RankCell label="Team MTD" rank={stats?.rank_team_mtd ?? null} />
+            <RankCell label="Agency MTD" band={rankBand(stats?.rank_agency_mtd, numOrNull(stats?.ap_mtd))} />
+            <RankCell label="Agency WTD" band={rankBand(stats?.rank_agency_wtd, numOrNull(stats?.ap_wtd))} />
+            <RankCell label="Team MTD" band={rankBand(stats?.rank_team_mtd, numOrNull(stats?.ap_mtd))} />
           </div>
           <div className="mt-4 pt-3 border-t border-border/40 space-y-2">
-            <StatRow label="Lifetime AP" value={fmtUsd(Number(lifetime.data?.lifetime_alp ?? 0))} />
-            <StatRow label="Lifetime deals" value={fmtNum(lifetime.data?.lifetime_deals ?? 0)} />
-            <StatRow label="Commission · lifetime" value={fmtUsd(commissionLifetimeUsd, true)} />
-            <StatRow label="Chargebacks · lapses" value={`${stats?.chargebacks ?? 0} · ${stats?.lapses ?? 0}`} muted />
+            <StatRow label="Lifetime AP" value={lifetime.data?.lifetime_alp != null ? fmtUsd(Number(lifetime.data.lifetime_alp)) : "—"} />
+            <StatRow label="Lifetime deals" value={lifetime.data?.lifetime_deals != null ? fmtNum(lifetime.data.lifetime_deals) : "—"} />
+            <StatRow label="Commission · lifetime" value={stats?.commission_lifetime_cents != null ? fmtUsd(commissionLifetimeUsd, true) : "—"} />
           </div>
           <Button asChild variant="ghost" size="sm" className="w-full mt-3">
             <Link to="/dashboard/leaderboard">View leaderboard <ArrowRight className="h-3 w-3 ml-1" /></Link>
@@ -693,87 +817,6 @@ export default function AgentCommandDashboard() {
 
       {/* ── PL-040 · Upcoming chargebacks ────────────────────────── */}
       <UpcomingChargebackCard agentId={agentId} />
-
-      {/* ── RECENT DEALS + DAILY DEAL BAR ──────────────────────── */}
-      <div className="grid gap-3 lg:grid-cols-3">
-        {/* Recent deals */}
-        <GlassCard className="p-4 lg:col-span-2">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">Recent deals</p>
-              <h3 className="text-lg font-bold">Last 8 closed</h3>
-            </div>
-            <Button asChild size="sm" variant="ghost">
-              <Link to="/dashboard/my-deals">All deals <ArrowRight className="h-3 w-3 ml-1" /></Link>
-            </Button>
-          </div>
-          {deals.isLoading ? (
-            <div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-12 w-full" />)}</div>
-          ) : deals.isError ? (
-            <p role="status" className="text-sm">Recent deals could not load.{" "}
-              <button className="font-semibold underline" type="button" onClick={() => void deals.refetch()}>Retry</button>
-            </p>
-          ) : (deals.data ?? []).length === 0 ? (
-            <EmptyState
-              icon={<Trophy className="h-6 w-6" />}
-              title="No deals yet"
-              description="First deal coming up? Log it the moment the policy submits — it shows here within seconds."
-              actions={<Button asChild size="sm" variant="outline"><Link to="/dashboard/agent-pipeline">Open pipeline</Link></Button>}
-            />
-          ) : (
-            <ul className="divide-y divide-border/40">
-              {(deals.data ?? []).map((d) => (
-                <li key={d.id} className="py-2.5 flex items-center justify-between gap-3 hover:bg-primary/[0.04] rounded px-2 -mx-2 transition-colors">
-                  <div className="min-w-0">
-                    <p className="font-semibold truncate">
-                      {d.shared ? "Comp split" : [d.client_first_name, d.client_last_name].filter(Boolean).join(" ") || "—"}
-                    </p>
-                    <p className="text-xs text-muted-foreground truncate">
-                      {d.product_sold ?? "—"} · {d.pipeline_stage ?? d.status ?? "—"}
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <p className="font-bold tabular-nums text-emerald-500 dark:text-emerald-400">
-                      {d.shared && d.annual_premium === null ? "Share pending" : fmtUsd(Number(d.annual_premium ?? 0), true)}
-                    </p>
-                    <p className="text-[12px] text-muted-foreground">
-                      {d.posted_at ? formatDistanceToNow(new Date(d.posted_at), { addSuffix: true }) : "—"}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </GlassCard>
-
-        {/* Daily deals bar */}
-        <GlassCard className="p-4">
-          <div className="flex items-center justify-between mb-3">
-            <div>
-              <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">Daily deals · 30d</p>
-              <h3 className="text-lg font-bold">{fmtNum(stats?.deals_30d ?? 0)} total</h3>
-            </div>
-            <Flame className="h-5 w-5 text-rose-500 dark:text-rose-400" />
-          </div>
-          {daily.isLoading ? (
-            <Skeleton className="h-[180px] w-full" />
-          ) : (
-            <ResponsiveContainer width="100%" height={180}>
-              <BarChart data={sparkline}>
-                <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border)/0.4)" />
-                <XAxis dataKey="day" tickFormatter={(d) => format(new Date(d), "M/d")} fontSize={13} stroke="hsl(var(--muted-foreground))" />
-                <YAxis allowDecimals={false} fontSize={13} stroke="hsl(var(--muted-foreground))" />
-                <Tooltip
-                  contentStyle={{ background: "hsl(var(--popover))", border: "1px solid hsl(var(--border))", borderRadius: 8 }}
-                  labelFormatter={(d) => format(new Date(d), "PPP")}
-                  formatter={(v: number) => [fmtNum(v), "Deals"]}
-                />
-                <Bar dataKey="deals" fill="hsl(var(--primary))" name="Deals" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          )}
-        </GlassCard>
-      </div>
 
       {/* ── QUICK ACTIONS ──────────────────────────────────────── */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -789,41 +832,16 @@ export default function AgentCommandDashboard() {
 
 // ─── Sub-components ─────────────────────────────────────────────────────────
 
-interface KpiTileProps {
-  icon: React.ElementType;
-  label: string;
-  value: string;
-  subValue: string;
-  trendPct?: number | null;
-  color: string;
-  loading: boolean;
-}
-function KpiTile({ icon: Icon, label, value, subValue, trendPct, color, loading }: KpiTileProps) {
+/** A tile on the production board, same look as the money board's split tiles. */
+function BoardTile({ label, value, hint, tone, icon }: {
+  label: string; value: string; hint: string; tone: "gold" | "green" | "cyan" | "plain"; icon: React.ReactNode;
+}) {
   return (
-    <GlassCard className="p-4">
-      <div className="flex items-start justify-between">
-        <div className="min-w-0">
-          <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold">{label}</p>
-          {loading ? <Skeleton className="h-9 w-32 mt-1" /> : (
-            <p className={`text-3xl font-bold tabular-nums mt-1 ${color}`}>{value}</p>
-          )}
-          <p className="text-xs text-muted-foreground mt-0.5 truncate">{subValue}</p>
-        </div>
-        <div className="flex flex-col items-end gap-2">
-          <Icon className={`h-7 w-7 ${color} opacity-70`} />
-          {trendPct != null && Number.isFinite(trendPct) && (
-            <Badge variant="outline" className={`text-[11px] gap-0.5 ${
-              trendPct >= 0
-                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/40"
-                : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/40"
-            }`}>
-              {trendPct >= 0 ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
-              {Math.abs(trendPct).toFixed(0)}%
-            </Badge>
-          )}
-        </div>
-      </div>
-    </GlassCard>
+    <div className={cn("money-tile", tone !== "plain" && `money-tile--${tone}`)}>
+      <p className="money-tile__label">{icon}{label}</p>
+      <p className="money-tile__value">{value}</p>
+      <p className="money-tile__hint">{hint}</p>
+    </div>
   );
 }
 
@@ -850,14 +868,14 @@ function FunnelStrip({ steps }: { steps: FunnelStep[] }) {
   );
 }
 
-interface RankCellProps { label: string; rank: number | null; }
-function RankCell({ label, rank }: RankCellProps) {
-  const isTop = rank != null && rank <= 10;
+interface RankCellProps { label: string; band: RankBand; }
+function RankCell({ label, band }: RankCellProps) {
+  const isTop = band.kind === "rank" || band.kind === "top10";
   return (
     <div className="rounded-md border border-border/40 p-2 text-center">
       <p className="text-[11px] uppercase text-muted-foreground">{label}</p>
-      <p className={`text-xl font-bold tabular-nums mt-0.5 ${isTop ? "text-rose-500 dark:text-rose-400" : ""}`}>
-        {rank != null ? `#${rank}` : "—"}
+      <p className={`font-bold tabular-nums mt-0.5 ${band.kind === "rank" ? "text-xl" : "text-base"} ${isTop ? "text-primary" : ""}`}>
+        {rankCellLabel(band)}
       </p>
     </div>
   );
@@ -986,6 +1004,8 @@ function AgencyCommandView() {
     () => getAgencyPeriodBounds(period, customStart, customEnd),
     [period, customStart, customEnd],
   );
+  const periodFrom = format(new Date(periodBounds.startIso), "yyyy-MM-dd");
+  const periodTo = format(new Date(periodBounds.endIso), "yyyy-MM-dd");
 
   // ── CEO rollup ────────────────────────────────────────────────────────
   const ceo = useQuery({
@@ -1178,30 +1198,16 @@ function AgencyCommandView() {
     };
   }, [periodDeals.data]);
 
-  // v26 audit fix: was querying LEGACY deals table while the headline KPI
-  // uses agentlink_deals_snapshot. The delta % was dividing snapshot-truth
-  // current AP by legacy-stale prior AP — wrong baseline. Now both sides
-  // read from agentlink_deals_snapshot via effective_date.
+  // Same view as the headline above, for the stretch of equal length just before it.
   const priorPeriodDeals = useQuery({
-    queryKey: ["agency-prior-period-deals-truth", periodBounds.startIso, periodBounds.endIso],
+    queryKey: ["agency-prior-period-deals-truth", periodFrom, periodTo],
     refetchInterval: 300_000,
     staleTime: 115_000,
-    queryFn: async () => {
-      const start = new Date(periodBounds.startIso);
-      const end = new Date(periodBounds.endIso);
-      const lengthMs = Math.max(86_400_000, end.getTime() - start.getTime());
-      const priorStart = new Date(start.getTime() - lengthMs);
-      const priorEnd = new Date(start.getTime());
-      const { data, error } = await supabase
-        .from("agentlink_deals_snapshot")
-        .select("annual_premium")
-        .gte("effective_date", priorStart.toISOString().slice(0, 10))
-        .lt("effective_date", priorEnd.toISOString().slice(0, 10));
-      if (error) throw error;
-      return (data ?? []).reduce((sum: number, row: any) => sum + Number(row.annual_premium ?? 0), 0);
+    queryFn: async ({ signal }) => {
+      const prior = priorRange(periodFrom, periodTo);
+      return sumPremium(await loadAgencyDeals(prior.from, prior.to, signal));
     },
   });
-
   const periodTrendPct = priorPeriodDeals.data && priorPeriodDeals.data > 0
     ? ((periodSummary.totalAp - priorPeriodDeals.data) / priorPeriodDeals.data) * 100
     : null;
@@ -1262,39 +1268,10 @@ function AgencyCommandView() {
   });
 
   // ── 30-day production trend (real daily AP + deals) ──────────────────
-  // v26 audit fix: was querying LEGACY deals table. Headline KPI uses
-  // agentlink_deals_snapshot · the chart should match. Now reads truth.
+  // Same view as the headline, one point per day.
   const trend = useQuery({
-    queryKey: ["agency-trend-truth", periodBounds.startIso, periodBounds.endIso],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("agentlink_deals_snapshot")
-        .select("effective_date, annual_premium")
-        .gte("effective_date", periodBounds.startIso.slice(0, 10))
-        .lte("effective_date", periodBounds.endIso.slice(0, 10))
-        .order("effective_date", { ascending: true });
-      if (error) throw error;
-      // Bucket days between start and end (cap at 90)
-      const startMs = new Date(periodBounds.startIso).getTime();
-      const endMs = new Date(periodBounds.endIso).getTime();
-      const totalDays = Math.min(90, Math.ceil((endMs - startMs) / 86_400_000));
-      const map = new Map<string, { deals: number; ap: number }>();
-      for (let i = 0; i < totalDays; i++) {
-        const k = new Date(startMs + i * 86_400_000).toISOString().slice(0, 10);
-        map.set(k, { deals: 0, ap: 0 });
-      }
-      // v26 audit fix: agentlink_deals_snapshot uses effective_date directly
-      for (const d of (data ?? []) as Array<{ effective_date: string | null; annual_premium: number | string }>) {
-        if (!d.effective_date) continue;
-        const k = d.effective_date.slice(0, 10);
-        const bucket = map.get(k);
-        if (bucket) {
-          bucket.deals += 1;
-          bucket.ap += Number(d.annual_premium ?? 0);
-        }
-      }
-      return Array.from(map.entries()).map(([day, v]) => ({ day, deals: v.deals, ap: v.ap }));
-    },
+    queryKey: ["agency-trend-truth", periodFrom, periodTo],
+    queryFn: async ({ signal }) => dailyTotals(await loadAgencyDeals(periodFrom, periodTo, signal), periodFrom, periodTo),
   });
 
   // ── Tighter active-agent + licensed-hire counts + PLE pipeline ───────
@@ -1379,7 +1356,6 @@ function AgencyCommandView() {
       const { data } = await supabase.from("v_cfo_snapshot").select("*").maybeSingle();
       return data as unknown as {
         ghost_ap_at_risk: string | number;
-        ica_paid_stuck: number;
         lapsed_walked_commission: string | number;
         dup_charges_open: number;
         idle_active_agents: number;
@@ -1474,100 +1450,17 @@ function AgencyCommandView() {
     queryKey: ["agency-carrier-mix-mtd"],
     refetchInterval: 300_000,
     staleTime: 4 * 60_000,
-    queryFn: async () => {
-      const tzNow = new Date();
-      const monthStart = new Date(tzNow.getFullYear(), tzNow.getMonth(), 1)
-        .toISOString().slice(0, 10);
-      const today = new Date(tzNow.getFullYear(), tzNow.getMonth(), tzNow.getDate())
-        .toISOString().slice(0, 10);
-      const { data: dealRows, error } = await supabase
-        .from("agentlink_deals_snapshot")
-        .select("carrier_id, annual_premium")
-        .gte("effective_date", monthStart)
-        .lte("effective_date", today);
-      if (error) throw error;
-      const rows = (dealRows ?? []) as Array<{ carrier_id: number | null; annual_premium: number | string | null }>;
-      const carrierIds = Array.from(new Set(rows.map((r) => r.carrier_id).filter((v): v is number => v != null)));
-      const nameById = new Map<number, string>();
-      if (carrierIds.length > 0) {
-        const { data: carriers } = await supabase
-          .from("agentlink_carriers")
-          .select("id, name")
-          .in("id", carrierIds);
-        for (const c of (carriers ?? []) as Array<{ id: number; name: string | null }>) {
-          nameById.set(c.id, c.name ?? `Carrier #${c.id}`);
-        }
-      }
-      const byCarrier = new Map<string, { name: string; ap: number; deals: number }>();
-      let totalAp = 0;
-      for (const row of rows) {
-        const ap = Number(row.annual_premium ?? 0);
-        totalAp += ap;
-        const name = row.carrier_id != null ? (nameById.get(row.carrier_id) ?? "Unmapped") : "Unmapped";
-        const cur = byCarrier.get(name) ?? { name, ap: 0, deals: 0 };
-        byCarrier.set(name, { name, ap: cur.ap + ap, deals: cur.deals + 1 });
-      }
-      const sorted = Array.from(byCarrier.values()).sort((a, b) => b.ap - a.ap);
-      const top = sorted.slice(0, 6);
-      const otherAp = sorted.slice(6).reduce((s, r) => s + r.ap, 0);
-      const otherDeals = sorted.slice(6).reduce((s, r) => s + r.deals, 0);
+    queryFn: async ({ signal }) => {
+      const today = businessDateKey();
+      const sorted = mixBy(await loadAgencyDeals(monthStartKey(today), today, signal), "carrier");
+      const rest = sorted.slice(6);
       return {
-        carriers: top,
-        otherAp,
-        otherDeals,
-        totalAp,
-        carrierCount: byCarrier.size,
+        carriers: sorted.slice(0, 6),
+        otherAp: rest.reduce((sum, row) => sum + row.ap, 0),
+        otherDeals: rest.reduce((sum, row) => sum + row.deals, 0),
+        totalAp: sorted.reduce((sum, row) => sum + row.ap, 0),
+        carrierCount: sorted.length,
       };
-    },
-  });
-
-  // PANEL 2 · TOP MOVERS · this week vs last week (WoW production growth)
-  const topMovers = useQuery({
-    queryKey: ["agency-top-movers-wow"],
-    refetchInterval: 300_000,
-    staleTime: 55_000,
-    queryFn: async () => {
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString().slice(0, 10);
-      const weekAgo = new Date(now.getTime() - 7 * 86_400_000).toISOString().slice(0, 10);
-      const twoWeeksAgo = new Date(now.getTime() - 14 * 86_400_000).toISOString().slice(0, 10);
-      const { data, error } = await supabase
-        .from("agentlink_deals_snapshot")
-        .select("user_id, annual_premium, effective_date")
-        .gte("effective_date", twoWeeksAgo)
-        .lte("effective_date", today);
-      if (error) throw error;
-      const rows = (data ?? []) as Array<{ user_id: number | null; annual_premium: number | string | null; effective_date: string | null }>;
-      const byUser = new Map<number, { thisWk: number; lastWk: number }>();
-      for (const r of rows) {
-        if (r.user_id == null || !r.effective_date) continue;
-        const cur = byUser.get(r.user_id) ?? { thisWk: 0, lastWk: 0 };
-        const ap = Number(r.annual_premium ?? 0);
-        if (r.effective_date >= weekAgo) cur.thisWk += ap; else cur.lastWk += ap;
-        byUser.set(r.user_id, cur);
-      }
-      const userIds = Array.from(byUser.keys());
-      if (userIds.length === 0) return [] as Array<{ agentId: string; name: string; code: string | null; thisWk: number; lastWk: number; delta: number; pct: number | null }>;
-      const { data: agents } = await supabase
-        .from("agents")
-        .select("id, al_user_id, display_name, agent_code")
-        .in("al_user_id", userIds);
-      const agentByAl = new Map<number, { id: string; display_name: string | null; agent_code: string | null }>();
-      for (const a of (agents ?? []) as Array<{ id: string; al_user_id: number | null; display_name: string | null; agent_code: string | null }>) {
-        if (a.al_user_id != null) agentByAl.set(a.al_user_id, a);
-      }
-      const movers = Array.from(byUser.entries())
-        .map(([uid, v]) => {
-          const a = agentByAl.get(uid);
-          if (!a?.display_name) return null;
-          const delta = v.thisWk - v.lastWk;
-          const pct = v.lastWk > 0 ? (delta / v.lastWk) * 100 : (v.thisWk > 0 ? null : 0);
-          return { agentId: a.id, name: a.display_name, code: a.agent_code, thisWk: v.thisWk, lastWk: v.lastWk, delta, pct };
-        })
-        .filter((r): r is { agentId: string; name: string; code: string | null; thisWk: number; lastWk: number; delta: number; pct: number | null } => r !== null)
-        .sort((a, b) => b.delta - a.delta)
-        .slice(0, 5);
-      return movers;
     },
   });
 
@@ -1676,37 +1569,6 @@ function AgencyCommandView() {
     },
   });
 
-  // PANEL 6 · MONEY FLOW · commission_ledger this month
-  const moneyFlow = useQuery({
-    queryKey: ["agency-money-flow-mtd"],
-    refetchInterval: 300_000,
-    staleTime: 4 * 60_000,
-    queryFn: async () => {
-      const tzNow = new Date();
-      const monthStart = new Date(tzNow.getFullYear(), tzNow.getMonth(), 1).toISOString();
-      const { data, error } = await supabase
-        .from("commission_ledger")
-        .select("amount, status, expected_paid_date, actual_paid_date")
-        .gte("created_at", monthStart);
-      if (error) throw error;
-      const rows = (data ?? []) as Array<{
-        amount: number | string | null;
-        status: string | null;
-        expected_paid_date: string | null;
-        actual_paid_date: string | null;
-      }>;
-      let pending = 0, paid = 0, voided = 0, total = 0;
-      for (const r of rows) {
-        const amt = Number(r.amount ?? 0);
-        total += amt;
-        const s = (r.status ?? "").toLowerCase();
-        if (s === "paid") paid += amt;
-        else if (s === "voided" || s === "void") voided += amt;
-        else pending += amt;
-      }
-      return { total, pending, paid, voided, count: rows.length };
-    },
-  });
 
   // ── MP-255 · Agency Command executive rebuild ─────────────────────────
   // Additional queries for the ExecutiveKpiStrip / TodayPriorityGrid /
@@ -2511,7 +2373,7 @@ function AgencyCommandView() {
             rose:    { border: "border-rose-500/30",    bg: "bg-rose-500/[0.06]",    text: "text-rose-700 dark:text-rose-300",       chip: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30" },
             amber:   { border: "border-rose-500/30",   bg: "bg-rose-500/[0.06]",   text: "text-rose-700 dark:text-rose-300",     chip: "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30" },
             emerald: { border: "border-emerald-500/30", bg: "bg-emerald-500/[0.06]", text: "text-emerald-700 dark:text-emerald-300", chip: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30" },
-            slate:   { border: "border-slate-500/30",   bg: "bg-slate-500/[0.06]",   text: "text-slate-700 dark:text-slate-300",     chip: "bg-slate-500/15 text-slate-700 dark:text-slate-300 border-slate-500/30" },
+            slate:   { border: "border-border",   bg: "bg-muted-foreground/50/[0.06]",   text: "text-slate-700 dark:text-slate-300",     chip: "bg-muted/60 text-slate-700 dark:text-slate-300 border-border" },
           };
           const t = tones[tone];
           // UNCONTACTED gets an urgent pulse — Sam: "make uncontacted more animated"
@@ -2546,7 +2408,7 @@ function AgencyCommandView() {
                       <Link
                         key={a.id}
                         to={`/dashboard/applicants?lead=${a.id}`}
-                        className="flex items-center gap-2 text-12 group hover:bg-white/30 dark:hover:bg-black/20 rounded-lg px-1.5 py-1 transition-colors"
+                        className="flex items-center gap-2 text-12 group hover:bg-muted-foreground/50 dark:hover:bg-black/20 rounded-lg px-1.5 py-1 transition-colors"
                       >
                         <span className={`h-6 w-6 rounded-full text-[11px] font-bold flex items-center justify-center ${t.chip}`}>
                           {initials.toUpperCase()}
@@ -2557,7 +2419,7 @@ function AgencyCommandView() {
                     );
                   })}
                   {items.length > 10 && (
-                    <Link to={href} className={`block text-12 ${t.text} hover:bg-white/30 dark:hover:bg-black/30 rounded-lg px-2 py-1.5 font-bold text-center border ${t.border} mt-2`}>
+                    <Link to={href} className={`block text-12 ${t.text} hover:bg-muted-foreground/50 dark:hover:bg-black/30 rounded-lg px-2 py-1.5 font-bold text-center border ${t.border} mt-2`}>
                       + {(items.length - 10).toLocaleString()} more · click to see all {items.length.toLocaleString()} →
                     </Link>
                   )}
@@ -2846,7 +2708,7 @@ function AgencyCommandView() {
                   >
                     <span className={`h-7 w-7 rounded-lg text-[13px] font-black flex items-center justify-center shrink-0 ${
                       i === 0 ? "bg-rose-500/20 text-rose-300 ring-1 ring-rose-400/40" :
-                      i === 1 ? "bg-slate-400/15 text-slate-200" :
+                      i === 1 ? "bg-muted/60 text-slate-200" :
                       i === 2 ? "bg-rose-700/20 text-rose-400" :
                       "bg-white/[0.04] text-white/50"
                     }`}>
@@ -2903,7 +2765,7 @@ function AgencyCommandView() {
                 <p className="text-[12px] uppercase tracking-widest text-muted-foreground font-semibold mb-2">Agency funnel</p>
                 <FunnelStrip
                   steps={[
-                    { label: "Active applications", value: c?.total_applications ?? 0, color: "bg-slate-500" },
+                    { label: "Active applications", value: c?.total_applications ?? 0, color: "bg-muted-foreground/50" },
                     { label: "Contracts signed · MTD", value: c?.paid_mtd ?? 0,        color: "bg-emerald-500" },
                     { label: "Apps this week",      value: c?.apps_wtd ?? 0,           color: "bg-rose-500" },
                     { label: "Uncontacted >24h",    value: c?.uncontacted_24h ?? 0,    color: "bg-rose-500" },
@@ -3031,7 +2893,7 @@ function AgencyCommandView() {
         <div className="space-y-4 p-4 pt-0">
       <div className="grid gap-4 lg:grid-cols-2">
         {/* PANEL 1 · CARRIER MIX (emerald) ────────────────────────── */}
-        <CarrierMixPanel data={carrierMix.data} loading={carrierMix.isLoading} />
+        <CarrierMixPanel data={carrierMix.data} loading={carrierMix.isLoading} failed={carrierMix.isError} />
 
         {/* PANEL 3 · CONVERSION FUNNEL 90d (rose) ──────────────────── */}
         <ConversionFunnelPanel data={funnel.data} loading={funnel.isLoading} />
@@ -3057,7 +2919,6 @@ function AgencyCommandView() {
           7. Commission Projection MTD (annual_premium × FY%)
           8. 12-Week Hire Pace (real agents.created_at data)
       */}
-      <ExtendedParityPanels />
         </div>
       </details>
 
@@ -3148,7 +3009,7 @@ function AgencyCommandView() {
                             <div
                               // stable-key-allow:fixed-4-bar-sparkline
                               key={i}
-                              className={`w-1.5 rounded-sm ${i === 3 ? (dropped ? "bg-rose-500" : "bg-teal-400") : "bg-slate-500"}`}
+                              className={`w-1.5 rounded-sm ${i === 3 ? (dropped ? "bg-rose-500" : "bg-teal-400") : "bg-muted-foreground/50"}`}
                               style={{ height: `${Math.max(2, (v / trendMax) * 100)}%` }}
                               title={`Week ${['-3','-2','-1','now'][i]}: ${fmtUsd(v, true)}`}
                             />
@@ -3179,7 +3040,7 @@ function AgencyCommandView() {
             <h3 className="text-14 font-bold text-slate-100">Leaderboard · Top 5 · {periodBounds.label}</h3>
           </div>
           <Button asChild variant="ghost" size="sm">
-            <Link to="/leaderboard" className="text-11">Full leaderboard <ArrowRight className="h-3 w-3 ml-1" /></Link>
+            <Link to="/dashboard/leaderboard" className="text-11">Full leaderboard <ArrowRight className="h-3 w-3 ml-1" /></Link>
           </Button>
         </div>
         {periodSummary.producers.length === 0 ? (
@@ -3190,9 +3051,9 @@ function AgencyCommandView() {
               <li key={a.agent_id} className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted/60">
                 <span className={`h-6 w-6 rounded-md text-[12px] font-black flex items-center justify-center shrink-0 ${
                   i === 0 ? "bg-rose-500/20 text-rose-400 border border-rose-500/50"
-                    : i === 1 ? "bg-slate-400/20 text-muted-foreground"
+                    : i === 1 ? "bg-muted/60 text-muted-foreground"
                     : i === 2 ? "bg-rose-500/10 text-rose-400"
-                    : "bg-white/5 text-muted-foreground"
+                    : "bg-muted/60 text-muted-foreground"
                 }`}>
                   {i + 1}
                 </span>
@@ -3401,9 +3262,14 @@ const TITLE_CASE = (s: string): string =>
   s.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/-/g, " ");
 
 // PANEL 1 · CARRIER MIX MTD
-function CarrierMixPanel({ data, loading }: {
+function AgencyDealsError() {
+  return <p role="alert" className="text-12 text-rose-300">Sales did not load. This is not a zero; it retries in a few minutes.</p>;
+}
+
+function CarrierMixPanel({ data, loading, failed }: {
   data: { carriers: Array<{ name: string; ap: number; deals: number }>; otherAp: number; otherDeals: number; totalAp: number; carrierCount: number } | undefined;
   loading: boolean;
+  failed: boolean;
 }) {
   const palette = ["#d9a41a", "#06b6d4", "#3b82f6", "#a78bfa", "#f59e0b", "#fb7185", "#94a3b8"];
   const chartData = useMemo(() => {
@@ -3442,7 +3308,9 @@ function CarrierMixPanel({ data, loading }: {
         </div>
 
         {loading ? (
-          <Skeleton className="h-40 w-full bg-white/5" />
+          <Skeleton className="h-40 w-full bg-muted/60" />
+        ) : failed && !data ? (
+          <AgencyDealsError />
         ) : !data || chartData.length === 0 ? (
           <div className="py-6 text-center">
             <p className="text-[26px] font-black text-white/90">First deal opens the board</p>
@@ -3506,76 +3374,6 @@ function CarrierMixPanel({ data, loading }: {
   );
 }
 
-// PANEL 2 · TOP MOVERS WoW
-function TopMoversPanel({ data, loading }: {
-  data: Array<{ agentId: string; name: string; code: string | null; thisWk: number; lastWk: number; delta: number; pct: number | null }>;
-  loading: boolean;
-}) {
-  return (
-    <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-      <div className="relative p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
-            </span>
-            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-rose-300">TOP MOVERS · WoW</p>
-          </div>
-          <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-rose-400/40 bg-rose-400/10 text-rose-200">
-            Week vs prior week
-          </Badge>
-        </div>
-
-        {loading ? (
-          <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-9 w-full bg-white/5" />)}</div>
-        ) : data.length === 0 ? (
-          <div className="py-6 text-center">
-            <p className="text-[26px] font-black text-white/90">Momentum starts Monday</p>
-            <p className="text-[12px] text-white/50 mt-1">No production deltas to surface yet this week.</p>
-          </div>
-        ) : (
-          <ol className="space-y-1.5">
-            {data.map((m, i) => {
-              const initials = m.name.split(" ").filter(Boolean).slice(0, 2).map((s) => s[0]).join("").toUpperCase();
-              const pctClass = m.delta > 0 ? "text-emerald-300 bg-emerald-500/15 border-emerald-400/30"
-                : m.delta < 0 ? "text-rose-300 bg-rose-500/15 border-rose-400/30"
-                : "text-white/60 bg-white/5 border-white/10";
-              const pctText = m.pct == null ? "NEW" : `${m.delta >= 0 ? "+" : ""}${m.pct.toFixed(0)}%`;
-              return (
-                <li key={m.agentId} className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[11px] w-4 text-white/40 tabular-nums">{i + 1}</span>
-                    <span className="h-7 w-7 rounded-full bg-rose-500/20 border border-rose-400/30 grid place-items-center text-[11px] font-bold text-rose-200 shrink-0">
-                      {initials || "—"}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-semibold text-white truncate">{m.name}</p>
-                      <p className="text-[11px] text-white/45 tabular-nums">
-                        {fmtUsd(m.lastWk, true)} → <span className="text-white/85">{fmtUsd(m.thisWk, true)}</span>
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[12px] font-bold text-white tabular-nums">
-                      {m.delta >= 0 ? "+" : ""}{fmtUsd(m.delta, true)}
-                    </span>
-                    <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded border tabular-nums ${pctClass}`}>
-                      {pctText}
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </div>
-    </div>
-  );
-}
-
 // PANEL 3 · CONVERSION FUNNEL · 90 days
 function ConversionFunnelPanel({ data, loading }: {
   data: { created: number; contacted: number; course: number; exam: number; licensed: number } | undefined;
@@ -3622,7 +3420,7 @@ function ConversionFunnelPanel({ data, loading }: {
         </div>
 
         {loading ? (
-          <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-7 w-full bg-white/5" />)}</div>
+          <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-7 w-full bg-muted/60" />)}</div>
         ) : !data || data.created === 0 ? (
           <div className="py-6 text-center">
             <p className="text-[26px] font-black text-white/90">Funnel boots on first application</p>
@@ -3646,7 +3444,7 @@ function ConversionFunnelPanel({ data, loading }: {
                       )}
                     </span>
                   </div>
-                  <div className="h-2 rounded-full bg-white/5 overflow-hidden">
+                  <div className="h-2 rounded-full bg-muted/60 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-emerald-500 transition-all"
                       style={{ width: `${Math.max(2, s.pctOfTop)}%` }}
@@ -3690,7 +3488,7 @@ function ActivityFeedPanel({ data, loading }: {
         </div>
 
         {loading ? (
-          <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-9 w-full bg-white/5" />)}</div>
+          <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-9 w-full bg-muted/60" />)}</div>
         ) : data.length === 0 ? (
           <div className="py-6 text-center">
             <p className="text-[26px] font-black text-white/90">Inbox zero. Hold the Standard.</p>
@@ -3761,7 +3559,7 @@ function SourceRoiPanel({ data, loading }: {
         </div>
 
         {loading ? (
-          <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-7 w-full bg-white/5" />)}</div>
+          <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-7 w-full bg-muted/60" />)}</div>
         ) : data.length === 0 ? (
           <div className="py-6 text-center">
             <p className="text-[26px] font-black text-white/90">Tag your sources, win the funnel</p>
@@ -3775,7 +3573,7 @@ function SourceRoiPanel({ data, loading }: {
               return (
                 <div key={r.source} className="grid grid-cols-12 items-center gap-2 text-[12px]">
                   <div className="col-span-3 truncate text-white/80 font-medium">{TITLE_CASE(r.source)}</div>
-                  <div className="col-span-5 h-2 rounded-full bg-white/5 overflow-hidden">
+                  <div className="col-span-5 h-2 rounded-full bg-muted/60 overflow-hidden">
                     <div
                       className={`h-full rounded-full ${isWinner ? "bg-emerald-400" : "bg-rose-500/60"}`}
                       style={{ width: `${Math.max(3, widthPct)}%` }}
@@ -3796,79 +3594,6 @@ function SourceRoiPanel({ data, loading }: {
               </p>
             )}
           </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// PANEL 6 · MONEY FLOW (commission_ledger MTD)
-function MoneyFlowPanel({ data, loading }: {
-  data: { total: number; pending: number; paid: number; voided: number; count: number } | undefined;
-  loading: boolean;
-}) {
-  return (
-    <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-      <div className="relative p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-            </span>
-            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-emerald-300">MONEY FLOW · MTD</p>
-          </div>
-          {data && (
-            <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-emerald-400/40 bg-emerald-400/10 text-emerald-200">
-              {fmtNum(data.count)} ledger rows
-            </Badge>
-          )}
-        </div>
-
-        {loading ? (
-          <div className="grid grid-cols-3 gap-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-16 bg-white/5" />)}</div>
-        ) : !data || data.count === 0 ? (
-          <div className="py-6 text-center">
-            <p className="text-[26px] font-black text-white/90">Wire the ledger, watch it flow</p>
-            <p className="text-[12px] text-white/50 mt-1">commission_ledger is unpopulated for this month.</p>
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <p className="text-[11px] uppercase tracking-widest text-white/45 mb-1.5">Pending</p>
-                <p className="text-[26px] sm:text-[32px] leading-none font-black tabular-nums text-rose-300">
-                  {fmtUsd(data.pending, true)}
-                </p>
-                <p className="text-[11px] text-white/50 mt-1">Awaiting carrier pay</p>
-              </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-widest text-white/45 mb-1.5">Paid</p>
-                <p className="text-[26px] sm:text-[32px] leading-none font-black tabular-nums text-emerald-300">
-                  {fmtUsd(data.paid, true)}
-                </p>
-                <p className="text-[11px] text-white/50 mt-1">Cash in hand</p>
-              </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-widest text-white/45 mb-1.5">Voided</p>
-                <p className="text-[26px] sm:text-[32px] leading-none font-black tabular-nums text-rose-300">
-                  {fmtUsd(data.voided, true)}
-                </p>
-                <p className="text-[11px] text-white/50 mt-1">Charged back</p>
-              </div>
-            </div>
-            <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[12px]">
-              <span className="text-white/55">Total written MTD</span>
-              <span className="text-white font-bold tabular-nums">{fmtUsd(data.total)}</span>
-            </div>
-            {data.count < 20 && (
-              <p className="text-[11px] text-rose-300/80 mt-2 flex items-center gap-1">
-                <AlertTriangle className="h-3 w-3" /> Ledger thin ({data.count} rows) — pipeline reconciliation needed.
-              </p>
-            )}
-          </>
         )}
       </div>
     </div>
@@ -3956,7 +3681,6 @@ function DashboardPulseGroup() {
     <div className="grid gap-3 lg:grid-cols-2">
       <WeekOverWeekPanel />
       <HirePace12WPanel />
-      <StateProductionPanel />
     </div>
   );
 }
@@ -3966,30 +3690,10 @@ function ProductMixPanel() {
   const mix = useQuery({
     queryKey: ["dashboard-product-mix"],
     refetchInterval: 300_000,
-    queryFn: async () => {
-      const now = new Date();
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-      const today = now.toISOString().slice(0, 10);
-      const { data } = await supabase
-        .from("agentlink_deals_snapshot" as never)
-        .select("product_sold, annual_premium")
-        .gte("effective_date", monthStart)
-        .lte("effective_date", today);
-      const rows = (data ?? []) as Array<{ product_sold: string | null; annual_premium: number | string | null }>;
-      const totals = new Map<string, { count: number; ap: number }>();
-      for (const r of rows) {
-        const key = (r.product_sold ?? "—").trim();
-        const existing = totals.get(key) ?? { count: 0, ap: 0 };
-        existing.count += 1;
-        existing.ap += Number(r.annual_premium ?? 0);
-        totals.set(key, existing);
-      }
-      const list = Array.from(totals.entries())
-        .map(([product, v]) => ({ product, count: v.count, ap: v.ap }))
-        .sort((a, b) => b.ap - a.ap)
-        .slice(0, 8);
-      const totalAp = list.reduce((s, x) => s + x.ap, 0);
-      return { list, totalAp };
+    queryFn: async ({ signal }) => {
+      const today = businessDateKey();
+      const all = mixBy(await loadAgencyDeals(monthStartKey(today), today, signal), "product");
+      return { list: all.slice(0, 8), totalAp: all.reduce((sum, row) => sum + row.ap, 0) };
     },
   });
 
@@ -4017,6 +3721,8 @@ function ProductMixPanel() {
         </div>
         {mix.isLoading ? (
           <div className="space-y-2">{Array.from({length:6}).map((_,i)=><Skeleton key={i} /* stable-key-allow:skeleton */ className="h-8 bg-white/[0.04]" />)}</div>
+        ) : mix.isError && !data ? (
+          <AgencyDealsError />
         ) : !data || data.list.length === 0 ? (
           <p className="text-12 text-white/60 italic">First deal opens the board.</p>
         ) : (
@@ -4025,11 +3731,11 @@ function ProductMixPanel() {
               const pct = max > 0 ? (r.ap / max) * 100 : 0;
               const totalPct = data.totalAp > 0 ? (r.ap / data.totalAp) * 100 : 0;
               return (
-                <div key={r.product} className="space-y-0.5">
+                <div key={r.name} className="space-y-0.5">
                   <div className="flex items-center justify-between text-[12px]">
-                    <span className="font-medium truncate flex-1 text-white/85">{r.product}</span>
+                    <span className="font-medium truncate flex-1 text-white/85">{r.name}</span>
                     <span className="tabular-nums font-bold text-emerald-300 shrink-0 ml-2">{fmtUsd(r.ap, true)}</span>
-                    <span className="tabular-nums text-white/40 shrink-0 ml-2 w-12 text-right">{r.count} · {totalPct.toFixed(0)}%</span>
+                    <span className="tabular-nums text-white/40 shrink-0 ml-2 w-12 text-right">{r.deals} · {totalPct.toFixed(0)}%</span>
                   </div>
                   <div className="relative h-1.5 rounded-full bg-white/[0.04] overflow-hidden">
                     <div className="h-full bg-emerald-400/70" style={{ width: `${pct}%` }} />
@@ -4049,41 +3755,9 @@ function WeekOverWeekPanel() {
   const wow = useQuery({
     queryKey: ["dashboard-wow"],
     refetchInterval: 300_000,
-    queryFn: async () => {
-      const today = new Date();
-      const start = new Date(today);
-      start.setDate(start.getDate() - 13);
-      const startStr = start.toISOString().slice(0, 10);
-      const todayStr = today.toISOString().slice(0, 10);
-      const { data } = await supabase
-        .from("agentlink_deals_snapshot" as never)
-        .select("effective_date, annual_premium")
-        .gte("effective_date", startStr)
-        .lte("effective_date", todayStr);
-      const rows = (data ?? []) as Array<{ effective_date: string | null; annual_premium: number | string | null }>;
-      const buckets = new Map<string, number>();
-      for (let i = 0; i < 14; i++) {
-        const d = new Date(start); d.setDate(start.getDate() + i);
-        buckets.set(d.toISOString().slice(0, 10), 0);
-      }
-      for (const r of rows) {
-        if (!r.effective_date) continue;
-        const k = r.effective_date.slice(0, 10);
-        buckets.set(k, (buckets.get(k) ?? 0) + Number(r.annual_premium ?? 0));
-      }
-      const sorted = Array.from(buckets.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-      const chart: Array<{ idx: number; weekday: string; thisWeek: number | null; lastWeek: number | null; dayLabel: string }> = [];
-      for (let i = 0; i < 7; i++) {
-        const lastWeek = sorted[i]?.[1] ?? 0;
-        const thisWeek = sorted[i + 7]?.[1] ?? 0;
-        const weekDate = new Date(sorted[i + 7]?.[0] ?? new Date());
-        const weekday = weekDate.toLocaleDateString("en-US", { weekday: "short" });
-        chart.push({ idx: i, weekday, lastWeek, thisWeek, dayLabel: weekday });
-      }
-      const thisWeekTotal = chart.reduce((s, x) => s + (x.thisWeek ?? 0), 0);
-      const lastWeekTotal = chart.reduce((s, x) => s + (x.lastWeek ?? 0), 0);
-      const deltaPct = lastWeekTotal > 0 ? ((thisWeekTotal - lastWeekTotal) / lastWeekTotal) * 100 : 0;
-      return { chart, thisWeekTotal, lastWeekTotal, deltaPct };
+    queryFn: async ({ signal }) => {
+      const today = businessDateKey();
+      return weekOverWeek(await loadAgencyDeals(shiftDateKey(today, -13), today, signal), today);
     },
   });
 
@@ -4110,12 +3784,12 @@ function WeekOverWeekPanel() {
         </div>
         <div className="grid grid-cols-2 gap-3 mb-4">
           <div className="p-3 rounded-xl bg-emerald-500/[0.08] border border-emerald-500/20">
-            <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">THIS WEEK</p>
-            <p className="text-[24px] leading-none font-black tabular-nums text-emerald-300">{fmtUsd(d?.thisWeekTotal ?? 0, true)}</p>
+            <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">LAST 7 DAYS</p>
+            <p className="text-[24px] leading-none font-black tabular-nums text-emerald-300">{d ? fmtUsd(d.thisWeekTotal, true) : "—"}</p>
           </div>
           <div className="p-3 rounded-xl bg-white/[0.04] border border-white/[0.06]">
-            <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">LAST WEEK</p>
-            <p className="text-[24px] leading-none font-black tabular-nums text-white">{fmtUsd(d?.lastWeekTotal ?? 0, true)}</p>
+            <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">7 DAYS BEFORE</p>
+            <p className="text-[24px] leading-none font-black tabular-nums text-white">{d ? fmtUsd(d.lastWeekTotal, true) : "—"}</p>
           </div>
         </div>
         {wow.isLoading ? (
@@ -4134,14 +3808,14 @@ function WeekOverWeekPanel() {
               <YAxis fontSize={13} stroke="rgba(255,255,255,0.4)" tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
               <Tooltip
                 contentStyle={{ background: "hsl(220 40% 8%)", border: "1px solid hsl(var(--primary) / 0.4)", borderRadius: 12, color: "#fff", fontSize: 13 }}
-                formatter={(v: number, name: string) => [fmtUsd(v), name === "thisWeek" ? "This week" : "Last week"]}
+                formatter={(v: number, name: string) => [fmtUsd(v), name === "thisWeek" ? "Last 7 days" : "7 days before"]}
               />
               <Area type="monotone" dataKey="thisWeek" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#wowThisWk)" />
               <Area type="monotone" dataKey="lastWeek" stroke="rgba(255,255,255,0.4)" strokeWidth={1.5} strokeDasharray="4 4" fill="none" />
             </AreaChart>
           </ResponsiveContainer>
         ) : (
-          <p className="text-12 text-white/60 italic">Momentum starts Monday.</p>
+          <AgencyDealsError />
         )}
       </div>
     </div>
@@ -4283,238 +3957,6 @@ function RecruiterContactSlaPanel() {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────
-// EXTENDED PARITY PANELS · 2026-06-15 · v6.5
-// Sam: "push all four" — unblocked the deferred data items with joins:
-//   5. State Production (deal user_id → agents → applications.state)
-//   6. Time-of-Day Production Heat (snapshot_at hour in Phoenix tz)
-//   7. Commission Projection MTD (annual_premium × FY%)
-//   8. 12-Week Hire Pace (real agents.created_at data)
-// ─────────────────────────────────────────────────────────────────────
-
-function ExtendedParityPanels() {
-  // 2026-06-16 Sam directive: "remove the whole [time-of-day] dashboard.
-  // I don't know what purpose it serves nor does it actually even fucking work."
-  // TimeOfDayProductionPanel hidden from the rendered tree. Component still
-  // exists in this file for archeology but no longer mounts.
-  return null;
-}
-
-// ── PANEL · STATE PRODUCTION (emerald) ─────────────────────────────
-// Unblock: deal.user_id → agents.al_user_id → applications (joined on
-// recruiter_id or assigned_agent_id) → applications.state.
-// Reveals: WI 912 / TX 157 / FL 129 / CA 76 in last 30d (real data).
-function StateProductionPanel() {
-  const stateMix = useQuery({
-    queryKey: ["state-production-mix"],
-    refetchInterval: 300_000,
-    queryFn: async () => {
-      // Pull last-30-day deals + their al_user_id
-      const cutoff = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-      const [dealsRes, agentsRes, appsRes] = await Promise.all([
-        supabase.from("agentlink_deals_snapshot" as never)
-          .select("user_id, annual_premium, effective_date")
-          .gte("effective_date", cutoff),
-        supabase.from("agents" as never).select("id, al_user_id"),
-        supabase.from("applications" as never)
-          .select("assigned_agent_id, recruiter_id, state")
-          .not("state", "is", null),
-      ]);
-
-      const deals = (dealsRes.data ?? []) as Array<{ user_id: number | null; annual_premium: number | string | null }>;
-      const agents = (agentsRes.data ?? []) as Array<{ id: string; al_user_id: number | null }>;
-      const apps = (appsRes.data ?? []) as Array<{ assigned_agent_id: string | null; recruiter_id: string | null; state: string | null }>;
-
-      // agentId → state map (prefer assigned_agent_id, fallback recruiter_id)
-      const agentIdToState = new Map<string, string>();
-      for (const a of apps) {
-        const k = a.assigned_agent_id ?? a.recruiter_id;
-        if (k && a.state && !agentIdToState.has(k)) agentIdToState.set(k, a.state);
-      }
-
-      // al_user_id → state map
-      const alUidToState = new Map<number, string>();
-      for (const ag of agents) {
-        if (ag.al_user_id == null) continue;
-        const st = agentIdToState.get(ag.id);
-        if (st) alUidToState.set(ag.al_user_id, st);
-      }
-
-      // Aggregate
-      const buckets = new Map<string, { deals: number; ap: number }>();
-      for (const d of deals) {
-        if (d.user_id == null) continue;
-        const state = alUidToState.get(d.user_id);
-        if (!state) continue;
-        const b = buckets.get(state) ?? { deals: 0, ap: 0 };
-        b.deals += 1;
-        b.ap += Number(d.annual_premium ?? 0);
-        buckets.set(state, b);
-      }
-
-      const list = Array.from(buckets.entries())
-        .map(([state, v]) => ({ state, deals: v.deals, ap: v.ap }))
-        .sort((a, b) => b.ap - a.ap)
-        .slice(0, 10);
-      const totalAp = list.reduce((s, x) => s + x.ap, 0);
-      return { list, totalAp };
-    },
-  });
-
-  const d = stateMix.data;
-  const max = d?.list[0]?.ap ?? 0;
-
-  return (
-    <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
-      <div className="relative p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-            </span>
-            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-emerald-300">STATE PRODUCTION · 30d</p>
-          </div>
-          {d && (
-            <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-emerald-400/40 bg-emerald-400/10 text-emerald-200">
-              {fmtUsd(d.totalAp, true)} · {d.list.length} states
-            </Badge>
-          )}
-        </div>
-        {stateMix.isLoading ? (
-          <div className="space-y-2">{Array.from({length:6}).map((_,i)=><Skeleton key={i} /* stable-key-allow:skeleton */ className="h-7 bg-white/[0.04]" />)}</div>
-        ) : !d || d.list.length === 0 ? (
-          <p className="text-12 text-white/60 italic">Production map unlocks on first state-attributed deal.</p>
-        ) : (
-          <div className="space-y-2">
-            {d.list.map((r) => {
-              const pct = max > 0 ? (r.ap / max) * 100 : 0;
-              const totalPct = d.totalAp > 0 ? (r.ap / d.totalAp) * 100 : 0;
-              return (
-                <div key={r.state} className="space-y-0.5">
-                  <div className="flex items-center justify-between text-[12px]">
-                    <span className="font-bold tabular-nums text-white/85 w-8">{r.state}</span>
-                    <span className="tabular-nums font-bold text-emerald-300 ml-auto">{fmtUsd(r.ap, true)}</span>
-                    <span className="tabular-nums text-white/40 ml-2 w-16 text-right">{r.deals} · {totalPct.toFixed(0)}%</span>
-                  </div>
-                  <div className="relative h-1.5 rounded-full bg-white/[0.04] overflow-hidden">
-                    <div className="h-full bg-emerald-400/70" style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ── PANEL · TIME-OF-DAY PRODUCTION HEAT (amber) ─────────────────────
-// Unblock: snapshot_at is TIMESTAMPTZ → derive hour-of-day in Phoenix tz.
-// 7 weekday rows × 6 time bins (Early/Morn/Mid/Aft/Eve/Night).
-function TimeOfDayProductionPanel() {
-  const heat = useQuery({
-    queryKey: ["time-of-day-production"],
-    refetchInterval: 300_000,
-    queryFn: async () => {
-      const cutoff = new Date(Date.now() - 30 * 86400000).toISOString();
-      const { data } = await supabase
-        .from("agentlink_deals_snapshot" as never)
-        .select("snapshot_at, annual_premium")
-        .gte("snapshot_at", cutoff);
-      const rows = (data ?? []) as Array<{ snapshot_at: string; annual_premium: number | string | null }>;
-      // Bin: dow (Mon=0..Sun=6) × time bin (0-5)
-      const binLabel = ["00-04", "04-08", "08-12", "12-16", "16-20", "20-24"];
-      const dayLabel = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-      const grid: number[][] = Array.from({length:7}, () => Array(6).fill(0));
-      let maxCount = 0;
-      let peakDay = 0, peakBin = 0;
-      let totalDeals = 0;
-      for (const r of rows) {
-        const d = new Date(r.snapshot_at);
-        // Phoenix is UTC-7 (no DST)
-        const phx = new Date(d.getTime() - 7 * 3600 * 1000);
-        // dayOfWeek: 0=Sun → shift to Mon=0
-        const dow = (phx.getUTCDay() + 6) % 7;
-        const bin = Math.min(5, Math.floor(phx.getUTCHours() / 4));
-        grid[dow][bin] += 1;
-        totalDeals += 1;
-        if (grid[dow][bin] > maxCount) {
-          maxCount = grid[dow][bin];
-          peakDay = dow;
-          peakBin = bin;
-        }
-      }
-      return { grid, binLabel, dayLabel, maxCount, totalDeals, peakLabel: `${dayLabel[peakDay]} ${binLabel[peakBin]}` };
-    },
-  });
-
-  const h = heat.data;
-
-  return (
-    <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-      <div className="relative p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
-            </span>
-            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-rose-300">TIME-OF-DAY HEAT · 30d</p>
-          </div>
-          {h && h.totalDeals > 0 && (
-            <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-rose-400/40 bg-rose-400/10 text-rose-200">
-              peak: {h.peakLabel}
-            </Badge>
-          )}
-        </div>
-        {heat.isLoading ? (
-          <Skeleton className="h-40 w-full bg-white/[0.04]" />
-        ) : !h || h.totalDeals === 0 ? (
-          <p className="text-12 text-white/60 italic">First deal heats the grid.</p>
-        ) : (
-          <div className="space-y-1.5">
-            <div className="grid grid-cols-7 gap-0.5 text-[10px] uppercase text-white/40 mb-1">
-              <span></span>
-              {h.binLabel.map((b) => <span key={b} className="text-center tabular-nums">{b}</span>)}
-            </div>
-            {h.grid.map((row, dow) => (
-              <div key={dow} className="grid grid-cols-7 gap-0.5 items-center">
-                <span className="text-[11px] uppercase text-white/40 font-bold">{h.dayLabel[dow]}</span>
-                {row.map((count, bin) => {
-                  const intensity = h.maxCount > 0 ? count / h.maxCount : 0;
-                  return (
-                    <div
-                      key={bin}
-                      className="h-6 rounded flex items-center justify-center text-[11px] font-bold tabular-nums transition-colors"
-                      style={{
-                        backgroundColor: count === 0
-                          ? "rgba(255,255,255,0.02)"
-                          : `hsl(45 85% 55% / ${0.15 + intensity * 0.65})`,
-                        // palette-allow:heatmap-intensity-legibility — dark text on gold at high intensity, cream on low intensity for WCAG contrast
-                        color: intensity > 0.6 ? "#0f0a06" : "#fef3c7",
-                      }}
-                      title={`${h.dayLabel[dow]} ${h.binLabel[bin]} · ${count} deals`}
-                    >
-                      {count > 0 ? count : ""}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-            <p className="text-[11px] text-white/40 mt-2 tabular-nums">{h.totalDeals} deal posts · derived from snapshot_at hour-of-day</p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 // ── PANEL · 12-WEEK HIRE PACE (amber) ───────────────────────────────
 // Unblock: applications.licensed_at only has 2 rows. USE agents.created_at
 // as the canonical hire-date proxy — each agent row IS a hire.
@@ -4529,25 +3971,16 @@ function HirePace12WPanel() {
         .select("created_at")
         .gte("created_at", cutoff);
       const rows = (data ?? []) as Array<{ created_at: string }>;
-      // Bucket by week start (Monday)
-      const now = new Date();
+      // Bucket by week start (Monday), both sides on the business day
+      const thisMonday = mondayOf(businessDateKey());
       const buckets = new Map<string, number>();
-      for (let i = 11; i >= 0; i--) {
-        const d = new Date(now); d.setDate(now.getDate() - i * 7);
-        const dow = d.getDay() === 0 ? 6 : d.getDay() - 1;
-        d.setDate(d.getDate() - dow);
-        const k = d.toISOString().slice(0, 10);
-        buckets.set(k, 0);
-      }
+      for (let i = 11; i >= 0; i--) buckets.set(shiftDateKey(thisMonday, -7 * i), 0);
       for (const r of rows) {
-        const d = new Date(r.created_at);
-        const dow = d.getDay() === 0 ? 6 : d.getDay() - 1;
-        const monday = new Date(d); monday.setDate(d.getDate() - dow);
-        const k = monday.toISOString().slice(0, 10);
+        const k = mondayOf(businessDateKey(Date.parse(r.created_at)));
         if (buckets.has(k)) buckets.set(k, (buckets.get(k) ?? 0) + 1);
       }
       const list = Array.from(buckets.entries())
-        .map(([week, count]) => ({ week, count, label: new Date(week).toLocaleDateString("en-US", { month: "short", day: "numeric" }) }))
+        .map(([week, count]) => ({ week, count, label: new Date(`${week}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) }))
         .sort((a, b) => a.week.localeCompare(b.week));
       const total = list.reduce((s, x) => s + x.count, 0);
       const avg = list.length > 0 ? total / list.length : 0;
@@ -4780,45 +4213,10 @@ function LowProducersPanel() {
   const low = useQuery({
     queryKey: ["low-producers-7d"],
     refetchInterval: 300_000,
-    queryFn: async () => {
-      const cutoff = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
-      const { data: dealRows } = await supabase
-        .from("agentlink_deals_snapshot" as never)
-        .select("user_id, annual_premium")
-        .gte("effective_date", cutoff);
-      const rows = (dealRows ?? []) as Array<{ user_id: number | null; annual_premium: number | string | null }>;
-      // Bucket by user_id (al_user_id)
-      const byUid = new Map<number, { deals: number; ap: number }>();
-      for (const r of rows) {
-        if (r.user_id == null) continue;
-        const b = byUid.get(r.user_id) ?? { deals: 0, ap: 0 };
-        b.deals += 1;
-        b.ap += Number(r.annual_premium ?? 0);
-        byUid.set(r.user_id, b);
-      }
-      // Filter under $5K, get agent names
-      const uids = Array.from(byUid.entries()).filter(([_, v]) => v.ap < 5000 && v.ap > 0).map(([k]) => k);
-      if (uids.length === 0) return { list: [], total: 0 };
-      const { data: agents } = await supabase
-        .from("agents" as never)
-        .select("al_user_id, display_name, agent_code")
-        .in("al_user_id", uids);
-      const agentMap = new Map<number, { name: string; code: string | null }>();
-      for (const a of (agents ?? []) as Array<{ al_user_id: number; display_name: string | null; agent_code: string | null }>) {
-        agentMap.set(a.al_user_id, { name: a.display_name ?? "—", code: a.agent_code });
-      }
-      const list = uids.map((uid) => {
-        const b = byUid.get(uid)!;
-        const a = agentMap.get(uid);
-        return {
-          uid,
-          name: a?.name ?? `User #${uid}`,
-          code: a?.code ?? "—",
-          deals: b.deals,
-          ap: b.ap,
-        };
-      }).sort((a, b) => a.ap - b.ap);
-      return { list, total: list.length };
+    queryFn: async ({ signal }) => {
+      const today = businessDateKey();
+      const deals = await loadAgencyDeals(shiftDateKey(today, -6), today, signal);
+      return lowProducers(deals, await loadMergedAgents(deals));
     },
   });
 
@@ -4839,16 +4237,20 @@ function LowProducersPanel() {
           </div>
           {d && (
             <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-rose-400/40 bg-rose-400/10 text-rose-200">
-              {d.total} agents · soft
+              {d.list.length} of {d.producers} who sold
             </Badge>
           )}
         </div>
 
         {low.isLoading ? (
           <div className="space-y-2">{Array.from({length:3}).map((_,i)=><Skeleton key={i} /* stable-key-allow:skeleton */ className="h-12 bg-white/[0.04]" />)}</div>
-        ) : !d || d.total === 0 ? (
+        ) : low.isError && !d ? (
+          <AgencyDealsError />
+        ) : !d || d.producers === 0 ? (
+          <p className="py-6 text-center text-13 text-white/60">No sales posted in the last 7 days.</p>
+        ) : d.list.length === 0 ? (
           <div className="py-6 text-center">
-            <p className="text-15 font-bold text-emerald-300 mb-1">Every producer cleared $5K this week.</p>
+            <p className="text-15 font-bold text-emerald-300 mb-1">Everyone who sold cleared $5K in the last 7 days.</p>
             <p className="text-11 text-white/40">Hold the Standard. Average is the disease.</p>
           </div>
         ) : (
@@ -4856,11 +4258,11 @@ function LowProducersPanel() {
             {d.list.map((a) => {
               const pct = (a.ap / 5000) * 100;
               return (
-                <div key={a.uid} className="p-3 rounded-xl bg-rose-500/[0.10] border border-rose-500/30 hover:border-rose-400/50 transition-colors">
+                <div key={a.agentId} className="p-3 rounded-xl bg-rose-500/[0.10] border border-rose-500/30 hover:border-rose-400/50 transition-colors">
                   <div className="flex items-center justify-between mb-2">
                     <div className="min-w-0 flex-1">
                       <p className="text-13 font-bold truncate text-white">{a.name}</p>
-                      <p className="text-[11px] text-white/40 tabular-nums">{a.code} · {a.deals} deal{a.deals !== 1 ? "s" : ""}</p>
+                      <p className="text-[11px] text-white/40 tabular-nums">{a.deals} deal{a.deals !== 1 ? "s" : ""}</p>
                     </div>
                     <div className="text-right shrink-0 tabular-nums">
                       <p className="text-[20px] leading-none font-black text-rose-300">{fmtUsd(a.ap, true)}</p>

@@ -81,4 +81,36 @@ describe("recruiting activity uses the existing dated counts", () => {
     expect(container.textContent).not.toContain("Not shown on chart");
     expect(screen.queryByText("No recruiting activity recorded in these dates.")).toBeNull();
   });
+
+  it("draws a counted bar per activity per day and a readout that follows the pointer", () => {
+    const { container } = render(<RecruitingActivityChart payload={payload("2026-10-27", "2026-10-29", [
+      person("applied", "2026-10-27"), person("applied", "2026-10-27"), person("hired", "2026-10-29"),
+    ])} />);
+    const columns = container.querySelectorAll(".recruiting-activity__column");
+    expect(columns).toHaveLength(3);
+    expect(container.querySelector(".recruiting-activity__columns")).toHaveAttribute("data-mode", "grouped");
+    // Tallest count fills the axis it is drawn against: 2 applications on a 0 to 2 axis.
+    expect(columns[0].querySelector('[data-kind="applied"]')).toHaveStyle({ height: "100%" });
+    expect(columns[0].querySelector('[data-kind="applied"]')).toHaveTextContent("2");
+    expect(columns[1].querySelector('[data-kind="applied"]')).toHaveStyle({ height: "0%" });
+    const readout = container.querySelector(".recruiting-activity__readout")!;
+    expect(readout).toHaveTextContent("Thu, Oct 29");
+    expect(readout).toHaveTextContent("1 new hire");
+    fireEvent.mouseEnter(columns[0]);
+    expect(readout).toHaveTextContent("Tue, Oct 27");
+    expect(readout).toHaveTextContent("2 applications");
+    expect(readout).toHaveTextContent("0 new hires");
+    // The chart adds no buttons: every button in this region opens a list of people.
+    expect(within(container).queryAllByRole("button")).toHaveLength(0);
+  });
+
+  it("stacks the three counts into one bar per day past two weeks so a month fits a phone", () => {
+    const { container } = render(<RecruitingActivityChart payload={payload("2026-10-01", "2026-10-31", [
+      person("applied", "2026-10-03"), person("hired", "2026-10-03"), person("interview_booked", "2026-10-03"),
+    ])} />);
+    expect(container.querySelector(".recruiting-activity__columns")).toHaveAttribute("data-mode", "stacked");
+    expect(container.querySelectorAll(".recruiting-activity__column")).toHaveLength(31);
+    expect(container.querySelector(".recruiting-activity__column > i")).toHaveTextContent("3");
+    expect(screen.getByText(/Each bar stacks that day's three counts/)).toBeInTheDocument();
+  });
 });

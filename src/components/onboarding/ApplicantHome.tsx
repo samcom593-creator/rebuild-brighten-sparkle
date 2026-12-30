@@ -19,13 +19,14 @@ import {
 import { looseSupabase } from "@/lib/looseSupabase";
 import { useAuth } from "@/hooks/useAuth";
 import { APEX_BRAND } from "@/config/brand";
-import { SCHEDULING_LINKS } from "@/lib/apexConfig";
 import { LicensingProofStep } from "@/components/landing/LicensingProofStep";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NextStepCard } from "@/components/dashboard/NextStepCard";
+import { LICENSED_FIRST_TAPS, ONBOARDING_VIDEO, UNLICENSED_FIRST_TAPS } from "@/lib/onboardingMedia";
+import { TapWalkthroughVideo } from "./TapWalkthroughVideo";
 
 import { CONTRACTING_PROFILE_PATH } from "@/lib/contractingLinks";
 interface MyApplication {
@@ -103,9 +104,9 @@ function stepsFor(app: MyApplication, licensed: boolean): Step[] {
       {
         key: "call",
         icon: CalendarCheck,
-        title: "Book your onboarding call",
-        body: "A short call with our onboarding manager to get your systems, dialer, and first week set up.",
-        primary: { label: "Book the call", href: SCHEDULING_LINKS.onboarding, external: true },
+        title: "Watch your onboarding video",
+        body: "Five minutes: where to sign in, when to show up, your first week and where the training lives.",
+        primary: { label: "Watch the video", href: ONBOARDING_VIDEO.path },
       },
       {
         key: "training",
@@ -187,7 +188,7 @@ export function ApplicantHome() {
         <PageHeader
           eyebrow="Welcome" eyebrowIcon={<Crown className="h-3 w-3" />}
           title="Your login works — it just isn't connected to an application yet"
-          subtitle={`This happens when the email you signed in with is different from the one on your application. Two ways to fix it in under a minute.`}
+          subtitle={`Your sign-in email is not the one you applied with.`}
           accent="amber"
         />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -223,8 +224,8 @@ export function ApplicantHome() {
         eyebrow={`${APEX_BRAND.shortName} · Your next steps`} eyebrowIcon={<Crown className="h-3 w-3" />}
         title={`Welcome, ${firstName} — here's exactly what's next`}
         subtitle={licensed
-          ? "You're licensed. Contracting, Slack, and your onboarding call are the three things that get you in the field this week."
-          : "Watch the video, get the course, upload your receipt, book your licensing call. Do them in order and you'll be in the field in a few weeks."}
+          ? "Three steps get you in the field this week."
+          : "Watch the video, get the course, upload your receipt."}
         accent="primary"
       />
 
@@ -234,13 +235,15 @@ export function ApplicantHome() {
         {licenseLabel && <Badge variant="outline" className="border-border text-muted-foreground">{licenseLabel}</Badge>}
       </div>
 
+      <TapWalkthroughVideo film={licensed ? LICENSED_FIRST_TAPS : UNLICENSED_FIRST_TAPS} className="mb-6" />
+
       <div className="mb-6">
         {!workspacePending && <NextStepCard application_id={app.id} />}
       </div>
 
       {!licensed ? (
         <div className="mb-6">
-          <LicensingProofStep applicationId={app.id} firstName={app.first_name} />
+          <LicensingProofStep applicationId={app.id} />
         </div>
       ) : null}
 

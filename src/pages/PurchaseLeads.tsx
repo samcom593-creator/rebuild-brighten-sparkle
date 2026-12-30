@@ -125,10 +125,10 @@ export default function PurchaseLeads() {
         : "Unavailable";
 
   const inventoryStatusCopy = inventorySource === "readymode"
-    ? `ReadyMode inventory${inventoryUpdatedAt ? ` · updated ${new Date(inventoryUpdatedAt).toLocaleString()}` : ""}`
+    ? `Dialer inventory${inventoryUpdatedAt ? ` · updated ${new Date(inventoryUpdatedAt).toLocaleString()}` : ""}`
     : inventorySource === "manual"
-      ? "Manual fallback only. ReadyMode live inventory is not configured yet."
-      : "ReadyMode inventory and manual fallback are unavailable.";
+      ? `Entered by the team${inventoryUpdatedAt ? ` · updated ${new Date(inventoryUpdatedAt).toLocaleString()}` : ""}. Not a live count.`
+      : "The lead count is unavailable right now.";
 
   return (
     <div className="min-h-screen p-4 md:p-8">
@@ -144,67 +144,72 @@ export default function PurchaseLeads() {
           </div>
         </header>
 
-        <Card className="p-6 bg-white dark:bg-card border-primary/20">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-3 rounded-md bg-primary/20">
-                <Users className="h-6 w-6 text-primary" />
-              </div>
-              <div>
-                <p className="text-sm text-muted-foreground">ReadyMode Available Leads</p>
-                {isEditing ? (
-                  <div className="flex items-center gap-2 mt-1">
-                    <Input
-                      type="number"
-                      value={editValue}
-                      onChange={(e) => setEditValue(e.target.value)}
-                      className="w-24 h-8 text-lg font-bold"
-                    />
-                    <Button size="icon"
-                    aria-label="Save quantity" variant="ghost" className="h-8 w-8" onClick={handleSaveCount}>
-                      <Check className="h-4 w-4 text-green-500" />
-                    </Button>
-                    <Button size="icon"
-                    aria-label="Cancel edit" variant="ghost" className="h-8 w-8" onClick={() => setIsEditing(false)}>
-                      <X className="h-4 w-4 text-red-500" />
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-2">
-                    <span className="text-3xl font-bold text-primary">
-                      {inventoryDisplay}
-                    </span>
-                    {isAdmin && inventorySource !== "readymode" && (
-                      <Button
-                        size="icon"
-                        aria-label="Edit quantity"
-                        variant="ghost"
-                        className="h-6 w-6 text-muted-foreground hover:text-primary"
-                        onClick={() => {
-                          setEditValue(String(manualLeadCount ?? ""));
-                          setIsEditing(true);
-                        }}
-                      >
-                        <Edit2 className="h-3 w-3" />
+        {/* Sam, 2026-12-18: lead inventory is an owner number. Agents never see how many
+            leads are in the pool; the figure only demotivates or misleads. Admins keep the
+            card to maintain the manual counter. */}
+        {isAdmin && (
+          <Card className="p-6 bg-white dark:bg-card border-primary/20">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="p-3 rounded-md bg-primary/20">
+                  <Users className="h-6 w-6 text-primary" />
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">Available leads</p>
+                  {isEditing ? (
+                    <div className="flex items-center gap-2 mt-1">
+                      <Input
+                        type="number"
+                        value={editValue}
+                        onChange={(e) => setEditValue(e.target.value)}
+                        className="w-24 h-8 text-lg font-bold"
+                      />
+                      <Button size="icon"
+                      aria-label="Save quantity" variant="ghost" className="h-8 w-8" onClick={handleSaveCount}>
+                        <Check className="h-4 w-4 text-green-500" />
                       </Button>
-                    )}
-                  </div>
-                )}
-                <p className={cn(
-                  "mt-1 flex items-center gap-1 text-xs",
-                  inventorySource === "readymode" ? "text-emerald-500" : inventorySource === "manual" ? "text-amber-500" : "text-destructive"
-                )}>
-                  {inventorySource !== "readymode" && <AlertTriangle className="h-3 w-3" />}
-                  {inventoryStatusCopy}
-                </p>
+                      <Button size="icon"
+                      aria-label="Cancel edit" variant="ghost" className="h-8 w-8" onClick={() => setIsEditing(false)}>
+                        <X className="h-4 w-4 text-red-500" />
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <span className="text-3xl font-bold text-primary">
+                        {inventoryDisplay}
+                      </span>
+                      {isAdmin && inventorySource !== "readymode" && (
+                        <Button
+                          size="icon"
+                          aria-label="Edit quantity"
+                          variant="ghost"
+                          className="h-6 w-6 text-muted-foreground hover:text-primary"
+                          onClick={() => {
+                            setEditValue(String(manualLeadCount ?? ""));
+                            setIsEditing(true);
+                          }}
+                        >
+                          <Edit2 className="h-3 w-3" />
+                        </Button>
+                      )}
+                    </div>
+                  )}
+                  <p className={cn(
+                    "mt-1 flex items-center gap-1 text-xs",
+                    inventorySource === "readymode" ? "text-emerald-500" : inventorySource === "manual" ? "text-amber-500" : "text-destructive"
+                  )}>
+                    {inventorySource !== "readymode" && <AlertTriangle className="h-3 w-3" />}
+                    {inventoryStatusCopy}
+                  </p>
+                </div>
               </div>
+              <div className={cn(
+                "w-2 h-2 rounded-full",
+                inventorySource === "readymode" ? "bg-green-500 animate-pulse" : inventorySource === "manual" ? "bg-amber-500" : "bg-red-500"
+              )} />
             </div>
-            <div className={cn(
-              "w-2 h-2 rounded-full",
-              inventorySource === "readymode" ? "bg-green-500 animate-pulse" : inventorySource === "manual" ? "bg-amber-500" : "bg-red-500"
-            )} />
-          </div>
-        </Card>
+          </Card>
+        )}
 
         {user && myAgentId && <FreeLeadsStatusCard agentId={myAgentId} />}
 

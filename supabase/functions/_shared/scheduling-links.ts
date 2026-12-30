@@ -78,3 +78,10 @@ export function buildBookingUrl(base: string, prefill: BookingPrefill = {}): str
   }
   return url.toString();
 }
+
+/**
+ * Sam, 2026-12-09: new hires no longer book an onboarding call ("too much workload for me"). Every
+ * post-hire email points at the 5-minute onboarding video instead. The old booking address
+ * (SCHEDULING_LINKS.onboarding) still resolves: the site redirects it to this page.
+ */
+export const ONBOARDING_VIDEO_URL = "https://galaxyfinancial.org/welcome";

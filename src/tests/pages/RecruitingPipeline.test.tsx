@@ -75,7 +75,7 @@ interface Person {
 }
 
 function pipelinePage(raw: unknown) {
-  const args = raw as { p_search: string; p_stage: string; p_type: string; p_monday: string; p_active: string; p_intent: string; p_page: number };
+  const args = raw as { p_search: string; p_stage: string; p_type: string; p_monday: string; p_active: string; p_intent: string; p_page: number; p_license?: string };
   const all = db.rows as Person[];
   const contracting = (person: Person) => ["Contract Sent", "Contracting In Progress"].includes(person.stage);
   const monday = (value: string) => all.filter((person) => person.person_type === "applicant" && person.monday_status === value).length;
@@ -84,6 +84,7 @@ function pipelinePage(raw: unknown) {
     return (args.p_active !== "open" || !inactive) && (args.p_active !== "inactive" || inactive)
       && (!args.p_stage || (args.p_stage === "contracting" ? contracting(person) : person.stage === args.p_stage))
       && (!args.p_type || person.person_type === args.p_type)
+      && (!args.p_license || person.license_status === args.p_license)
       && (!args.p_monday || person.monday_status === args.p_monday)
       && (!args.p_intent || person.intent_level === args.p_intent)
       && person.name.toLowerCase().includes(args.p_search.toLowerCase());
@@ -367,7 +368,7 @@ describe("Recruiting Pipeline", () => {
   it("keeps Call and Text on the shared contact links, which record nothing", async () => {
     renderPage();
     await screen.findByText("Ana Ruiz");
-    const call = screen.getByRole("link", { name: "Call Ana Ruiz" });
+    const call = screen.getByRole("link", { name: /^Call Ana Ruiz at/ });
     expect(decodeURIComponent(decodeURIComponent(call.getAttribute("href") ?? ""))).toContain("+16015551001");
     expect(screen.getByRole("link", { name: "Text Ana Ruiz" })).toBeInTheDocument();
     fireEvent.click(call);
@@ -381,7 +382,8 @@ describe("Recruiting Pipeline", () => {
     expect(ig).toHaveAttribute("href", "https://instagram.com/ana.ruiz");
     expect(ig).toHaveAttribute("rel", "noopener noreferrer");
     expect(ig.className).toMatch(/\bh-11\b/);
-    expect(screen.getByText(/\(601\) 555-1001 · @ana\.ruiz/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Call Ana Ruiz at/ })).toHaveTextContent("(601) 555-1001");
+    expect(screen.getByText(/@ana\.ruiz/)).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "@ana.ruiz" })).toBeNull();
   });
 
@@ -486,4 +488,20 @@ describe("Recruiting Pipeline", () => {
     expect(toast.success).toHaveBeenCalledWith("Note added");
     expect(playSoundEffect).not.toHaveBeenCalled();
   });
+});
+
+
+it("filters license status across pages and resets paging when the status changes", async () => {
+  db.rows = Array.from({ length: 63 }, (_, index) => person({
+    name: `Applicant ${index}`, person_type: "applicant", stage: "New Lead",
+    license_status: index < 61 ? "licensed" : "unlicensed", phone: "6025550101",
+  }));
+  renderPage();
+  await screen.findByText("Applicant 0");
+  fireEvent.change(screen.getByRole("combobox", { name: "License status" }), { target: { value: "unlicensed" } });
+  await screen.findByText("Applicant 62");
+  expect(screen.queryByText("Applicant 0")).toBeNull();
+  fireEvent.change(screen.getByRole("combobox", { name: "License status" }), { target: { value: "licensed" } });
+  await screen.findByText("Applicant 0");
+  expect(screen.queryByText("Applicant 62")).toBeNull();
 });

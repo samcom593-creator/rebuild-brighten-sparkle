@@ -32,13 +32,14 @@ describe("Call Lab wiring", () => {
     client.setQueryData(["training-path-agent", "wiring-agent"], { id: "wiring-profile", display_name: "Test agent" });
     client.setQueryData(["training-path-modules"], []);
     client.setQueryData(["training-path-progress", "wiring-profile"], []);
-    client.setQueryData(["training-center-practice", "wiring-agent"], 0);
+    client.setQueryData(["training-center-passed-practice", "wiring-agent"], 0);
     client.setQueryData(["training-center-progress", "wiring-agent"], []);
     render(createElement(QueryClientProvider, { client },
       createElement(MemoryRouter, null,
         createElement(TrainingJourney, { onOpenTab: vi.fn(), callsAvailable: 0 }))));
     const practice = screen.getByText("Practice a call").closest("li");
     expect(practice).not.toBeNull();
+    expect(within(practice!).getByText("Pass a scored Call Lab run to complete this step.")).toBeInTheDocument();
     expect(within(practice!).getByRole("link", { name: "Practice" })).toHaveAttribute("href", "/dashboard/call-lab");
   });
   it("routes the home, live, and report pages", () => {

@@ -45,6 +45,7 @@ export const OPERATIONAL_TRUTH_QUERY_KEYS = [
   "pending-policy-numbers",
   "pending-shared-deals",
   "posted-deal-partner",
+  "book-deal-partner-names",
   // A posted sale or corrected number can remove a client from the available lead pools.
   "my-leads",
   "my-lead-detail",

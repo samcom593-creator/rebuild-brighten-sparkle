@@ -72,6 +72,10 @@ describe("licensedLeadsBoard: who is covered and who is waiting", () => {
   it("waiting is only what a person can clear: a state, an interview, a login", () => {
     expect(isWaiting(row({ reason: "license_state_unknown" }))).toBe(true);
     expect(isWaiting(row({ reason: "not_interviewed_yet" }))).toBe(true);
+    // Contract first (2026-12-08): a person clears it, so the owner sees it as waiting, never as covered.
+    expect(isWaiting(row({ reason: "not_contracted_yet" }))).toBe(true);
+    expect(isCovered(row({ new_leads: 0, reason: "not_contracted_yet" }))).toBe(false);
+    expect(waitingLabel("not_contracted_yet")).toBe("Not contracted yet");
     expect(isWaiting(row({ reason: "no_login" }))).toBe(true);
     expect(isWaiting(row({ reason: "suspended" }))).toBe(false);
     expect(isWaiting(row({ reason: "has_leads" }))).toBe(false);
@@ -131,5 +135,23 @@ describe("licensedLeadsBoard: what a save says about the leads", () => {
     expect(leadsReplyLine(null)).toBe("");
     expect(leadsReplyLine(undefined)).toBe("");
     expect(leadsReplyLine({})).toBe("");
+  });
+});
+
+describe("morning refill decisions", () => {
+  it.each(["view_pause", "stale", "license", "expired", "inactive", "empty", "lead_review", "leads_paused", "departed"])(
+    "explains %s and counts it exactly once even with cards in hand", (reason) => {
+      const r = row({ reason });
+      const off = ["view_pause", "departed"].includes(reason);
+      expect(isCovered(r)).toBe(false);
+      expect(summarizeBoard([r])).toMatchObject({ covered: 0, waiting: off ? 0 : 1, accessOff: off ? 1 : 0 });
+      expect(waitingLabel(reason)).not.toBe("Waiting");
+      expect(leadsReplyLine({ decision: "skip", reason })).toBe(` ${waitingLabel(reason)}.`);
+    },
+  );
+
+  it("explains an exhausted pool without dumping the builder receipt", () => {
+    expect(leadsReplyLine({ decision: "skip", reason: "No clean matches in GA. Premium skipped: 2" }))
+      .toBe(" No free matches in the selected states.");
   });
 });

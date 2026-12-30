@@ -1,3 +1,4 @@
+import { businessDateKey, isOnBusinessDay } from "@/lib/businessClock";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bell, Mail, MessageSquare, RefreshCw, RotateCcw, Search,
@@ -258,9 +259,9 @@ export default function InboxPage() {
     [filtered, selectedId],
   );
 
-  const today = new Date().toISOString().split("T")[0];
+  const today = businessDateKey();
   const todayMessages = useMemo(
-    () => messages.filter((m) => m.created_at?.startsWith(today)),
+    () => messages.filter((m) => isOnBusinessDay(m.created_at, today)),
     [messages, today],
   );
   const emailsToday = todayMessages.filter((m) => m.channel === "email").length;
@@ -451,7 +452,7 @@ export default function InboxPage() {
         eyebrow="Admin · Inbox"
         eyebrowIcon={<Mail className="h-3 w-3" />}
         title="Inbox"
-        subtitle="Every push, SMS, auto-SMS, and email response from your team and clients in one stream."
+        subtitle="Every push, SMS and email response in one stream."
         actions={
           <>
             <Button
@@ -686,6 +687,7 @@ export default function InboxPage() {
               <div className="relative flex-1">
                 <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
                 <Input
+                  aria-label="Search messages"
                   placeholder="Search messages..."
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -696,6 +698,7 @@ export default function InboxPage() {
                 <Checkbox
                   checked={selected.size === filtered.length}
                   onCheckedChange={toggleAll}
+                  aria-label="Select all messages"
                   title="Select all"
                 />
               )}
@@ -720,6 +723,7 @@ export default function InboxPage() {
                   <Checkbox
                     checked={isSelected}
                     onCheckedChange={() => toggleOne(m.messageKey)}
+                    aria-label={`Select message to ${m.recipient_email || m.recipient_phone || "recipient"}: ${m.subject || m.title || "no subject"}`}
                     className="mt-0.5"
                   />
                   <button

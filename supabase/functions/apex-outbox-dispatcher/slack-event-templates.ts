@@ -26,6 +26,8 @@ export const SLACK_TEMPLATED_EVENT_TYPES = [
   "deal.posted",
   "policy.status_changed",
   "policy.chargeback",
+  "deal.commission_paid",
+  "deal.policy_issued",
   "free_leads.weekly_summary",
   "production.personal_record",
   "recruiting.bounty_qualified",
@@ -93,6 +95,16 @@ function usd(value: unknown): string {
     : "$0";
 }
 
+/** " · $1,235" style amount, or "" when the premium is missing or zero: a sale is never announced as "$0". */
+function amountOr(value: unknown, wrap: (amount: string) => string): string {
+  const amount = Math.round(Number(value ?? 0));
+  return Number.isFinite(amount) && amount > 0 ? wrap(usd(amount)) : "";
+}
+
+// Rooms only staff can read (messaging_destinations.purpose). Everything else, including an unknown
+// purpose, is treated as a team room: no manager, license label or staff link.
+const STAFF_PURPOSES = new Set(["recruiting_growth", "manager_ops"]);
+
 // First name only, even if a caller passes a full name: team channels carry a
 // producer's first name and dollars, never more (WP7 / 2026-09-26 rule).
 function firstNameOnly(value: unknown, fallback: string): string {
@@ -116,6 +128,8 @@ export function isSlackTemplatedEventType(eventType: string): eventType is Slack
 export function renderSlackEventText(
   eventType: string,
   payload: Record<string, unknown> | null | undefined,
+  /** messaging_destinations.purpose of the room being posted to; omitted = team room. */
+  roomPurpose?: string | null,
 ): string | null {
   const p = payload ?? {};
 
@@ -155,6 +169,8 @@ export function renderSlackEventText(
     return `Contracting intake received: *${agent}*${npnSuffix}\n<${url}|Open contracting operations>`;
   }
 
+  if (eventType === "deal.commission_paid") return "A commission payment was recorded for your submitted deal. <https://galaxyfinancial.org/dashboard/finances|Open your finances>";
+  if (eventType === "deal.policy_issued") return "The carrier marked your submitted policy active. <https://galaxyfinancial.org/dashboard/finances|Open your policy book>";
   if (eventType === "policy.status_changed" || eventType === "policy.chargeback") {
     // Allowlist only: never render policyholder names, raw status or reasons.
     const agent = text(p.agentName, "Unmapped agent");
@@ -190,9 +206,9 @@ export function renderSlackEventText(
     // dispatcher retry hours later would otherwise crown the wrong deal.
     // Still the producer only — no policyholder field is ever read here.
     if (p.firstOfDay === true) {
-      return `:trophy: *FIRST DEAL ON THE BOARD TODAY* — *${agent}* — ${usd(p.annualPremium)}${carrier}${product}\n<${url}|Open production dashboard>`;
+      return `:trophy: *FIRST DEAL ON THE BOARD TODAY* — *${agent}*${amountOr(p.annualPremium, (a) => ` — ${a}`)}${carrier}${product}\n<${url}|Open production dashboard>`;
     }
-    return `Galaxy sale posted: *${agent}* — ${usd(p.annualPremium)}${carrier}${product}\n<${url}|Open production dashboard>`;
+    return `Galaxy sale posted: *${agent}*${amountOr(p.annualPremium, (a) => ` — ${a}`)}${carrier}${product}\n<${url}|Open production dashboard>`;
   }
 
   if (eventType === "production.personal_record") {
@@ -246,6 +262,7 @@ export function renderSlackEventText(
     // reads: agentName (the PRODUCER), agentCode, managerName, licenseStatus,
     // contractingUrl, openUrl. No client PII.
     const agent = text(p.agentName, "A new producer");
+    if (!STAFF_PURPOSES.has(roomPurpose ?? "")) return `:dart: NEW HIRE — *${agent}*. Welcome to Galaxy!`;
     const code = slackText(p.agentCode, 40);
     const mgr = slackText(p.managerName, 80);
     const lic = String(p.licenseStatus ?? "").toLowerCase() === "licensed" ? "licensed" : "unlicensed";
@@ -262,7 +279,7 @@ export function renderSlackEventText(
     const productText = slackText(p.productCategory, 60);
     const product = productText ? ` · ${productText}` : "";
     const url = safeSlackUrl(p.openUrl, SLACK_DEFAULT_URLS.productionDashboard);
-    return `:tada: *FIRST DEAL* — *${agent}* just opened their book: ${usd(p.annualPremium)} ALP${product}. Rally around them.\n<${url}|Open production dashboard>`;
+    return `:tada: *FIRST DEAL* — *${agent}* just opened their book${amountOr(p.annualPremium, (a) => `: ${a} ALP`)}${product}. Rally around them.\n<${url}|Open production dashboard>`;
   }
 
   if (eventType === "production.mtd_milestone") {
@@ -285,7 +302,7 @@ export function renderSlackEventText(
       const medal = LEADERBOARD_MEDALS[i] ?? `${i + 1}.`;
       return `${medal} ${firstNameOnly(e.firstName, "Galaxy producer")}${typeof e.alp === "number" ? " · " + e.alp.toLocaleString("en-US", { style: "currency", currency: "USD" }) + " AP" : ""}`;
     });
-    const body = lines.length ? lines.join("\n") : "No posted production this week.";
+    const body = lines.length ? lines.join("\n") : "The board is open. First deal of the week leads it.";
     // An older queued event only contains the displayed producers, rounded per rep.
     // Label that subtotal explicitly when the original snapshot hit its five-row cap.
     const complete = typeof p.teamAP === "number" && typeof p.agentCount === "number";
@@ -294,7 +311,7 @@ export function renderSlackEventText(
       : leaderboardAward(entries.reduce((sum, e) => sum + Number(e.alp), 0), entries.length, "week").summary
           .replace("Team production", entries.length === 5 ? "Top 5 production" : "Team production");
     const url = safeSlackUrl(p.openUrl, SLACK_DEFAULT_URLS.productionDashboard);
-    return `:trophy: *Weekly leaderboard${week ? ` — ${week}` : ""}*\n${body}\n${score}\n<${url}|Open production dashboard>`;
+    return `:trophy: *Weekly leaderboard${week ? ` — ${week}` : ""}*\n${body}${lines.length ? `\n${score}` : ""}\n<${url}|Open production dashboard>`;
   }
 
   if (eventType === "free_leads.weekly_summary") {

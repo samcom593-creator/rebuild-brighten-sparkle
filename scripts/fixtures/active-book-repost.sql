@@ -58,6 +58,10 @@ begin
   exception when sqlstate 'P0001' then
     if sqlerrm not like 'This policy number is protected%' then raise; end if;
   end;
+  -- A deal posted pending before 2026-12-08, when a number became required on every post.
+  if exists(select 1 from pg_trigger where tgrelid='public.deals'::regclass and tgname='trg_require_deal_policy_number') then
+    alter table public.deals disable trigger trg_require_deal_policy_number;
+  end if;
   insert into public.deals(id,source,status,agent_id,policy_number,client_phone,client_first_name,client_last_name,posted_at)
     values(pending_sale,'apex','submitted',retired,'','6235550125','Pending','Fixture',now());
   insert into public.deal_pending_policies(deal_id) values(pending_sale) on conflict do nothing;

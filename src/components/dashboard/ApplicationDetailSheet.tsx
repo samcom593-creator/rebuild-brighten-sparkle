@@ -24,6 +24,7 @@ import { LicensingDelegateSection } from "./LicensingDelegateSection";
 import { CallTranscriptsSection } from "./CallTranscriptsSection";
 import { LeadInsightsPanel } from "@/components/crm/LeadInsightsPanel";
 import { CandidateGoalsNotesPanel } from "@/components/dashboard/CandidateGoalsNotesPanel";
+import { VerifyLicenseAction } from "@/components/recruiting/VerifyLicenseAction";
 
 interface ApplicationDetailSheetProps {
   open: boolean;
@@ -494,7 +495,7 @@ export function ApplicationDetailSheet({
               )}
 
               {/* NIPR / Licensed States (read-only view) */}
-              {!isEditing && (app.nipr_number || (app.licensed_states && app.licensed_states.length > 0)) && (
+              {!isEditing && (app.nipr_number || (app.licensed_states && app.licensed_states.length > 0) || (isAdmin && app.license_status === "licensed")) && (
                 <>
                   <Separator />
                   <div className="space-y-2 text-sm">
@@ -505,6 +506,32 @@ export function ApplicationDetailSheet({
                         <span className="font-medium">{app.nipr_number}</span>
                       </div>
                     )}
+                    {app.license_status === "licensed" && app.nipr_verified === true && (
+                      <div className="flex items-center gap-3 text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle className="h-4 w-4" />
+                        <span>
+                          License verified
+                          {app.nipr_verified_at ? ` ${format(new Date(app.nipr_verified_at), "MMM d, yyyy")}` : ""}
+                        </span>
+                      </div>
+                    )}
+                    {/* Admin only (the component renders nothing for anyone else, matching the server).
+                        The verified line above comes from the refetched row, never from a local patch. */}
+                    <VerifyLicenseAction
+                      applicationId={app.id}
+                      name={`${app.first_name ?? ""} ${app.last_name ?? ""}`.trim() || "this applicant"}
+                      firstName={app.first_name}
+                      email={app.email}
+                      npn={app.nipr_number}
+                      licenseStatus={app.license_status}
+                      verified={app.nipr_verified}
+                      showNpnHint
+                      onRecorded={() => {
+                        void refetch();
+                        void queryClient.invalidateQueries({ queryKey: ["licensed-inbox"] });
+                        onRefresh?.();
+                      }}
+                    />
                     {app.licensed_states && app.licensed_states.length > 0 && (
                       <div className="text-muted-foreground">
                         Licensed States: <span className="text-foreground">{app.licensed_states.join(", ")}</span>

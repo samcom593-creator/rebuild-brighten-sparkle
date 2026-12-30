@@ -50,8 +50,8 @@ const TIER_META: Record<BuilderRow["builder_tier"], { label: string; tone: strin
   producer: { label: "Producer", tone: "bg-emerald-500/15 text-emerald-300 border-emerald-500/40", icon: TrendingUp },
   producer_light: { label: "Light producer", tone: "bg-emerald-500/10 text-emerald-200 border-emerald-500/30", icon: Activity },
   new_hire: { label: "New hire", tone: "bg-info/15 text-info border-info/30", icon: Users },
-  dormant: { label: "Dormant", tone: "bg-zinc-500/15 text-muted-foreground border-zinc-500/40", icon: AlertTriangle },
-  unknown: { label: "—", tone: "bg-zinc-500/10 text-muted-foreground border-zinc-500/30", icon: Users },
+  dormant: { label: "Dormant", tone: "bg-muted/60 text-muted-foreground border-border", icon: AlertTriangle },
+  unknown: { label: "—", tone: "bg-muted/60 text-muted-foreground border-border", icon: Users },
 };
 
 function fmtUSD(n: number): string {

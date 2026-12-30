@@ -86,19 +86,19 @@ export class StreamPlayer {
   stop() { if (this.abort) { this.abort.abort(); this.abort = null; } try { this.el.pause(); this.el.removeAttribute("src"); this.el.load(); } catch (e) { void e; } this.busy = false; }
 }
 
-export function speakWithBrowser(text: string, opts: { pitchHint?: "low" | "mid" | "high"; onProgress?: (p: number) => void }): { done: Promise<"ended" | "cancelled">; cancel: () => void } {
-  if (typeof speechSynthesis === "undefined") return { done: Promise.resolve("ended"), cancel: () => undefined };
+export function speakWithBrowser(text: string, opts: { pitchHint?: "low" | "mid" | "high"; onProgress?: (p: number) => void }): { done: Promise<"ended" | "cancelled" | "failed">; cancel: () => void } {
+  if (typeof speechSynthesis === "undefined") return { done: Promise.resolve("failed"), cancel: () => undefined };
   const u = new SpeechSynthesisUtterance(text);
   u.rate = 0.98; u.pitch = opts.pitchHint === "low" ? 0.8 : opts.pitchHint === "high" ? 1.15 : 1;
   const voices = speechSynthesis.getVoices();
   const pref = voices.find((v) => /en[-_]US/i.test(v.lang) && /(Alex|Daniel|Samantha|Aaron|Google US English)/i.test(v.name)) ?? voices.find((v) => /en/i.test(v.lang));
   if (pref) u.voice = pref;
   let cancelled = false;
-  let settle: (value: "ended" | "cancelled") => void = () => undefined;
-  const done = new Promise<"ended" | "cancelled">((resolve) => {
+  let settle: (value: "ended" | "cancelled" | "failed") => void = () => undefined;
+  const done = new Promise<"ended" | "cancelled" | "failed">((resolve) => {
     settle = resolve;
     u.onboundary = (e) => { if (text.length) opts.onProgress?.(Math.min(1, e.charIndex / text.length)); };
-    u.onend = () => resolve(cancelled ? "cancelled" : "ended"); u.onerror = () => resolve(cancelled ? "cancelled" : "ended");
+    u.onend = () => resolve(cancelled ? "cancelled" : "ended"); u.onerror = () => resolve(cancelled ? "cancelled" : "failed");
   });
   speechSynthesis.cancel(); speechSynthesis.speak(u);
   return { done, cancel: () => { cancelled = true; speechSynthesis.cancel(); settle("cancelled"); } };

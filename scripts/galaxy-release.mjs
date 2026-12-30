@@ -3,6 +3,15 @@ import { execFileSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 
 const repo = "samcom593-creator/rebuild-brighten-sparkle";
+export const LIVE_PREVIEW_CHECK = "Vercel – apex-financial";
+// Vercel drops the project name from the check when only one project is linked to the repo. That happened on
+// 2026-12-25, when rebuild-brighten-sparkle was unlinked. The bare name counts only when its link opens a
+// deployment of the live project.
+const livePreviewLink = /^https:\/\/vercel\.com\/[^/]+\/apex-financial\/[^/]+$/;
+export function isLivePreview(check) {
+  return check.context === LIVE_PREVIEW_CHECK ||
+    (check.context === "Vercel" && livePreviewLink.test(check.targetUrl || ""));
+}
 const readyContext = "galaxy/night-ready";
 const gateContext = "galaxy/release-window";
 const site = "https://galaxyfinancial.org";
@@ -45,7 +54,7 @@ function showQueue() {
 
 function loadPR(number) {
   return JSON.parse(gh(["pr", "view", number, "-R", repo, "--json",
-    "state,isDraft,baseRefName,headRefOid,headRepository,headRepositoryOwner,mergeable,mergeCommit,statusCheckRollup"]));
+    "state,isDraft,baseRefName,headRefOid,headRepository,headRepositoryOwner,mergeable,mergeStateStatus,mergeCommit,statusCheckRollup"]));
 }
 
 export function validateCandidate(pr, sha) {
@@ -54,10 +63,27 @@ export function validateCandidate(pr, sha) {
     throw new Error("Expected an open, ready, same-repository main PR at the exact supplied commit.");
   }
   const verify = pr.statusCheckRollup.filter(c => c.name === "verify" && c.workflowName === "Verify core checks");
-  const preview = pr.statusCheckRollup.filter(c => c.context === "Vercel");
+  // The preview that counts is the live site's own Vercel project, apex-financial (it owns galaxyfinancial.org and
+  // has the env vars). Since 2026-12-18 Vercel names checks "Vercel – <project>". The second project linked to
+  // this repo, rebuild-brighten-sparkle, served no domain and was unlinked on 2026-12-25 because every push built
+  // twice (2026-12-19: build minutes were 97% of the Vercel bill). Do not gate on it.
+  const preview = pr.statusCheckRollup.filter(isLivePreview);
   if (!verify.length || verify.some(c => c.conclusion !== "SUCCESS") || !preview.length || preview.some(c => c.state !== "SUCCESS")) {
     throw new Error("The required test suite and Vercel preview must both pass on this commit.");
   }
+}
+
+// GitHub takes a few seconds to apply a new commit status to a PR's merge state. Merging right after
+// posting the gate was refused as "the base branch policy prohibits the merge" (PR #313, 2026-12-09),
+// leaving the gate pending. Wait until the PR is no longer BLOCKED, up to 60 seconds. While GitHub is
+// still recomputing it answers UNKNOWN, which is not a yes: merging on it was refused the same way
+// (PR #323, 2026-12-09).
+export async function gateSeen(number, { read = () => loadPR(number).mergeStateStatus, wait = ms => new Promise(r => setTimeout(r, ms)), tries = 12 } = {}) {
+  for (let i = 0; i < tries; i++) {
+    if (!["BLOCKED", "UNKNOWN"].includes(read())) return true;
+    await wait(5000);
+  }
+  return false;
 }
 
 async function productionReady(mainSha) {
@@ -105,6 +131,7 @@ async function main([mode, number, sha, reason]) {
   let confirmed = false;
   try {
     post(sha, gateContext, "success", mode === "incident" ? reason : "Night window open for this verified commit");
+    await gateSeen(number);
     gh(["pr", "merge", number, "-R", repo, "--squash", "--match-head-commit", sha]);
     const merged = loadPR(number);
     if (merged.state !== "MERGED" || !merged.mergeCommit?.oid) throw new Error("GitHub has not confirmed the merge.");

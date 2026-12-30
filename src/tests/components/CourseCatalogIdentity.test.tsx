@@ -79,6 +79,27 @@ describe("required course for the signed-in account", () => {
     expect(screen.getByRole("button", { name: "Submit quiz" })).toBeDisabled();
     expect(completed).not.toHaveBeenCalled();
   });
+  it("announces standalone course completion only after the server confirms all six saved passes", async () => {
+    let confirmReadback!: (course: SalesCourse) => void;
+    const readback = new Promise<SalesCourse>(resolve => { confirmReadback = resolve; });
+    const finished = vi.fn();
+    window.addEventListener("galaxy-training-finished", finished);
+    try {
+      vi.mocked(readSalesCourse).mockResolvedValueOnce(all(5)).mockReturnValue(readback);
+      vi.mocked(submitSalesQuiz).mockResolvedValue(passed);
+      open();
+      fireEvent.click(await screen.findByLabelText("Confirm"));
+      fireEvent.click(screen.getByRole("button", { name: "Submit quiz" }));
+      await waitFor(() => expect(readSalesCourse).toHaveBeenCalledTimes(2));
+      expect(finished).not.toHaveBeenCalled();
+      confirmReadback(all(6));
+      await waitFor(() => expect(finished).toHaveBeenCalledTimes(1));
+      expect((finished.mock.calls[0][0] as CustomEvent).detail).toMatchObject({ userId: "staff-with-no-agent-row" });
+      expect(JSON.parse(localStorage.getItem("galaxy-training-finished")!)).toMatchObject({ userId: "staff-with-no-agent-row" });
+    } finally {
+      window.removeEventListener("galaxy-training-finished", finished);
+    }
+  });
   it("shows a failed self progress read with a recoverable retry", async () => {
     vi.mocked(readSalesCourse).mockRejectedValue(new Error("Training history needs review."));
     open();

@@ -1,7 +1,9 @@
+import { PhoneNumberLink } from "@/components/shared/PhoneNumberLink";
+import { LicenseStatusFilter } from "@/components/shared/LicenseStatusFilter";
 import { personInitials } from "@/lib/personInitials";
 import { Fragment, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, CalendarCheck, ChevronDown, ClipboardList, Instagram, MessageSquare, Phone, RefreshCw, Route, Search, SlidersHorizontal, UserCheck } from "lucide-react";
+import { BadgeCheck, CalendarCheck, ChevronDown, ClipboardList, Instagram, MessageSquare, RefreshCw, Route, Search, SlidersHorizontal, UserCheck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/useAuth";
 import { errorMessage } from "@/lib/queryState";
@@ -36,7 +38,7 @@ import { phoenixDayBounds } from "@/lib/recruitingQueues";
 import { celebrate, type CelebrationOrigin } from "@/lib/celebrate";
 import { TONE_CLASS, intentTone, mondayTone, pipelineStageTone, tonePill, type Tone } from "@/lib/tones";
 import { toast } from "sonner";
-import { contactLinkProps, formatPhoneDisplay, phoneHref, smsHref } from "@/lib/phone";
+import { contactLinkProps, smsHref } from "@/lib/phone";
 import { cn } from "@/lib/utils";
 import { openAgentProfile } from "@/stores/agentProfileDrawer";
 
@@ -241,6 +243,7 @@ export default function RecruitingPipeline() {
   const canEditPipeline = isAdmin || isManager || isVaManager || isRecruiter;
   const [page, setPage] = useState(0);
   const [search, setSearch] = useState("");
+  const [licenseFilter, setLicenseFilter] = useState("all");
   const [stageFilter, setStageFilter] = useState<string>("");
   const [typeFilter, setTypeFilter] = useState<string>("");
   const [mondayFilter, setMondayFilter] = useState<string>("");
@@ -252,13 +255,14 @@ export default function RecruitingPipeline() {
   const searchTerm = useListSearch(search);
   const viewer = JSON.stringify([user?.id, isAdmin, isManager, isVaManager, isRecruiter]);
   const { data: result, isLoading, isPlaceholderData, isError, error, refetch } = useQuery({
-    queryKey: ["recruiting-pipeline", viewer, searchTerm, stageFilter, typeFilter, mondayFilter, activeFilter, intentFilter, page],
+    queryKey: ["recruiting-pipeline", viewer, searchTerm, stageFilter, typeFilter, mondayFilter, activeFilter, intentFilter, licenseFilter, page],
     enabled: Boolean(user?.id) && searchTerm === search.trim(),
     placeholderData: (previous, query) => query?.queryKey[1] === viewer ? previous : undefined,
     queryFn: async (): Promise<PipelinePage> => {
       const { data, error } = await supabase.rpc("recruiting_pipeline_page" as never, {
         p_search: searchTerm, p_stage: stageFilter, p_type: typeFilter, p_monday: mondayFilter,
         p_active: activeFilter, p_intent: intentFilter, p_page: page,
+        ...(licenseFilter !== "all" ? { p_license: licenseFilter } : {}),
       } as never);
       if (error) throw error;
       if (!Array.isArray((data as unknown as PipelinePage | null)?.rows)) throw new Error("The pipeline returned no page.");
@@ -317,16 +321,17 @@ export default function RecruitingPipeline() {
   const current: Filters = { search, stage: stageFilter, type: typeFilter, monday: mondayFilter, active: activeFilter, intent: intentFilter };
   const openList = (key: ListKey) => {
     const want = listFilters(LISTS[key]);
+    setLicenseFilter("all");
     setSearch(want.search); setStageFilter(want.stage); setTypeFilter(want.type);
     setMondayFilter(want.monday); setActiveFilter(want.active); setIntentFilter(want.intent); setPage(0);
   };
   const listOn = (key: ListKey) => {
     const want = listFilters(LISTS[key]);
-    return (Object.keys(want) as Array<keyof Filters>).every((f) => current[f] === want[f]);
+    return licenseFilter === "all" && (Object.keys(want) as Array<keyof Filters>).every((f) => current[f] === want[f]);
   };
   const updateFilter = (setter: (value: string) => void) => (value: string) => { setter(value); setPage(0); };
-  const clearFilters = () => { setSearch(""); setStageFilter(""); setTypeFilter(""); setMondayFilter(""); setActiveFilter("open"); setIntentFilter(""); setPage(0); };
-  const filterCount = [stageFilter, typeFilter, mondayFilter, intentFilter, activeFilter !== "open" ? activeFilter : ""].filter(Boolean).length;
+  const clearFilters = () => { setLicenseFilter("all"); setSearch(""); setStageFilter(""); setTypeFilter(""); setMondayFilter(""); setActiveFilter("open"); setIntentFilter(""); setPage(0); };
+  const filterCount = [licenseFilter !== "all" ? licenseFilter : "", stageFilter, typeFilter, mondayFilter, intentFilter, activeFilter !== "open" ? activeFilter : ""].filter(Boolean).length;
   const now = Date.now();
 
   return (
@@ -358,6 +363,7 @@ export default function RecruitingPipeline() {
         <CountChip label="Contracting" tone={pipelineStageTone("Contract Sent")} count={counts?.contracting ?? null} active={listOn("contracting")} onPick={() => openList("contracting")} />
       </div>
 
+      <LicenseStatusFilter value={licenseFilter} onChange={updateFilter(setLicenseFilter)} />
       <div className="flex gap-2">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" />
@@ -490,8 +496,8 @@ export default function RecruitingPipeline() {
                         </DropdownMenuContent>
                       </DropdownMenu> : <span className="text-sm text-muted-foreground">Intent: {intentLabel(r.intent_level)}</span>}
                     </div>
-                    <p className="mt-0.5 truncate text-sm text-muted-foreground">
-                      {r.phone ? formatPhoneDisplay(r.phone) : "No phone"}
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+                      <PhoneNumberLink phone={r.phone} name={r.name} />
                       {r.instagram ? ` · @${igHandle(r.instagram)}` : ""}
                       {r.lead_source ? ` · ${r.lead_source}` : ""}
                     </p>
@@ -549,13 +555,6 @@ export default function RecruitingPipeline() {
                       agentId={r.id} name={r.name} stage={r.agent_onboarding_stage}
                       licenseStatus={r.license_status} email={r.email} className="h-11"
                     />}
-                    {r.phone && (
-                      <Button asChild variant="outline" className="h-11 px-3">
-                        <a href={phoneHref(r.phone) ?? `tel:${r.phone}`} {...contactLinkProps(phoneHref(r.phone))} aria-label={`Call ${r.name}`}>
-                          <Phone className="h-4 w-4" /> Call
-                        </a>
-                      </Button>
-                    )}
                     {r.phone && (
                       <Button asChild variant="outline" className="h-11 px-3">
                         <a href={smsHref(r.phone) ?? `sms:${r.phone}`} {...contactLinkProps(smsHref(r.phone))} aria-label={`Text ${r.name}`}>

@@ -3,6 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SupportDesk } from "@/components/support/SupportDesk";
+import { helpRequestPrefill } from "@/lib/helpRequest";
 
 const { rpc, auth } = vi.hoisted(() => ({ rpc: vi.fn(), auth: { isAdmin: false } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
@@ -23,14 +24,43 @@ const request = {
   resolution_note: null,
 };
 
-function showDesk(leadPackRequest = false) {
+function showDesk(leadPackRequest = false, bugReport = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
-      <SupportDesk leadPackRequest={leadPackRequest} />
+      <SupportDesk leadPackRequest={leadPackRequest} bugReport={bugReport} />
     </QueryClientProvider>,
   );
 }
+
+describe("Bug report", () => {
+  beforeEach(() => {
+    auth.isAdmin = false;
+    rpc.mockReset();
+    rpc.mockResolvedValue({ data: [], error: null });
+    window.sessionStorage.clear();
+  });
+
+  it("sends the person's words with the page they were on attached for them", async () => {
+    window.sessionStorage.setItem("galaxy.bug-report.last-page", "/dashboard/my-leads");
+    const user = userEvent.setup();
+    showDesk(false, true);
+    expect(screen.getByLabelText("Which page?")).toHaveValue("/dashboard/my-leads");
+    expect(screen.getByRole("button", { name: "Send bug report" })).toBeDisabled();
+    await user.type(screen.getByLabelText("What went wrong?"), "The call button did nothing.");
+    await user.click(screen.getByRole("button", { name: "Send bug report" }));
+
+    const [name, sent] = rpc.mock.calls.find(([called]) => called === "apex_submit_support_request")!;
+    expect(name).toBe("apex_submit_support_request");
+    expect(sent.p_category).toBe("website");
+    expect(sent.p_priority).toBe("high");
+    expect(sent.p_subject).toBe("Bug report: /dashboard/my-leads");
+    expect(sent.p_details).toMatch(/^The call button did nothing\.\n/);
+    expect(sent.p_details).toContain("Page: /dashboard/my-leads");
+    expect(sent.p_details).toContain("Device: ");
+    expect(sent.p_details).toContain("App build: ");
+  });
+});
 
 describe("Lead pack support handoff", () => {
   beforeEach(() => {
@@ -75,5 +105,42 @@ describe("Lead pack support handoff", () => {
     showDesk(true);
     expect(await screen.findByText("The A pack is available.")).toBeInTheDocument();
     expect(screen.queryByText("Reply to requester")).toBeNull();
+  });
+});
+
+describe("Help request links (MP-316)", () => {
+  beforeEach(() => {
+    auth.isAdmin = false;
+    rpc.mockReset();
+    rpc.mockResolvedValue({ data: [], error: null });
+  });
+
+  function showPrefilled(prefill: { category: string; subject: string } | null) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(<QueryClientProvider client={client}><SupportDesk prefill={prefill} /></QueryClientProvider>);
+  }
+
+  it("opens the form with the area and subject the link named, and sends them on the same tracked queue", async () => {
+    const user = userEvent.setup();
+    showPrefilled(helpRequestPrefill("quiz-reset"));
+    expect(screen.getByLabelText("What do you need?")).toHaveValue("Please reset my quiz so I can retake it");
+    await user.type(screen.getByLabelText("What happened?"), "Module 3, out of tries.");
+    await user.click(screen.getByRole("button", { name: "Send tracked request" }));
+    expect(rpc).toHaveBeenCalledWith("apex_submit_support_request", {
+      p_category: "licensing_training",
+      p_subject: "Please reset my quiz so I can retake it",
+      p_details: "Module 3, out of tries.",
+      p_priority: "normal",
+    });
+  });
+
+  it("ignores an area Support Desk does not offer", async () => {
+    const user = userEvent.setup();
+    showPrefilled({ category: "payroll", subject: "Pay me" });
+    expect(screen.getByLabelText("What do you need?")).toHaveValue("");
+    await user.type(screen.getByLabelText("What do you need?"), "Something else");
+    await user.type(screen.getByLabelText("What happened?"), "Details about it.");
+    await user.click(screen.getByRole("button", { name: "Send tracked request" }));
+    expect(rpc).toHaveBeenCalledWith("apex_submit_support_request", expect.objectContaining({ p_category: "website", p_subject: "Something else" }));
   });
 });

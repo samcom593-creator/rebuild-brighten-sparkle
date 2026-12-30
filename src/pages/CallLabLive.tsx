@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { speechRecognitionSupported } from "@/lib/callLab/stt";
 import { cn } from "@/lib/utils";
+import { ScriptBody } from "@/components/scripts/ScriptBody";
 import { useCallLabSession, type SessionMeta } from "@/lib/callLab/useCallLabSession";
 import { STATE_COPY, isLiveState, type StampedEvent } from "@/lib/callLab/events";
 import { formatClock, type Snapshot } from "@/lib/callLab/format";
@@ -114,10 +115,10 @@ function Cockpit({ row, recovered }: { row: SessionRow; recovered: StampedEvent[
           {(ending || (!scoreFailed && (state.session === "ending" || state.session === "evaluating"))) && <p className="text-sm text-muted-foreground">Scoring the call…</p>}
           {(scoreFailed || (["ending", "evaluating"].includes(row.status) && !ending)) && <><Button onClick={() => finish("agent_ended")} disabled={ending}>Retry saving and scoring</Button><Button variant="outline" asChild><Link to={`/dashboard/call-lab/report/${row.id}`}>Open report</Link></Button></>}
         </div>
-        {live && row.provider !== "demo" && !ending && <form className="w-full max-w-lg space-y-2" onSubmit={async e => { e.preventDefault(); if (!draft.trim() || sending) return; const text = draft; setDraft(""); setSending(true); try { await sendText(text); } finally { setSending(false); } }}>
+        {isLiveState(state.session) && row.provider !== "demo" && !ending && <form className="w-full max-w-lg space-y-2" onSubmit={async e => { e.preventDefault(); if (!draft.trim() || sending) return; const text = draft; setDraft(""); setSending(true); try { await sendText(text); } finally { setSending(false); } }}>
           <label htmlFor="practice-response" className="text-sm font-medium">{textOnly ? "Your response" : "Speech not picking up? Type your response"}</label>
           <textarea id="practice-response" value={draft} onChange={e => setDraft(e.target.value)} maxLength={4000} rows={3} placeholder="Respond to the prospect…" className="w-full rounded-md border bg-background p-3 text-sm" disabled={sending} />
-          <Button type="submit" disabled={sending || !draft.trim()}>{sending ? "Prospect is responding…" : "Send response"}</Button>
+          <Button type="submit" className="scroll-mb-28" disabled={sending || !draft.trim()}>{sending ? "Prospect is responding…" : "Send response"}</Button>
         </form>}
       </section>
 
@@ -140,7 +141,7 @@ function ScriptPanel({ open, onToggle }: { open: boolean; onToggle: () => void }
         {q.isLoading && <Skeleton className="h-16" />}
         {q.isError && <p className="text-destructive">Scripts could not load. Close and reopen this panel to retry.</p>}
         {q.data?.length === 0 && <p className="text-muted-foreground">No scripts published yet.</p>}
-        {q.data?.map((s) => <div key={s.id}><p className="font-medium">{s.title}</p><p className="whitespace-pre-wrap text-muted-foreground">{s.body}</p></div>)}
+        {q.data?.map((s) => <div key={s.id}><p className="font-medium">{s.title}</p><ScriptBody body={s.body} compact /></div>)}
       </div>}
     </div>
   );

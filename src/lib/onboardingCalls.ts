@@ -65,8 +65,12 @@ export function onboardingBucketMeta(bucket: OnboardingCall["bucket"]) {
 export function inviteReceipt(invites: OnboardingInvite[]): { label: string; tone: string; detail: string | null } {
   const requests = invites.filter((i) => i.kind === "request");
   const cancels = invites.filter((i) => i.kind === "cancel");
-  if (cancels.some((i) => i.status === "sent")) {
-    return { label: "Cancel sent", tone: "text-muted-foreground", detail: cancels.find((i) => i.status === "sent")?.resend_message_id ?? null };
+  if (cancels.length) {
+    const delivered = cancels.filter((i) => i.status === "sent" && i.resend_message_id);
+    if (delivered.length === cancels.length) return { label: "Cancel sent", tone: "text-muted-foreground", detail: delivered.map((i) => i.resend_message_id).join(", ") };
+    const failed = cancels.find((i) => i.status === "failed");
+    if (failed) return { label: "Cancel failed", tone: "text-destructive", detail: failed.last_error };
+    return { label: "Cancellation unconfirmed", tone: "text-warning", detail: `${delivered.length} of ${cancels.length} cancellation receipts` };
   }
   if (requests.length === 0) return { label: "No invite queued", tone: "text-warning", detail: "no recipients configured or booking not ahead" };
   const sent = requests.filter((i) => i.status === "sent" && i.resend_message_id);

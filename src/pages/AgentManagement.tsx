@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { advanceHireStage, HireStageSelect } from "@/components/hires/HireStageControl";
 import { useAuth } from "@/hooks/useAuth";
 import { useMyDownline } from "@/hooks/useMyDownline";
+import { fetchAllPages } from "@/components/pipeline/worklist/useRecruitingWorklist";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -55,6 +56,7 @@ interface AgentRow {
 }
 
 type ViewMode = "board" | "table" | "pipeline";
+type SaleRow = { agent_id: string; annual_premium: number | null; posted_at: string | null; created_at: string | null };
 type SortKey = "name" | "weekAlp" | "monthAlp" | "lifetimeAlp" | "lastLogged" | "health";
 
 const STAGE_OPTIONS = [
@@ -168,12 +170,20 @@ export default function AgentManagement() {
             supabase.from("deals").select("agent_id, annual_premium").in("agent_id", agentIds)
               .or(dealTruthWindowOr(monthBounds.startIso, monthBounds.endIso))
               .in("status", DEAL_TRUTH_STATUS_FILTER),
-            supabase.from("deals")
-              .select("agent_id, annual_premium, posted_at, created_at")
-              .in("status", DEAL_TRUTH_STATUS_FILTER)
-              .in("agent_id", agentIds),
+            // Every deal ever, so it must be paged: one read stops at 1,000 rows and
+            // left recent sellers with no last sale, marked Risk.
+            fetchAllPages<SaleRow>((from, to) =>
+              supabase.from("deals")
+                .select("agent_id, annual_premium, posted_at, created_at")
+                .in("status", DEAL_TRUTH_STATUS_FILTER)
+                .in("agent_id", agentIds)
+                .order("id", { ascending: true })
+                .range(from, to)),
           ])
-        : [{ data: [] as any[] }, { data: [] as any[] }, { data: [] as any[] }];
+        : [{ data: [] as any[], error: null }, { data: [] as any[], error: null }, { rows: [] as SaleRow[], error: null }];
+      // A failed sales read must not show as $0 and Risk for the whole roster.
+      const salesError = prodWeek.error || prodMonth.error || prodLast.error;
+      if (salesError) throw salesError;
 
       const weekMap = new Map<string, number>();
       for (const r of (prodWeek.data || []) as any[]) {
@@ -184,7 +194,7 @@ export default function AgentManagement() {
         monthMap.set(r.agent_id, (monthMap.get(r.agent_id) || 0) + Number(r.annual_premium || 0));
       }
       const lifetimeMap = new Map<string, { lifetime: number; last: string | null }>();
-      for (const r of (prodLast.data || []) as any[]) {
+      for (const r of prodLast.rows) {
         const stamp = getDealTruthTimestamp(r);
         const existing = lifetimeMap.get(r.agent_id) || { lifetime: 0, last: null };
         lifetimeMap.set(r.agent_id, {
@@ -325,7 +335,7 @@ export default function AgentManagement() {
         eyebrow="Admin · People"
         eyebrowIcon={<Users className="h-3 w-3" />}
         title="Agent Management"
-        subtitle={isAdmin ? "All agents in your agency · roles, contact, license state, downline" : "Your downline · roles, contact, license state"}
+        subtitle={isAdmin ? "Every agent in your agency, with license state" : "Your downline · roles, contact, license state"}
       />
       <TeamLookupError />
       <div className="flex items-center justify-end flex-wrap gap-3">

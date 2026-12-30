@@ -24,7 +24,7 @@ import { checkDiscordNotificationReceipt, DiscordReceiptMissingError } from "../
 import { nanpRefusalReason, nanpTenDigits } from "../_shared/nanp-phone.ts";
 import { DEPARTED_AGENT_COLUMNS, isDepartedAgent } from "../_shared/departed.ts";
 import { dropOwnerMuted, loadOwnerMute } from "../_shared/owner-mute.ts";
-import { RECRUIT_REPLY_TO } from "../_shared/reply-to.ts";
+import { OWNER_INBOX, RECRUIT_REPLY_TO } from "../_shared/reply-to.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
@@ -694,8 +694,7 @@ async function markSlackReceiptFailed(
 async function deliverSlack(sb: any, event: any): Promise<DispatchResult> {
   // Render first. An event type with no template is an operator problem, not
   // something to guess at; it must never reach a channel as a wrong sentence.
-  const text = renderSlackEventText(String(event.event_type ?? ""), event.payload ?? {});
-  if (text === null) {
+  if (renderSlackEventText(String(event.event_type ?? ""), event.payload ?? {}) === null) {
     return {
       state: "manual_action_required",
       manualReason:
@@ -756,7 +755,7 @@ async function deliverSlack(sb: any, event: any): Promise<DispatchResult> {
     if (!token) continue;
 
     const targetChannelId = await policySlackTarget(
-      sb, event.event_type, event.payload ?? {}, workspace.id, channel.purpose, channel.channel_id,
+      sb, event.event_type, event.payload ?? {}, workspace.id, channel.purpose, channel.channel_id, event.aggregate_id,
     );
     if (!targetChannelId) continue;
 
@@ -786,6 +785,8 @@ async function deliverSlack(sb: any, event: any): Promise<DispatchResult> {
       continue;
     }
 
+    // Staff rooms get the manager, license and links on a hire; team rooms never do.
+    const text = renderSlackEventText(String(event.event_type ?? ""), event.payload ?? {}, channel.purpose);
     let response: Response;
     try {
       response = await fetch("https://slack.com/api/chat.postMessage", {
@@ -1040,8 +1041,8 @@ async function deliverContractingIntake(sb: any, event: any): Promise<DispatchRe
 // uses). email_unsubscribes and the owner mute policy are honoured; a hire that
 // is no longer active by the time the row is claimed is NOT mailed.
 const HIRE_ALERT_OWNER_SETTING_KEYS = ["hire_alert_email_to", "owner_overview_to"] as const;
-// The only live inbox (reply-to.ts); the same owner address 10 other senders use.
-const HIRE_ALERT_OWNER_FALLBACK = RECRUIT_REPLY_TO;
+// Sam's working inbox (reply-to.ts); the same owner address 10 other senders use.
+const HIRE_ALERT_OWNER_FALLBACK = OWNER_INBOX;
 
 async function isEmailOptedOut(sb: any, email: string): Promise<boolean> {
   // Escaped pattern match, like deliverContact: an address containing "_" must

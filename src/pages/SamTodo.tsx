@@ -26,7 +26,7 @@ function priorityColor(p: number): string {
   if (p === 0) return "bg-red-500";
   if (p === 1) return "bg-orange-500";
   if (p === 2) return "bg-yellow-500";
-  return "bg-slate-400";
+  return "bg-muted-foreground/50";
 }
 
 function sourceBadge(src: string): string {

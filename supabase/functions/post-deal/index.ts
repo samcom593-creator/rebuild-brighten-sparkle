@@ -48,6 +48,7 @@ Deno.serve(async (req) => {
   const {
     agent_id: bodyAgentId,
     annual_premium,
+    carrier_id,
     product_sold,
     client_first_name,
     client_last_name,
@@ -91,9 +92,15 @@ Deno.serve(async (req) => {
   }
   if (!agentId) return json({ ok: false, error: "no agent row for caller" }, 400);
 
+  if (typeof carrier_id !== "string" || !/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(carrier_id)) {
+    return json({ ok: false, error: "Select the carrier for this deal." }, 400);
+  }
+
   // 1) Insert into deals
   const { data: deal, error: insErr } = await sb.from("deals").insert({
     agent_id: agentId,
+    submitted_by_user_id: userId,
+    carrier_id,
     annual_premium: Number(annual_premium),
     product_sold: product_sold ?? null,
     client_first_name: client_first_name ?? null,
@@ -107,7 +114,7 @@ Deno.serve(async (req) => {
     posted_at: posted_at ?? new Date().toISOString(),
   }).select("id, agent_id, annual_premium, posted_at").single();
   if (insErr || !deal) {
-    const httpStatus = insErr?.code === "P0001" ? 409 : insErr?.code === "22023" ? 400 : 500;
+    const httpStatus = insErr?.code === "42501" ? 403 : insErr?.code === "P0001" ? 409 : insErr?.code === "22023" ? 400 : 500;
     return json({ ok: false, error: insErr?.message ?? "insert failed" }, httpStatus);
   }
 

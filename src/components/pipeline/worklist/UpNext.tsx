@@ -1,3 +1,4 @@
+import { PhoneNumberLink } from "@/components/shared/PhoneNumberLink";
 import {
   AlarmClock,
   Ban,
@@ -9,7 +10,6 @@ import {
   Hourglass,
   Mail,
   MessageSquare,
-  Phone,
   PhoneCall,
   PhoneForwarded,
   PhoneOff,
@@ -21,7 +21,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ToneBubble } from "@/components/ui/delight/ToneBubble";
 import { StatusPill } from "@/components/recruiting/StatusPill";
-import { contactLinkProps, phoneHref } from "@/lib/phone";
+import { phoneHref } from "@/lib/phone";
 import { channelAvailability, fullName, type WorklistRow } from "@/lib/recruitingQueues";
 import { TONE_CLASS, type Tone } from "@/lib/tones";
 import { cn } from "@/lib/utils";
@@ -131,11 +131,7 @@ export function UpNextCard({ row, step, now, onOpen }: UpNextCardProps) {
       <NextStepCallout step={step} className="mt-4 max-w-2xl" />
       <div className="mt-4 flex flex-wrap gap-2">
         {callHref ? (
-          <Button asChild size="lg" className="h-12 min-w-0 flex-1 px-4 text-base sm:flex-none sm:px-8">
-            <a href={callHref} {...contactLinkProps(callHref)} aria-label={`Call ${name}`} onClick={open}>
-              <Phone className="h-5 w-5" /> <span className="truncate">{label}</span>
-            </a>
-          </Button>
+          <PhoneNumberLink phone={row.phone} name={name} onClick={open} className="text-base" />
         ) : emailHref ? (
           <Button asChild size="lg" className="h-12 min-w-0 flex-1 px-4 text-base sm:flex-none sm:px-8">
             <a href={emailHref} aria-label={`Email ${name}`} onClick={open}>

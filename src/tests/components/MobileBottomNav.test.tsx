@@ -97,16 +97,16 @@ describe("MobileBottomNav · applicant ladder (F26)", () => {
     for (const label of ["Home", "Get licensed", "Training", "Support desk"]) {
       expect(tab(label)).toBeTruthy();
     }
-    for (const label of ["Numbers", "Book", "Pipeline", "Leads", "Profile"]) {
+    for (const label of ["Board", "Awards", "Recruit", "Leads", "Numbers", "Book", "Pipeline"]) {
       expect(tab(label)).toBeNull();
     }
     expect(activeTabLabel()).toBe("Home");
   });
 
   it("keeps the producer ladder for an agent with an agents row", () => {
-    renderNav("/dashboard/production");
+    renderNav("/dashboard/awards");
     expect(tab("Get licensed")).toBeNull();
-    expect(activeTabLabel()).toBe("Book");
+    expect(activeTabLabel()).toBe("Awards");
   });
 
   it("does not flash the applicant ladder while auth is still loading", () => {
@@ -114,7 +114,7 @@ describe("MobileBottomNav · applicant ladder (F26)", () => {
     authState.isLoading = true;
     renderNav("/dashboard");
     expect(tab("Get licensed")).toBeNull();
-    expect(tab("Book")).toBeTruthy();
+    expect(tab("Board")).toBeTruthy();
   });
 
   it("follows a role preview instead of the applicant rule", () => {
@@ -124,6 +124,13 @@ describe("MobileBottomNav · applicant ladder (F26)", () => {
     expect(tab("Contracting")).toBeTruthy();
     expect(tab("Admin")).toBeNull();
     expect(tab("Get licensed")).toBeNull();
+  });
+});
+
+describe("MobileBottomNav · agent ladder (owner, 2026-12-09)", () => {
+  it("puts the leaderboard, Awards and Recruit one tap away for an agent, beside Home and Leads", () => {
+    renderNav("/dashboard");
+    expect(screen.getAllByRole("button").map((button) => button.textContent?.trim())).toEqual(["Home", "Leads", "Board", "Awards", "Recruit"]);
   });
 });
 
@@ -142,7 +149,9 @@ describe("MobileBottomNav · section tones (colour layer, 2026-10-28)", () => {
     ["admin", "/dashboard/admin", "Admin", "slate"],
     ["manager", "/dashboard/training/library", "Training", "warm"],
     ["recruiter", "/dashboard/settings/notifications", "Settings", "slate"],
-    ["agent", "/dashboard/agent-pipeline", "Pipeline", "good"],
+    ["agent", "/dashboard/leaderboard", "Board", "cool"],
+    ["agent", "/dashboard/awards", "Awards", "cool"],
+    ["agent", "/dashboard/referrals/new", "Recruit", "royal"],
     ["agent", "/dashboard/my-leads", "Leads", "good"],
   ])("as %s on %s, the active %s tab's bubble is %s and no other tab is tinted", (mode, url, label, tone) => {
     asMode(mode);

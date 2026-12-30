@@ -18,7 +18,7 @@ it("keeps public licensing resources on Galaxy and opens each course separately"
   expect(screen.getByRole("link", { name: /Galaxy Agent Playbook/ })).toHaveAttribute(
     "href", TRAINING_ROUTES.home + "?tab=library&q=Agent%20Playbook",
   );
-  expect(screen.getByRole("link", { name: /ReadyMode setup/ })).toHaveAttribute(
-    "href", TRAINING_ROUTES.fieldCourse + "#field-guide",
+  expect(screen.getByRole("link", { name: /Galaxy Dialer/ })).toHaveAttribute(
+    "href", "/dashboard/dialer",
   );
 });

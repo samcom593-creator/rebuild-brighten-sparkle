@@ -35,11 +35,11 @@ export function dealsCursorAfter(row: DealsCursor): DealsCursor {
  * (posted_date desc nulls last, row_key asc) order. Rows with no posted_date
  * sort last, so a cursor with a date still has to admit them.
  */
-export function dealsPageCursorFilter(cursor: DealsCursor): string {
+export function dealsPageCursorFilter(cursor: DealsCursor, oldest = false): string {
   const key = quoteFilterValue(cursor.row_key);
   if (cursor.posted_date === null) return `and(posted_date.is.null,row_key.gt.${key})`;
   const day = quoteFilterValue(cursor.posted_date);
-  return `posted_date.lt.${day},and(posted_date.eq.${day},row_key.gt.${key}),posted_date.is.null`;
+  return `posted_date.${oldest ? "gt" : "lt"}.${day},and(posted_date.eq.${day},row_key.gt.${key}),posted_date.is.null`;
 }
 
 /** Resume after the last displayed row so the lookahead becomes the first row of the next page. */

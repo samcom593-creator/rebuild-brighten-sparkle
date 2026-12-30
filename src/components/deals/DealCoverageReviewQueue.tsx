@@ -1,3 +1,4 @@
+import { FinePrint } from "@/components/ui/fine-print";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -147,9 +148,12 @@ function CoverageReviewItem({ review, userId, current }: { review: DealCoverageR
         <div><dt className="text-muted-foreground">Requested</dt><dd>{when(review.created_at)}</dd></div>
         <div><dt className="text-muted-foreground">Version</dt><dd>{review.version}</dd></div>
       </dl>
-      <div className="rounded-md border border-border bg-muted/20 p-3 text-sm">
+      <div className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">
         <p className="font-medium">{review.match_count} possible {review.match_count === 1 ? "coverage match" : "coverage matches"}</p>
-        <p className="mt-1 text-muted-foreground">Matched on {review.match_signals.map(signal => signal === "name_dob" ? "name and date of birth" : "phone and date of birth").join("; ")}. A match requires review; it does not by itself establish a duplicate policy.</p>
+        <FinePrint label="Why it matched">
+          <p>Matched on {review.match_signals.map(signal => signal === "name_dob" ? "name and date of birth" : "phone and date of birth").join("; ")}. A match requires review; it does not by itself establish a duplicate policy.</p>
+          {review.matched_policies.length < review.match_count && <p>Some matching policy details are outside your access. An authorized reviewer must check them.</p>}
+        </FinePrint>
         {review.matched_policies.length > 0 && <ul className="mt-3 space-y-2" aria-label="Policies available for this review">
           {review.matched_policies.map(policy => <li key={policy.deal_id} className="break-words rounded-md border border-border bg-card p-3">
             <p className="font-medium">{policy.client_name || "Client not recorded"} · {policy.carrier_name || "Carrier not recorded"}</p>
@@ -157,7 +161,6 @@ function CoverageReviewItem({ review, userId, current }: { review: DealCoverageR
             <p className="text-muted-foreground">{policy.status || "Status not recorded"} · {policy.agent_name || "Writing agent not recorded"}</p>
           </li>)}
         </ul>}
-        {review.matched_policies.length < review.match_count && <p className="mt-2 text-muted-foreground">Some matching policy details are outside your access. An authorized reviewer must check them.</p>}
       </div>
       {review.decision_reason && <div className="text-sm"><p className="font-medium">Recorded review reason</p><p className="mt-1 whitespace-pre-wrap break-words">{review.decision_reason}</p>{review.reviewed_at && <p className="mt-1 text-muted-foreground">Reviewed {when(review.reviewed_at)}</p>}</div>}
       {review.status === "submitted" && (review.resolved_at ? (
@@ -203,6 +206,15 @@ function CoverageReviewItem({ review, userId, current }: { review: DealCoverageR
   );
 }
 
+/** Something on this card is the viewer's to do. Everything else waits on a reviewer or is finished. */
+function needsViewer(review: DealCoverageReview, userId: string): boolean {
+  if (review.status === "submitted") return Boolean(review.can_resolve) && !review.resolved_at;
+  if (review.status === "pending" && review.can_decide) return true;
+  return review.owner_user_id === userId && (review.status !== "pending" || !review.payload_current);
+}
+/** Up to this many cards the viewer cannot act on stay open. More than that pushed an agent's own book 8,000px down a phone. */
+const OPEN_WAITING_LIMIT = 2;
+
 /** The database scopes every row and decides who may review or resume it. */
 export function DealCoverageReviewQueue() {
   const { user, isLoading } = useAuth();
@@ -211,6 +223,7 @@ export function DealCoverageReviewQueue() {
   const demoMode = useSyncExternalStore(subscribeDemoMode, isDemoMode, isDemoMode);
   const [filter, setFilter] = useState<Filter>("all");
   const [visible, setVisible] = useState(10);
+  const [showWaiting, setShowWaiting] = useState(false);
   const userId = user?.id;
   const queue = useQuery({
     queryKey: [COVERAGE_REVIEW_QUERY_KEY, userId],
@@ -230,12 +243,17 @@ export function DealCoverageReviewQueue() {
     }
   }, [hash, userId, isLoading, isPreviewing, demoMode]);
   if (!userId || isLoading || isPreviewing || demoMode) return null;
-  const rows = queue.data?.reviews.filter(review => filter === "all" || review.status === filter) ?? [];
+  const matching = queue.data?.reviews.filter(review => filter === "all" || review.status === filter) ?? [];
+  const mine = matching.filter(review => needsViewer(review, userId));
+  const waiting = matching.length - mine.length;
+  // Picking a status is asking to see those cards, so only the default view folds.
+  const folded = filter === "all" && !showWaiting && waiting > OPEN_WAITING_LIMIT;
+  const rows = folded ? mine : matching;
   return (
     <Card id="coverage-reviews" aria-label="Coverage review queue">
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="space-y-1.5"><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" aria-hidden="true" />Coverage review</CardTitle><CardDescription>Review possible coverage overlaps on posted deals and requests awaiting a decision.</CardDescription></div>
+          <div className="space-y-1.5"><CardTitle className="flex items-center gap-2"><ShieldCheck className="h-5 w-5" aria-hidden="true" />Coverage review</CardTitle><CardDescription>Review possible coverage overlaps on posted deals.</CardDescription></div>
           <Button type="button" variant="outline" className="min-h-11" disabled={queue.isFetching} onClick={() => void queue.refetch()}><RefreshCw className="h-4 w-4" aria-hidden="true" />Refresh reviews</Button>
         </div>
       </CardHeader>
@@ -246,9 +264,11 @@ export function DealCoverageReviewQueue() {
             {queue.data && <p className="text-sm text-muted-foreground">Updated {when(queue.data.as_of)}</p>}
           </div>
           {queue.data?.has_more && <p role="status" className="text-sm text-muted-foreground">Showing {queue.data.reviews.length} recent authorized requests. Older requests are not included in these filters.</p>}
-          {rows.length === 0 ? <QueryState status="empty" title={filter === "all" ? "No coverage reviews in this queue" : "No loaded requests match this status"} body="Only requests within your permitted scope appear here." /> : <>
+          {matching.length === 0 ? <QueryState status="empty" title={filter === "all" ? "No coverage reviews in this queue" : "No loaded requests match this status"} body="Only requests within your permitted scope appear here." /> : <>
+            {folded && mine.length === 0 && <p className="text-sm">Nothing here needs you.</p>}
             <div className="space-y-4">{rows.slice(0, visible).map(review => <CoverageReviewItem key={`${review.id}:${review.version}:${review.status}:${review.payload_current}`} review={review} userId={userId} current={!queue.isFetching && !queue.isError} />)}</div>
             {rows.length > visible && <Button type="button" variant="outline" className="min-h-11" onClick={() => setVisible(value => value + 10)}>Show more loaded reviews</Button>}
+            {folded && <Button type="button" variant="outline" className="h-auto min-h-11 whitespace-normal" onClick={() => setShowWaiting(true)}>Show {waiting} waiting on a reviewer or finished</Button>}
           </>}
         </>}
       </CardContent>

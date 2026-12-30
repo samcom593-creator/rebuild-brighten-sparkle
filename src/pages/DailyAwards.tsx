@@ -1,4 +1,4 @@
-import { lazy, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { SaveAwardMedia } from "@/components/awards/SaveAwardMedia";
@@ -7,10 +7,15 @@ import { teamScore } from "@/lib/teamScore";
 import { ProducerHighlight } from "@/components/awards/ProducerHighlight";
 import { phoenixDay } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { TONE_CLASS } from "@/lib/tones";
 import { supabase } from "@/integrations/supabase/client";
 import { PosterHeadlineEditor } from "@/components/awards/PosterHeadlineEditor";
 import { type HeadlineBox, isHeadlineBox, withPosterEdits, posterDollars } from "@/lib/productionPosterImage";
+import { clampPosition, readPosterPrefs, writePosterPrefs, type PosterPrefs } from "@/lib/topEarnersCard";
 import "./daily-awards.css";
+
+const TopEarnersPoster = lazy(() => import("@/components/awards/TopEarnersPoster"));
 
 const AwardsGallery = lazy(() => import("./AwardsGallery"));
 const WinPostStudio = lazy(() => import("./WinPostStudio"));
@@ -166,6 +171,17 @@ function PosterWall({ userId, studio }: { userId: string; studio: boolean }) {
     queryFn: () => loadEdition(day!, period, liveWeek), staleTime: 60_000,
     refetchInterval: query => day === phoenixDay() || query.state.data?.live ? 60_000 : false,
   });
+  const cards = day ? edition.data?.cards.filter(card => (!monday || card.leader) && (!producer || card.producerId === producer)) ?? [] : [];
+  // Owner only, and never on the Monday overview (the page shown to the whole team) or one producer's page.
+  const earnersCard = isAdmin && !monday && !producer;
+  const [earnerPrefs, setEarnerPrefs] = useState<PosterPrefs>(() => readPosterPrefs(userId));
+  const earnersAt = clampPosition(earnerPrefs.position, cards.length);
+  const changeEarners = (next: Partial<PosterPrefs>) => {
+    const merged = { ...earnerPrefs, ...next, position: clampPosition(next.position ?? earnersAt, cards.length) };
+    setEarnerPrefs(merged);
+    writePosterPrefs(userId, merged);
+  };
+  const posterCard = (poster: Poster) => <PosterCard key={poster.path} poster={poster} day={day!} userId={userId} studio={studio && !edition.data?.live} />;
   return <main className="daily-awards">
     <header className="daily-awards__header">
       <div><h1>{monday ? label : studio ? "Win Post Studio" : "Wins & Awards"}</h1>
@@ -175,15 +191,26 @@ function PosterWall({ userId, studio }: { userId: string; studio: boolean }) {
         {days.data?.map(({ day: d }) => <option key={d} value={d}>{formatDay(d)}</option>)}
       </select></label>}
     </header>
-    <nav aria-label="Award periods">
-      <Link to={base}>Daily</Link><Link to={base + "?period=weekly"}>Weekly</Link>
-      <Link to={base + "?period=monthly"}>Monthly</Link><Link to={base + "?view=monday"}>Galaxy Monday Overview</Link>
+    {/* The same segmented control as the Leaderboard's time window, as links: the open period is marked. */}
+    <nav aria-label="Award periods" className="daily-awards__periods rounded-xl border border-border bg-card p-1">
+      {([["daily", base, "Daily"], ["weekly", base + "?period=weekly", "Weekly"], ["monthly", base + "?period=monthly", "Monthly"], ["monday", base + "?view=monday", "Monday overview"]] as const).map(([key, to, text]) => {
+        const open = monday ? key === "monday" : key === period;
+        return <Link key={key} to={to} aria-current={open ? "page" : undefined}
+          className={cn("min-h-11 select-none whitespace-nowrap rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:shadow-[var(--apex-focus-ring)] sm:text-[15px]",
+            open ? cn(TONE_CLASS.gold.soft, "text-foreground") : "text-muted-foreground hover:bg-muted/50 hover:text-foreground")}>{text}</Link>;
+      })}
     </nav>
     {days.isError || edition.isError ? <div role="alert">Daily posters could not be loaded. <Button size="sm" variant="outline" onClick={() => void (days.isError ? days.refetch() : edition.refetch())}>Try again</Button></div>
       : days.isPending || (day && edition.isPending) ? <p role="status">Loading daily posters…</p>
       : !day ? <p>{period === "daily" ? "No daily posters are available yet." : period === "weekly" && !monday ? "Weekly awards appear with the first qualifying result." : "Awards appear after the period closes."}</p>
       : edition.data?.cards.length === 0 ? <p>No qualifying awards for this date.</p> : null}
-    {day && <div className="daily-awards__grid">{edition.data?.cards.filter(card => (!monday || card.leader) && (!producer || card.producerId === producer)).map(poster => <PosterCard key={poster.path} poster={poster} day={day} userId={userId} studio={studio && !edition.data.live} />)}</div>}
+    {(day || earnersCard) && <div className="daily-awards__grid">
+      {cards.slice(0, earnersAt).map(posterCard)}
+      {earnersCard && <Suspense fallback={null}>
+        <TopEarnersPoster userId={userId} prefs={earnerPrefs} posters={cards.length} position={earnersAt} onChange={changeEarners} />
+      </Suspense>}
+      {cards.slice(earnersAt).map(posterCard)}
+    </div>}
     <nav aria-label="More recognition">
       {studio ? <>
         <Link to="/awards?view=queue">Posting queue</Link><Link to="/awards?view=cards">Past win cards</Link><Link to="/dashboard/awards">Award wall</Link>

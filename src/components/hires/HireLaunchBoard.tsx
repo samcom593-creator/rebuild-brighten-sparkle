@@ -538,7 +538,7 @@ function ActivationAction({ row, actionKey }: { row: HireRow; actionKey: Activat
     const ok = await askConfirm({
       title: actionKey === "assign_dialer" ? `Record a dialer seat for ${row.display_name}?` : `Grant this lead bundle to ${row.display_name}?`,
       description: actionKey === "assign_dialer"
-        ? "This records that you gave them a ReadyMode seat. It does not buy a seat or bill anyone. Nothing is sent."
+        ? "This records that you gave them a dialer seat. It does not buy a seat or bill anyone. Nothing is sent."
         : "They will see these leads on My Leads. Recorded against your name.",
       confirmText: actionKey === "assign_dialer" ? "Record seat" : "Grant leads",
       tone: "primary",

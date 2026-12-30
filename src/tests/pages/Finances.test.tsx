@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
 
 const state = vi.hoisted(() => ({ auth: { user: { id: "agent-user" }, isAdmin: false, isLoading: false }, preview: false }));
+// The money board and the owner earners board have their own RPCs; these tests are about tab permissions and management queries.
+vi.mock("@/components/finances/MoneyBoard", () => ({ MoneyBoard: () => null }));
+vi.mock("@/components/finances/OwnerMoneyLeaders", () => ({ default: () => null, OwnerMoneyLeaders: () => null }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => state.auth }));
 vi.mock("@/hooks/useRolePreview", () => ({ useRolePreview: () => ({ isPreviewing: state.preview }) }));
 vi.mock("@/components/finances/CommissionsDashboard", () => ({ CommissionsDashboard: ({ embedded }: { embedded?: boolean }) => <div>Personal ledger {embedded ? "embedded" : "standalone"}</div> }));
@@ -191,10 +194,10 @@ describe("unified Finances permissions", () => {
     state.auth.isAdmin = true;
     vi.mocked(supabase.rpc).mockResolvedValue({ data: overview(), error: null } as never);
     const data: Record<string, unknown> = {
-      v_cfo_snapshot: { ghost_ap_at_risk: 0, ica_paid_stuck: 0, lapsed_walked_commission: 0, dup_charges_open: 0,
+      v_cfo_snapshot: { ghost_ap_at_risk: 0, ica_paid_stuck: 27, lapsed_walked_commission: 0, dup_charges_open: 0,
         idle_active_agents: 0, insuracloud_sync: "current", agentlink_sync: "current", mentorship_revenue_usd: 0,
         mentorship_paid_total: 0, as_of: "2026-11-25T00:00:00Z" },
-      v_cfo_dup_charge_watch: { anomalies: null }, v_cfo_ica_paid_stuck: { stuck_list: null },
+      v_cfo_dup_charge_watch: { anomalies: null },
       v_cfo_agent_activation_watch: { idle_agents: null }, commission_ledger: [], cfo_approval_requests: [],
     };
     vi.mocked(supabase.from).mockImplementation((table: string) => {
@@ -208,6 +211,9 @@ describe("unified Finances permissions", () => {
     await screen.findByText("Estimated commission · today");
     selectTab("Reconciliation");
     expect(await screen.findByText("Clean — no duplicate-charge anomalies flagged.")).toBeInTheDocument();
+    // ica_paid_at is a hire stamp, not a payment: never show those hires as people who paid.
+    expect(screen.queryByText(/course bought/i)).not.toBeInTheDocument();
+    expect(supabase.from).not.toHaveBeenCalledWith("v_cfo_ica_paid_stuck");
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });

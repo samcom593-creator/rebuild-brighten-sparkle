@@ -1,3 +1,4 @@
+import { businessDateKey, shiftDateKey } from "@/lib/businessClock";
 import { useState, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -151,7 +152,7 @@ export function StatCardPopup({
       agent_id: a.id,
       title,
       description,
-      due_date: new Date(Date.now() + 24 * 3600 * 1000).toISOString().split("T")[0],
+      due_date: shiftDateKey(businessDateKey(), 1),
       priority: type === "needsAttention" ? "high" : "medium",
       status: "pending",
       task_type: "followup",
@@ -346,7 +347,7 @@ export function StatCardPopup({
                                 description: type === "needsAttention"
                                   ? "Agent flagged for low production."
                                   : null,
-                                due_date: new Date(Date.now() + 24 * 3600 * 1000).toISOString().split("T")[0],
+                                due_date: shiftDateKey(businessDateKey(), 1),
                                 priority: type === "needsAttention" ? "high" : "medium",
                                 status: "pending",
                                 task_type: "followup",

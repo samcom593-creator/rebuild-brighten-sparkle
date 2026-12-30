@@ -22,13 +22,13 @@ export type Lane = "in_force" | "pending" | "awaiting_feed" | "unresolved" | "no
 export const LANES: Lane[] = ["in_force", "pending", "awaiting_feed", "unresolved", "not_in_feed", "lost", "no_feed"];
 
 export const LANE_META: Record<Lane, { label: string; hint: string; tone: "success" | "info" | "muted" | "warning" | "danger" }> = {
-  in_force: { label: "In force", hint: "The carrier portal shows this policy active.", tone: "success" },
-  pending: { label: "Pending with carrier", hint: "The carrier portal shows it started or pending, or at risk.", tone: "info" },
-  awaiting_feed: { label: "Awaiting carrier feed", hint: "Posted after the portal was last read, or inside the last 14 days. Not a verdict yet.", tone: "muted" },
-  unresolved: { label: "Carrier status unresolved", hint: "A current policy status requires a fresh feed and a verified match to this agent.", tone: "warning" },
-  not_in_feed: { label: "Not found in portal", hint: "This carrier's current feed was read after the deal was posted and returned no matching policy number.", tone: "warning" },
-  lost: { label: "Recorded loss", hint: "A deal or verified carrier record has a documented loss outcome.", tone: "danger" },
-  no_feed: { label: "No carrier feed", hint: "This carrier is not read from a portal yet, so the status is only what was posted.", tone: "muted" },
+  in_force: { label: "In force", hint: "The carrier shows this policy active.", tone: "success" },
+  pending: { label: "Pending with carrier", hint: "The carrier shows it started, pending or at risk.", tone: "info" },
+  awaiting_feed: { label: "Too new to check", hint: "Posted in the last 14 days, or after the carrier was last read. No answer yet.", tone: "muted" },
+  unresolved: { label: "Carrier status unclear", hint: "The carrier's record could not be matched to this agent from a fresh read.", tone: "warning" },
+  not_in_feed: { label: "Not found at the carrier", hint: "The carrier was read after this deal was posted and has no policy with this number.", tone: "warning" },
+  lost: { label: "Lost", hint: "The deal or the carrier's record shows this policy was lost.", tone: "danger" },
+  no_feed: { label: "Carrier not connected", hint: "This carrier is not read yet, so the status is only what was posted.", tone: "muted" },
 };
 
 export interface LaneFigures {
@@ -357,6 +357,15 @@ export function money(value: number | null | undefined, digits = 0): string {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD", minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
+/**
+ * The full first year of an estimate (Sam, 2026-12-09: the full year is the headline, the advance the smaller
+ * line). est is what the deal pays when it posts; its full year is premium x the contract rate. null stays null.
+ */
+export function fullEst(ap: number | null | undefined, est: number | null, rate: number | null): number | null {
+  if (est === null || rate === null || ap === null || ap === undefined || !Number.isFinite(ap)) return est;
+  return (ap * rate) / 100;
+}
+
 /** An estimate figure, or the honest word when the rate is not on file. */
 export function estText(value: number | null, rateOnFile: boolean): string {
   if (!rateOnFile) return "Rate not on file";
@@ -384,12 +393,17 @@ export function shortDate(dateIso: string | null | undefined): string {
 }
 
 /** One line for the rate: what it is and where it came from. */
-export function rateSentence(agent: Pick<CommissionsDashboardData["agent"], "rate_pct" | "rate_provenance" | "rate_on_file">): string {
+/** `own`: the agent is reading their own page, so it speaks to them and leaves out where the rate was recorded. */
+export function rateSentence(agent: Pick<CommissionsDashboardData["agent"], "rate_pct" | "rate_provenance" | "rate_on_file">, own = false): string {
   if (!agent.rate_on_file || agent.rate_pct === null) {
     return "Contract rate not on file. Premium is shown; estimated commission is hidden until an admin records the rate.";
   }
+  // An estimate is what the deal pays when it posts (the server applies the advance). Managers read the second
+  // line for their team, so neither names the advance or its length.
+  // Full-year headline (2026-12-09): the big figure is premium x rate; the smaller Advance line is the estimate.
+  if (own) return `You are on a ${agent.rate_pct}% contract. Each figure is the deal's full first year; the smaller Advance line is what it pays you when it posts, before the carrier pays, adjusts or charges back.`;
   const source = agent.rate_provenance && agent.rate_provenance !== "unknown" ? ` (${agent.rate_provenance.replace(/_/g, " ")})` : "";
-  return `Contract rate ${agent.rate_pct}%${source}. Estimates are annual premium times this rate, before carrier payment, adjustments or chargebacks.`;
+  return `Contract rate ${agent.rate_pct}%${source}. Figures are each deal's full first year; the smaller Advance line is what it pays when it posts, before carrier payment, adjustments or chargebacks.`;
 }
 
 export function bookFreshnessSentence(feed: CarrierFeed): string {
@@ -398,6 +412,20 @@ export function bookFreshnessSentence(feed: CarrierFeed): string {
   if (feed.state === "failed") return `${feed.carrier} portal refresh failed. ${read}`;
   if (feed.state === "stale") return `${feed.carrier} portal data is stale. ${read}`;
   return `${feed.carrier} portal. ${read}`;
+}
+
+const feedKey = (carrier: string) => { const k = carrier.trim().toLowerCase(); return k === "chubb" ? "combined" : k; };
+
+/**
+ * A status that comes from a carrier whose latest read failed or went stale is the status from the last good
+ * read, so the page dates it. null when the carrier is current or the deal carries no carrier status.
+ */
+export function lastKnownNote(deal: Pick<DashboardDeal, "book_carrier" | "carrier">, feeds: readonly CarrierFeed[]): string | null {
+  if (!deal.book_carrier) return null;
+  const feed = feeds.find((f) => feedKey(f.carrier) === feedKey(deal.book_carrier ?? "") || feedKey(f.carrier) === feedKey(deal.carrier ?? ""));
+  if (!feed || (feed.state !== "failed" && feed.state !== "stale")) return null;
+  const date = shortDate(feed.last_read_on);
+  return date ? `Status as of ${date}, the carrier's last good read.` : null;
 }
 
 const PORTAL_REASON_LABELS = new Map([

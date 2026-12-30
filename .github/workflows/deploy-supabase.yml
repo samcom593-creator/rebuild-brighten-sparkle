@@ -34,8 +34,13 @@ on:
         type: boolean
         default: false
 
+# Only a push to main and an operator dispatch write to production; they share one queue so
+# two deploys never run at once. Pull requests and feat/** pushes only check, so each ref gets
+# its own queue. GitHub keeps one waiting run per group: when they all shared "deploy-supabase",
+# a PR check queued behind a running deploy cancelled main's waiting deploy (2026-12-09, PR #313
+# merged at a60fdffe; its migration did not apply until the run was re-run).
 concurrency:
-  group: deploy-supabase
+  group: ${{ ((github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch') && 'deploy-supabase' || format('deploy-supabase-check-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:

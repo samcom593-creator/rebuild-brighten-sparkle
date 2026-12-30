@@ -236,6 +236,12 @@
 @media (pointer: coarse) {
   .apex-app-shell :is(input, select, textarea, [role="combobox"]) { font-size: 16px !important; }
   .apex-app-shell :is(button, [role="button"], [role="combobox"]) { min-height: 44px; min-width: 44px; }
+  /* A link drawn as a button (Call, Text, Open) is tapped like one. 2026-12-25 sweep: 28px-wide
+     Call and Text links on Notifications, Aged leads and the owner tables. */
+  .apex-app-shell a.galaxy-button { min-height: 44px; }
+  /* The width floor is for icon-only links. On a text link it replaced the automatic minimum (the words' width),
+     so links in a scrolling tab row shrank under their own labels and overlapped (Producer Profile tabs, 390px). */
+  .apex-app-shell a.galaxy-button:has(> svg:only-child) { min-width: 44px; }
 }
 .apex-app-shell :is(button, [role="button"], a) {
   -webkit-tap-highlight-color: transparent;

@@ -1,6 +1,7 @@
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { markRouteVisited, routeKey, useVisitedRoutes } from "@/lib/visitedRoutes";
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2, LogOut, Search, Star } from "lucide-react";
 import { isSamEmail } from "@/lib/samOnly";
 import { useAuth } from "@/hooks/useAuth";
@@ -78,6 +79,14 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
   const favorites = useFavoriteRoutes((state) => state.favorites);
   const collapsed = !isOpen;
   const [signingOut, setSigningOut] = useState(false);
+  // Red bubble on every tab this person has not opened yet (Sam 12-08: "show them where they're missing").
+  const visited = useVisitedRoutes();
+  useEffect(() => { markRouteVisited(pathname); }, [pathname]);
+  const isNew = (href: string) => !visited.has(routeKey(href));
+  // Not red: red is for something that needs action. This only says the tab has not been opened yet.
+  // The words ride on aria-description, so a link keeps its plain name ("Grow") and a screen reader adds "Not opened yet".
+  const newBubble = <span className="galaxy-nav-new" aria-hidden="true" data-collapsed={collapsed} />;
+  const NOT_OPENED = "Not opened yet";
 
   const handleSignOut = async () => {
     if (signingOut) return;
@@ -170,6 +179,7 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
         to={item.href}
         aria-current={active ? "page" : undefined}
         aria-label={collapsed ? item.label : undefined}
+        aria-description={!active && isNew(item.href) ? NOT_OPENED : undefined}
         data-nested={nested}
         onClick={mobile ? onToggle : undefined}
         className={cn(
@@ -185,6 +195,7 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
           ? <ToneBubble tone={tone} size="sm"><Icon /></ToneBubble>
           : <Icon className={cn("h-[17px] w-[17px] shrink-0", active && t.text)} />)}
         {!collapsed && <span className="truncate">{item.label}</span>}
+        {!active && isNew(item.href) && newBubble}
       </Link>
     ));
   };
@@ -203,6 +214,7 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
         onClick={() => collapsed ? onToggle() : setExpansion((value) => toggleNavGroup(value, group.label))}
         aria-expanded={open}
         aria-label={collapsed ? group.label : undefined}
+        aria-description={(collapsed || !open) && group.items.some((item) => isNew(item.href)) ? NOT_OPENED : undefined}
         data-active={active}
         className={cn(
           "galaxy-nav-group-trigger relative flex min-h-11 w-full items-center rounded-lg text-[15px] leading-5 transition-colors",
@@ -214,6 +226,7 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
         {tintTrigger && activeBar(tone)}
         <ToneBubble tone={tone} size="sm"><Icon /></ToneBubble>
         {!collapsed && <span className="flex-1 text-left">{group.label}</span>}
+        {(collapsed || !open) && group.items.some((item) => isNew(item.href)) && newBubble}
         {!collapsed && <ChevronDown className={cn("h-4 w-4 shrink-0 transition-transform", !open && "-rotate-90")} />}
       </button>
     );
@@ -263,11 +276,11 @@ export function GlobalSidebar({ isOpen, onToggle, isFullscreen, mobile = false, 
         </div>
 
         <div className="galaxy-sidebar-search shrink-0 px-2 pt-3">
-          <Button variant="outline" aria-label="Search people and pages" title="Search people and pages (Ctrl or Command K)"
+          <Button variant="outline" aria-label="Search people and pages" title="Search pages, people, or a lead's phone number (Ctrl or Command K)"
             className={cn("galaxy-search-trigger h-11 w-full gap-2 text-[15px] font-medium", collapsed ? "px-0" : "justify-start px-3")}
             onClick={() => { if (mobile) onToggle(); useUIStore.getState().setCommandPaletteOpen(true); }}>
             <Search className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>Search people & pages</span>}
+            {!collapsed && <span>Search pages & leads</span>}
           </Button>
         </div>
         <nav aria-label="Primary" className="galaxy-sidebar-nav min-h-0 flex-1 overflow-y-auto px-2 py-3 [scrollbar-width:thin]">

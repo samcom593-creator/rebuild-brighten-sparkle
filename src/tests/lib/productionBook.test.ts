@@ -37,6 +37,9 @@ describe("PostgREST filter quoting", () => {
 describe("keyset cursor for the book (posted_date desc nulls last, row_key asc)", () => {
   it("after a dated row: earlier dates, same date with a later key, then the undated tail", () => {
     const cursor = dealsCursorAfter({ posted_date: "2026-10-01", row_key: "agentcloud:2026-10-01:abc:1" });
+    expect(dealsPageCursorFilter(cursor, true)).toBe(
+      'posted_date.gt."2026-10-01",and(posted_date.eq."2026-10-01",row_key.gt."agentcloud:2026-10-01:abc:1"),posted_date.is.null',
+    );
     expect(dealsPageCursorFilter(cursor)).toBe(
       'posted_date.lt."2026-10-01",and(posted_date.eq."2026-10-01",row_key.gt."agentcloud:2026-10-01:abc:1"),posted_date.is.null',
     );
@@ -74,7 +77,7 @@ describe("src/pages/MyDeals.tsx keeps the contracts", () => {
   it("reads the book in server pages of DEALS_PAGE_SIZE with a deterministic order and a keyset cursor (F09)", () => {
     expect(DEALS_PAGE_SIZE).toBe(60);
     expect(page).toContain(".limit(DEALS_PAGE_SIZE + 1)");
-    expect(page).toContain('.order("posted_date", { ascending: false, nullsFirst: false })');
+    expect(page).toContain('.order("posted_date", { ascending: oldest, nullsFirst: false })');
     expect(page).toContain('.order("row_key", { ascending: true })');
     expect(page).toContain("dealsPageCursorFilter(");
     expect(page).toContain("fetchNextPage");

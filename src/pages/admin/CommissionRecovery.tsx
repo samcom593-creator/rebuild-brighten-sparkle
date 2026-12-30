@@ -125,7 +125,7 @@ export default function CommissionRecovery() {
         eyebrow="Admin · CFO"
         eyebrowIcon={<Wallet className="h-3 w-3" />}
         title="Commission Recovery"
-        subtitle="Missing premium, face amount, or policy number. Ghost AP stays out of real AP until recovered."
+        subtitle="Missing premium, face amount or policy number."
         actions={
           <Button variant="outline" size="sm" onClick={refetchAll} disabled={refetchingAgents}>
             <RefreshCw className={`h-4 w-4 mr-2 ${refetchingAgents ? "animate-spin" : ""}`} />

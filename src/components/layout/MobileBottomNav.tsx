@@ -1,6 +1,6 @@
 import type { ElementType } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { BarChart3, Briefcase, CalendarClock, Home, Inbox, LayoutDashboard, Library, Settings, Users } from "lucide-react";
+import { BarChart3, Briefcase, CalendarClock, Crown, Home, Inbox, LayoutDashboard, Library, Settings, Trophy, UserPlus, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useAuth } from "@/hooks/useAuth";
@@ -39,12 +39,17 @@ interface BottomNavItem {
 // Leads took Profile's place (2026-11-19). Thirty days of page views from signed-in agents: My Leads 475 views by
 // 15 people, the second most-used screen in the app after Home, and it had no tab; Profile had 58 and is one tap
 // away in the menu. Book and Pipeline keep the third and fourth slots they have always had.
+// 2026-12-09, owner: "make sure they can see the awards tab so they can download their plaques" and agents
+// "should have that same competitive feeling to recruit and to scale". Fourteen days of signed-in agents: 28 of 39
+// used a phone; the leaderboard was the most opened page after Leads (1,107 views) with no tab, Awards was opened
+// on a phone by 4 people, Refer a recruit by 1. Book (25 phone views), Pipeline (22) and Numbers (40) gave up
+// their tabs: Book and Pipeline are in the menu, and Home carries "Log numbers".
 const agentNavItems: BottomNavItem[] = [
   { path: "/dashboard",                 icon: Home,       label: "Home" },
   { path: "/dashboard/my-leads",        icon: Inbox,      label: "Leads" },
-  { path: "/dashboard/production",      icon: Briefcase,  label: "Book" },
-  { path: "/dashboard/agent-pipeline",  icon: Users,      label: "Pipeline" },
-  { path: "/numbers",                   icon: BarChart3,  label: "Numbers" },
+  { path: "/dashboard/leaderboard",     icon: Trophy,     label: "Board" },
+  { path: "/dashboard/awards",          icon: Crown,      label: "Awards" },
+  { path: "/dashboard/referrals/new",   icon: UserPlus,   label: "Recruit" },
 ];
 
 const adminNavItems: BottomNavItem[] = [

@@ -320,7 +320,7 @@ export default function DeletedLeadsVault() {
                         className={
                           lead.license_status === "licensed"
                             ? "bg-emerald-500/20 text-emerald-400 border-emerald-500/30"
-                            : "bg-gray-500/20 text-muted-foreground border-gray-500/30"
+                            : "bg-muted/60 text-muted-foreground border-border"
                         }
                       >
                         {lead.license_status || "—"}

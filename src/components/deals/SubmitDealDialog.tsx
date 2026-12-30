@@ -14,6 +14,9 @@ import { Label } from "@/components/ui/label";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { PREMIUM_VS_FACE_ERROR, premiumCoversFace } from "@/lib/dealAmounts";
+import { birthDateHint, startDateHint } from "@/lib/dealDates";
+import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { invalidateOperationalTruth } from "@/lib/invalidateOperationalTruth";
@@ -25,6 +28,8 @@ import { LEAD_TYPES } from "@/lib/leadTypes";
 import { FIRST_RETRY_DELAY_MS, IN_PROGRESS_RETRY_MS, enqueue, isInFlight, isOffline, isTransportError, markInFlight } from "@/lib/offlineQueue";
 import { TeamLookupError } from "@/components/shared/TeamLookupError";
 import { COVERAGE_REVIEW_QUERY_KEY, readCoverageHold, type CoverageHold } from "@/lib/dealCoverageReview";
+import { DealReferralRows } from "@/components/deals/DealReferralRows";
+import { cleanUsPhone, phoneProblem } from "@/lib/leadContact";
 
 type PremiumMode = "annual" | "semiannual" | "quarterly" | "monthly" | "single_pay" | "other";
 type PaymentMethod = "" | "bank_draft" | "credit_card" | "debit_card" | "direct_express" | "check" | "social_security";
@@ -75,6 +80,12 @@ interface DealForm {
   calculationNeedsReview: boolean;
   communityCaption: string;
   notes: string;
+  /** Optional, POS sales only. An email here means the sale replaces an old policy: the saved post
+   *  carries these and the client is emailed the steps to cash the old policy out. */
+  replacesOldPolicy: boolean;
+  clientEmail: string;
+  replacedCompany: string;
+  replacedPolicyNumber: string;
   beneficiaries: BeneficiaryForm[];
 }
 
@@ -103,6 +114,18 @@ interface Receipt {
   compSplit?: boolean;
   partnerInitiated?: boolean;
   sharePending?: boolean;
+  autoShared?: boolean;
+  sharedWith?: string;
+  yourSharePercent?: number;
+}
+
+/** Another agent's posted deal that matches the client being typed. "proven" is
+ * shared the moment it posts; "likely" waits for the writing agent. */
+interface ShareMatch {
+  writer_agent_id: string;
+  writer_name: string;
+  strength: "proven" | "likely";
+  matched_on: string;
 }
 
 /** Why this deal is on the device instead of confirmed by the server. The copy
@@ -158,7 +181,6 @@ const SECTIONS: Array<{ key: DealSection; label: string }> = [
   { key: "review", label: "Review" },
 ];
 
-const TODAY = new Date().toISOString().slice(0, 10);
 const EMPTY_FORM: DealForm = {
   clientFirstName: "",
   clientLastName: "",
@@ -171,7 +193,7 @@ const EMPTY_FORM: DealForm = {
   product: "",
   policyNumber: "",
   policyNumberPending: false,
-  applicationDate: TODAY,
+  applicationDate: "", // filled with the business day by emptyForm()
   effectiveDate: "",
   leadSource: "",
   policyStatus: "Issued, Not Paid",
@@ -186,8 +208,14 @@ const EMPTY_FORM: DealForm = {
   calculationNeedsReview: false,
   communityCaption: "",
   notes: "",
+  replacesOldPolicy: false,
+  clientEmail: "",
+  replacedCompany: "",
+  replacedPolicyNumber: "",
   beneficiaries: [],
 };
+
+const emptyForm = (today: string): DealForm => ({ ...EMPTY_FORM, applicationDate: today });
 
 const MODE_FACTOR: Record<PremiumMode, number | null> = {
   annual: 1,
@@ -206,7 +234,7 @@ type PolicyCheck = { state: "idle" | "checking" | "duplicate" | "shared" | "erro
 
 // A recovered draft that already used the optional fields opens them, so nothing
 // a person typed is hidden behind the fold.
-function usesOptionalDetails(payload: Partial<DealForm> | null | undefined): boolean {
+function usesOptionalDetails(payload: Partial<DealForm> | null | undefined, today: string): boolean {
   if (!payload || typeof payload !== "object") return false;
   return Boolean(
     payload.effectiveDate ||
@@ -215,7 +243,7 @@ function usesOptionalDetails(payload: Partial<DealForm> | null | undefined): boo
     payload.notes ||
     (payload.beneficiaries && payload.beneficiaries.length > 0) ||
     (payload.policyStatus && payload.policyStatus !== EMPTY_FORM.policyStatus) ||
-    (payload.applicationDate && payload.applicationDate !== TODAY),
+    (payload.applicationDate && payload.applicationDate !== today),
   );
 }
 
@@ -263,6 +291,8 @@ export interface InitialDealDetails {
   monthlyPremium?: number | string | null;
   faceAmount?: number | string | null;
   effectiveDate?: string | null;
+  /** A lead type label from LEAD_TYPES ("Veteran", "FEX", "Mortgage"...). The Galaxy Dialer knows it from the line. */
+  leadSource?: string | null;
 }
 
 export interface PostedDealReceipt {
@@ -272,7 +302,7 @@ export interface PostedDealReceipt {
   policyNumber: string;
 }
 
-export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, description, onPosted, secondaryAction }: {
+export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, description, onPosted, secondaryAction, autoOpen = false, onOpenChange }: {
   trigger?: ReactNode;
   initialClient?: InitialDealClient;
   initialDeal?: InitialDealDetails;
@@ -280,6 +310,10 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   description?: string;
   onPosted?: (receipt: PostedDealReceipt) => void;
   secondaryAction?: { label: string; onClick: () => void };
+  /** Open by itself once, as soon as it is drawn (Sold on the Galaxy Dialer goes straight into the post). */
+  autoOpen?: boolean;
+  /** Told whenever the form opens or closes, by any button. `saved`: a deal was posted (or stored to post) while it was open. */
+  onOpenChange?: (open: boolean, how: { saved: boolean }) => void;
 }) {
   const { user, isAdmin, isManager } = useAuth();
   const downline = useMyDownline();
@@ -289,7 +323,18 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   const clientSection = useRef<HTMLElement>(null);
   const policySection = useRef<HTMLElement>(null);
   const [step, setStep] = useState(0);
-  const [form, setForm] = useState<DealForm>(EMPTY_FORM);
+  // The Phoenix business day, never the UTC one: after 5 PM in Arizona the UTC date
+  // is already tomorrow, and evening sales were saved with tomorrow's date.
+  const today = useBusinessToday();
+  const [form, setForm] = useState<DealForm>(() => emptyForm(today));
+  // A tab left open overnight moves an untouched sale date to the new day.
+  const todayRef = useRef(today);
+  useEffect(() => {
+    const previous = todayRef.current;
+    if (previous === today) return;
+    todayRef.current = today;
+    setForm((current) => (current.applicationDate === previous ? { ...current, applicationDate: today } : current));
+  }, [today]);
   const [idempotencyKey, setIdempotencyKey] = useState<string>(newIdempotencyKey);
   const [draftId, setDraftId] = useState<string | null>(null);
   const [selectedAgentId, setSelectedAgentId] = useState<string>("");
@@ -300,6 +345,10 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   const [splitOpen, setSplitOpen] = useState(false);
   const [splitSearch, setSplitSearch] = useState("");
   const [splitPartnerName, setSplitPartnerName] = useState("");
+  const [shareMatch, setShareMatch] = useState<ShareMatch | null>(null);
+  const [shareMatchDismissed, setShareMatchDismissed] = useState(false);
+  const shareLookup = useRef(0);
+  const autoPartner = useRef<string | null>(null);
   const [policyCheck, setPolicyCheck] = useState<PolicyCheck>({ state: "idle" });
   const policyLookup = useRef(0);
   useEffect(() => {
@@ -535,7 +584,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         setForm((current) => ({ ...current, ...draft.payload,
           policyStatusSelected: draft.payload.policyStatusSelected ?? Boolean(draft.payload.policyStatus),
         }));
-        if (usesOptionalDetails(draft.payload)) setDetailsOpen(true);
+        if (usesOptionalDetails(draft.payload, todayRef.current)) setDetailsOpen(true);
         if (draft.payload.splitPartnerAgentId) {
           setSplitOpen(true);
           setSplitPartnerName(typeof draft.payload.splitPartnerName === "string" ? draft.payload.splitPartnerName : "");
@@ -561,6 +610,57 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   const calculatedAnnualPaid = factor === null ? safeNumber(form.annualizedPaidPremium) : safeNumber(form.modalPremium) * factor;
   const calculatedAlp = safeNumber(form.annualizedCommissionablePremium) || calculatedAnnualPaid;
 
+  // Enough client data to recognize a sale another agent already posted. The
+  // server makes the same match on Post, so this only shows it ahead of time.
+  const shareProbe = useMemo(() => {
+    if (!open || !selectedAgentId || !form.carrierId || !form.clientDob || !form.applicationDate
+      || !form.clientFirstName.trim() || !form.clientLastName.trim() || form.clientPhone.replace(/\D/g, "").length < 10) return "";
+    return JSON.stringify({
+      carrierId: form.carrierId, clientDob: form.clientDob, applicationDate: form.applicationDate,
+      clientFirstName: form.clientFirstName, clientLastName: form.clientLastName, clientPhone: form.clientPhone,
+      policyNumber: normalizePolicyNumber(form.policyNumber),
+      annualizedPaidPremium: calculatedAnnualPaid > 0 ? calculatedAnnualPaid.toFixed(2) : "",
+    });
+  }, [calculatedAnnualPaid, form.applicationDate, form.carrierId, form.clientDob, form.clientFirstName, form.clientLastName,
+    form.clientPhone, form.policyNumber, open, selectedAgentId]);
+  useEffect(() => {
+    const lookup = ++shareLookup.current;
+    if (!shareProbe) { setShareMatch(null); return; }
+    const timer = setTimeout(() => {
+      // Advisory only: a lookup that fails must never stand between an agent and Post.
+      rpc<ShareMatch[]>("deal_share_lookup", { p_agent_id: selectedAgentId, p_payload: JSON.parse(shareProbe) })
+        .then(({ data, error }) => {
+          if (lookup !== shareLookup.current) return;
+          const row = !error && Array.isArray(data) && data.length === 1 ? data[0] : null;
+          setShareMatch(row?.writer_agent_id && row.writer_name ? row : null);
+        })
+        .catch(() => { if (lookup === shareLookup.current) setShareMatch(null); });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [selectedAgentId, shareProbe]);
+  // A match picks the partner for the agent, the same as ticking Comp split and
+  // choosing them. A partner the agent picked by hand is never replaced.
+  useEffect(() => {
+    if (shareMatch && !shareMatchDismissed) {
+      if (form.splitPartnerAgentId && form.splitPartnerAgentId !== autoPartner.current) return;
+      autoPartner.current = shareMatch.writer_agent_id;
+      setSplitOpen(true);
+      setSplitPartnerName(shareMatch.writer_name);
+      if (form.splitPartnerAgentId !== shareMatch.writer_agent_id) {
+        setForm((current) => ({ ...current, splitPartnerAgentId: shareMatch.writer_agent_id }));
+      }
+    } else if (!shareMatch && autoPartner.current) {
+      const picked = autoPartner.current;
+      autoPartner.current = null;
+      if (form.splitPartnerAgentId === picked) {
+        setForm((current) => ({ ...current, splitPartnerAgentId: "" }));
+        setSplitPartnerName("");
+        if (!form.splitSharePercent) setSplitOpen(false);
+      }
+    }
+  }, [form.splitPartnerAgentId, form.splitSharePercent, shareMatch, shareMatchDismissed]);
+  const autoMatched = Boolean(shareMatch && form.splitPartnerAgentId === shareMatch.writer_agent_id);
+
   const update = <K extends keyof DealForm>(key: K, value: DealForm[K]) => {
     setPostError(null);
     setForm((current) => ({ ...current, [key]: value }));
@@ -582,14 +682,14 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   const validateStep = (index: number): string | null => {
     if (index === 0) {
       if (!form.clientFirstName.trim() || !form.clientLastName.trim()) return "Client first and last name are required.";
-      if (form.clientPhone.replace(/\D/g, "").length < 10) return "Enter a valid client phone number.";
+      if (!cleanUsPhone(form.clientPhone)) return phoneProblem(form.clientPhone) ?? "Enter the client's 10-digit phone number.";
       if (!form.clientDob) return "Client date of birth is required.";
     }
     if (index === 1) {
       if (!selectedAgentId) return "A writing agent must be linked before the deal can be saved.";
       if (!form.carrierId || !form.product.trim()) return "Carrier and product are required.";
       if (!form.applicationDate) return "Application date is required.";
-      if (!form.policyNumberPending && !normalizePolicyNumber(form.policyNumber)) return "Enter the carrier number or select Pending policy number.";
+      if (!normalizePolicyNumber(form.policyNumber)) return "Enter the application or policy number from the carrier. A deal cannot be posted without one.";
       if (splitOpen && !form.splitPartnerAgentId) return "Select the agent you split this deal with.";
       if (splitOpen && form.splitSharePercent && (!/^\d{1,2}(\.\d{1,2})?$/.test(form.splitSharePercent) ||
         Number(form.splitSharePercent) < 0.01 || Number(form.splitSharePercent) > 99.99)) {
@@ -600,10 +700,12 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     }
     if (index === 2) {
       if (!form.leadSource.trim()) return "Tap the lead type: POS, Veteran, FEX, Mortgage, Aged, Referral or Other.";
+      if (form.leadSource === "POS" && (form.clientEmail ?? "").trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test((form.clientEmail ?? "").trim())) return "Check the client’s email, or clear it.";
       if (safeNumber(form.modalPremium) <= 0) return "Modal premium must be greater than zero.";
       if (calculatedAnnualPaid <= 0) return "Annualized paid premium must be greater than zero.";
       if (calculatedAlp <= 0) return "Annualized commissionable premium must be greater than zero.";
       if (safeNumber(form.faceAmount) <= 0) return "Face amount must be greater than zero.";
+      if (form.premiumMode !== "single_pay" && premiumCoversFace(calculatedAnnualPaid, safeNumber(form.faceAmount))) return PREMIUM_VS_FACE_ERROR;
       if (form.draftDay && (!/^\d{1,2}$/.test(form.draftDay) || Number(form.draftDay) < 1 || Number(form.draftDay) > 28)) return "Draft day must be between 1 and 28.";
       for (const beneficiary of form.beneficiaries) {
         if (!beneficiary.firstName.trim() || !beneficiary.lastName.trim()) return "Every beneficiary needs a first and last name.";
@@ -620,6 +722,13 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     splitPartnerName,
     pipelineClientId: linkedClient?.id ?? initialClient?.id,
     policyNumber: normalizePolicyNumber(form.policyNumber),
+    // Posting without a number ended on 2026-12-08. A draft saved before then may still carry the flag.
+    policyNumberPending: false,
+    // Only a POS sale with a client email asks for the cash-out steps email.
+    replacesOldPolicy: form.leadSource === "POS" && (form.clientEmail ?? "").trim() !== "",
+    clientEmail: form.leadSource === "POS" ? (form.clientEmail ?? "").trim() : "",
+    replacedCompany: form.leadSource === "POS" ? (form.replacedCompany ?? "").trim() : "",
+    replacedPolicyNumber: form.leadSource === "POS" ? (form.replacedPolicyNumber ?? "").trim() : "",
     annualizedPaidPremium: calculatedAnnualPaid.toFixed(2),
     annualizedCommissionablePremium: calculatedAlp.toFixed(2),
     calculationNeedsReview: form.calculationNeedsReview || form.premiumMode === "single_pay" || form.premiumMode === "other" || evidence.some((file) => file.scan_status !== "clean"),
@@ -695,14 +804,14 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     const out: string[] = [];
     if (!form.clientFirstName.trim()) out.push("first name");
     if (!form.clientLastName.trim()) out.push("last name");
-    if (form.clientPhone.replace(/\D/g, "").length < 10) out.push("phone");
+    if (!cleanUsPhone(form.clientPhone)) out.push("phone");
     if (!form.clientDob) out.push("date of birth");
     if (!form.carrierId) out.push("carrier");
     if (!form.product.trim()) out.push("product");
     if (safeNumber(form.modalPremium) <= 0) out.push("premium");
     if (factor === null && safeNumber(form.annualizedPaidPremium) <= 0) out.push("annual paid premium");
     if (safeNumber(form.faceAmount) <= 0) out.push("face amount");
-    if (!form.policyNumberPending && !normalizePolicyNumber(form.policyNumber)) out.push("policy number or pending");
+    if (!normalizePolicyNumber(form.policyNumber)) out.push("policy number");
     if (!form.leadSource.trim()) out.push("lead type");
     return out;
   }, [factor, form]);
@@ -756,7 +865,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   // One receipt, one place. The live RPC answer and a receipt recovered from the
   // ledger both end here, so the celebration, the caller's callback and the cache
   // refresh cannot drift apart.
-  const finishWithReceipt = (data: { dealId: string; status?: string; downstreamState?: string; correlationId?: string; coverageMatches?: number; pipelineLinked?: boolean; compSplit?: boolean; partnerInitiated?: boolean; sharePending?: boolean; replayed?: boolean }) => {
+  const finishWithReceipt = (data: { dealId: string; status?: string; downstreamState?: string; correlationId?: string; coverageMatches?: number; pipelineLinked?: boolean; compSplit?: boolean; partnerInitiated?: boolean; sharePending?: boolean; autoShared?: boolean; sharedWith?: string; yourSharePercent?: number | string | null; replayed?: boolean }) => {
     const nextReceipt = {
       dealId: data.dealId,
       status: data.status || "submitted",
@@ -767,6 +876,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
       compSplit: data.compSplit || data.status === "shared_recorded",
       partnerInitiated: data.partnerInitiated,
       sharePending: data.sharePending,
+      autoShared: data.autoShared === true,
+      sharedWith: typeof data.sharedWith === "string" ? data.sharedWith : undefined,
+      yourSharePercent: data.yourSharePercent != null && Number.isFinite(Number(data.yourSharePercent)) ? Number(data.yourSharePercent) : undefined,
     };
     setReceipt(nextReceipt);
     setCoverageHold(null);
@@ -901,6 +1013,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         compSplit?: boolean;
         partnerInitiated?: boolean;
         sharePending?: boolean;
+        autoShared?: boolean;
+        sharedWith?: string;
+        yourSharePercent?: number | string | null;
         ok?: boolean;
         reviewId?: string;
         reviewVersion?: number;
@@ -946,6 +1061,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
           if (!splitOpen && message.toLowerCase().includes("belongs to an active agent")) {
             ++policyLookup.current;
             setPolicyCheck({ state: "shared", message: "This client or policy is already on another active agent’s book." });
+            setPostError("Your draft is saved. No deal was posted. If this is new coverage (not a shared sale), have Support Desk review the existing policy before retrying.");
             requestAnimationFrame(() => document.getElementById("deal-split-guidance")?.focus());
           } else {
             if (message.toLowerCase().includes("different agent than the one you selected")) {
@@ -972,7 +1088,10 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
     setSplitOpen(false);
     setSplitSearch("");
     setSplitPartnerName("");
-    setForm(EMPTY_FORM);
+    setShareMatch(null);
+    setShareMatchDismissed(false);
+    autoPartner.current = null;
+    setForm(emptyForm(today));
     setStep(0);
     setDraftId(null);
     setEvidence([]);
@@ -1016,17 +1135,39 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         clientPhone: current.clientPhone || initialClient?.phone || "",
         clientDob: current.clientDob || initialClient?.dob || "",
         product: current.product || initialDeal?.product || "",
-        policyNumber: current.policyNumberPending ? "" : current.policyNumber || initialDeal?.policyNumber || "",
+        policyNumber: current.policyNumber || initialDeal?.policyNumber || "",
         modalPremium: current.modalPremium || money(initialDeal?.monthlyPremium),
         premiumMode: current.modalPremium || !money(initialDeal?.monthlyPremium) ? current.premiumMode : "monthly",
         faceAmount: current.faceAmount || money(initialDeal?.faceAmount),
         effectiveDate: current.effectiveDate || initialDeal?.effectiveDate || "",
+        leadSource: current.leadSource || (LEAD_TYPES.some((t) => t.label === initialDeal?.leadSource) ? initialDeal?.leadSource ?? "" : ""),
       }));
       if (initialDeal?.effectiveDate) setDetailsOpen(true);
     }
     setOpen(next);
     if (!next) resetAfterClose();
   };
+  // Several buttons close the form with setOpen(false) directly, so open and close are reported from here.
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+  const savedThisOpen = useRef(false);
+  useEffect(() => { if (receipt || offlineReceipt) savedThisOpen.current = true; }, [receipt, offlineReceipt]);
+  const wasOpen = useRef(open);
+  useEffect(() => {
+    if (wasOpen.current === open) return;
+    wasOpen.current = open;
+    const saved = !open && savedThisOpen.current;
+    if (open) savedThisOpen.current = false;
+    onOpenChangeRef.current?.(open, { saved });
+  }, [open]);
+  const handleOpenChangeRef = useRef(handleOpenChange);
+  handleOpenChangeRef.current = handleOpenChange;
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (!autoOpen || autoOpened.current) return;
+    autoOpened.current = true;
+    handleOpenChangeRef.current(true);
+  }, [autoOpen]);
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -1079,6 +1220,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
               {receipt.partnerInitiated && receipt.sharePending && <p className="mt-2 text-sm">
                 Your production share is pending until the writing agent confirms it in Book of Business.
               </p>}
+              {receipt.autoShared && <p className="mt-2 text-sm">
+                Shared with {receipt.sharedWith || "the writing agent"}{receipt.yourSharePercent != null ? `. Your production share is ${receipt.yourSharePercent}%` : ""}. The writing agent can adjust the split in Book of Business.
+              </p>}
               {receipt.coverageMatches && <aside role="status" className="mt-4 rounded-md border border-amber-500/40 bg-amber-500/5 p-3 text-sm">
                 <p className="font-semibold">{receipt.coverageMatches} possible {receipt.coverageMatches === 1 ? "coverage overlap" : "coverage overlaps"}</p>
                 <p className="mt-1">Your deal is posted. A reviewer has been assigned to check the existing coverage.</p>
@@ -1092,6 +1236,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                 <ReviewItem label="Correlation" value={receipt.correlationId} />
               </dl>
               {isEthos && <EthosPolicyReview key={receipt.dealId} dealId={receipt.dealId} />}
+              {receipt.status !== "shared_recorded" && <DealReferralRows key={`ref-${receipt.dealId}`} dealId={receipt.dealId} />}
               <div className="mt-5 grid gap-2 sm:grid-cols-2">
                 <Button asChild className="h-11 sm:h-10">
                   <Link to={`/dashboard/production?deal=${encodeURIComponent(receipt.status === "shared_recorded" ? "shared-deal:" + receipt.dealId : receipt.dealId)}`} onClick={() => setOpen(false)}>
@@ -1141,7 +1286,8 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
               </div>
               <p className="mt-2 text-xs text-muted-foreground">Approval applies only to the exact reviewed draft. Changes are checked again before posting.</p>
             </aside>}
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+            {/* relative: keeps the dropdowns' hidden native selects inside this scroll area, so the form cannot be pushed off screen */}
+            <div className="relative min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
               {user?.id && !initialClient && !initialDeal && ownAgent.data?.id === selectedAgentId && <PendingSharedDeals userId={user.id} onPosted={() => setOpen(false)} />}
               {recovering && <p className="text-sm text-muted-foreground">Recovering saved draft…</p>}
               {recovered && !recovering && (
@@ -1239,7 +1385,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                     <Field label="First name" id="deal-first-name" value={form.clientFirstName} onChange={(value) => update("clientFirstName", value)} autoComplete="given-name" />
                     <Field label="Last name" id="deal-last-name" value={form.clientLastName} onChange={(value) => update("clientLastName", value)} autoComplete="family-name" />
                     <Field label="Phone number" id="deal-phone" value={form.clientPhone} onChange={(value) => update("clientPhone", value)} type="tel" autoComplete="tel" placeholder="(XXX) XXX-XXXX" />
-                    <Field label="Date of birth" id="deal-dob" value={form.clientDob} onChange={(value) => update("clientDob", value)} type="date" />
+                    <Field label="Date of birth" id="deal-dob" value={form.clientDob} onChange={(value) => update("clientDob", value)} type="date" hint={birthDateHint(form.clientDob, today)} />
                   </div>
                 </Section>
 
@@ -1281,26 +1427,13 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                       value={form.policyNumber}
                       onChange={(value) => { update("policyNumber", sanitizePolicyInput(value)); setPolicyCheck({ state: "idle" }); }}
                       onBlur={() => { void checkPolicyNumber(); }}
-                      disabled={form.policyNumberPending}
                       placeholder="Copy from the carrier portal"
                       autoComplete="off"
                     />
-                    <label className="mt-1 flex min-h-11 items-center gap-2 text-sm font-medium">
-                      <input type="checkbox" className="size-4 accent-primary" checked={form.policyNumberPending}
-                        onChange={(event) => {
-                          const pending = event.target.checked;
-                          setForm((current) => ({ ...current, policyNumberPending: pending, policyNumber: pending ? "" : current.policyNumber }));
-                          setPolicyCheck({ state: "idle" });
-                          setPostError(null);
-                        }} />
-                      Pending policy number
-                    </label>
-                    {form.policyNumberPending && (
-                      <p className="text-sm text-muted-foreground">You have seven days from posting to add the number in Book of Business. After that, the deal is eligible to return as a POS lead.</p>
-                    )}
+                    <p className="mt-1 text-sm text-muted-foreground">Required. If the policy number is not issued yet, enter the application number.</p>
                     {policyCheck.state === "shared" ? !splitOpen && (
                       <div role="alert" className="mt-2 space-y-1 text-sm">
-                        <p>{policyCheck.message} If you closed it together, select the agent who posted it to track the same policy.</p>
+                        <p>{policyCheck.message} Only select a comp split if this is the same sale and you closed it together. For new coverage, keep the draft and <Link className="underline" to="/dashboard/help?tab=desk">request a policy review in Support Desk</Link>.</p>
                         <Button id="deal-split-guidance" type="button" variant="outline" size="sm" onClick={() => {
                           setSplitOpen(true);
                           requestAnimationFrame(() => document.getElementById("deal-split-partner")?.focus());
@@ -1318,7 +1451,9 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                     <input type="checkbox" className="size-4 accent-primary" checked={splitOpen}
                       onChange={(event) => {
                         setSplitOpen(event.target.checked);
+                        setShareMatchDismissed(!event.target.checked && Boolean(shareMatch));
                         if (!event.target.checked) {
+                          autoPartner.current = null;
                           setForm((current) => ({ ...current, splitPartnerAgentId: "", splitSharePercent: "", splitUsePartnerPortal: false }));
                           setSplitSearch("");
                           setSplitPartnerName("");
@@ -1326,8 +1461,21 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                       }} />
                     Comp split with another agent
                   </label>
+                  {shareMatch && !splitOpen && (
+                    <p role="status" className="mt-2 text-sm">
+                      This client matches a deal {shareMatch.writer_name} already posted. Posting still links you to that deal as a shared deal.
+                    </p>
+                  )}
                   {splitOpen && (
                     <div className="mt-2 space-y-3">
+                      {autoMatched && shareMatch && (
+                        <p role="status" className="rounded-md border border-primary/30 bg-primary/5 p-2 text-sm">
+                          <strong>Shared deal found.</strong> {shareMatch.writer_name} already posted this client (matched on {shareMatch.matched_on}).{" "}
+                          {shareMatch.strength === "proven"
+                            ? `Posting links you to that deal and splits it evenly, or at the share you enter up to half. ${shareMatch.writer_name} can adjust it.`
+                            : `Posting links you to that deal and ${shareMatch.writer_name} confirms your share. Add the policy number or the exact premium to share it right away.`}
+                        </p>
+                      )}
                       <p className="text-xs text-muted-foreground">
                         If your partner already posted this sale, enter the same policy number and choose them below. Both of you can track the policy. The writing agent confirms how you split the AP.
                       </p>
@@ -1335,6 +1483,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                         <div className="flex flex-wrap items-center gap-2 text-sm">
                           <strong>{splitPartnerName || "Selected split partner"}</strong>
                           <Button type="button" variant="ghost" size="sm" onClick={() => {
+                            if (autoMatched) { autoPartner.current = null; setShareMatchDismissed(true); }
                             update("splitPartnerAgentId", "");
                             setSplitPartnerName("");
                           }}>Change partner</Button>
@@ -1358,7 +1507,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                           ))}
                         </div>
                       )}
-                      <Field label="Your agreed production share (%)" placeholder="Leave blank if pending" id="deal-split-share" value={form.splitSharePercent}
+                      <Field label="Your agreed production share (%) (optional)" placeholder="Blank means an even split, confirmed by the writing agent" id="deal-split-share" value={form.splitSharePercent}
                         onChange={(value) => update("splitSharePercent", value)} type="number" min="0.01" max="99.99"
                         step="0.01" inputMode="decimal" />
                       <label className="flex min-h-8 items-center gap-2 text-sm">
@@ -1395,6 +1544,17 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                     ))}
                   </div>
                 </div>
+                {form.leadSource === "POS" && (
+                  <div className="mt-4 space-y-2 rounded-lg border border-border p-3" role="group" aria-labelledby="deal-replaced-policy-label">
+                    <p id="deal-replaced-policy-label" className="text-sm font-semibold text-foreground">Replacing an old policy? (optional)</p>
+                    <p className="text-sm text-muted-foreground">Enter the client’s email and they get the steps to cash out the old policy as soon as you post. Leave blank if this is not a replacement.</p>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <div className="space-y-1.5"><Label htmlFor="deal-client-email">Client email</Label><Input id="deal-client-email" type="email" inputMode="email" autoComplete="off" value={form.clientEmail ?? ""} onChange={(event) => update("clientEmail", event.target.value)} maxLength={254} /></div>
+                      <div className="space-y-1.5"><Label htmlFor="deal-replaced-company">Old company</Label><Input id="deal-replaced-company" value={form.replacedCompany ?? ""} onChange={(event) => update("replacedCompany", event.target.value)} maxLength={80} placeholder="Senior Life" /></div>
+                      <div className="space-y-1.5"><Label htmlFor="deal-replaced-policy-number">Old policy number</Label><Input id="deal-replaced-policy-number" value={form.replacedPolicyNumber ?? ""} onChange={(event) => update("replacedPolicyNumber", event.target.value)} maxLength={40} /></div>
+                    </div>
+                  </div>
+                )}
                 <p className="win-policy-total mt-4 text-sm text-muted-foreground">
                   Annual premium <strong className="text-base text-foreground">{formatMoney(calculatedAnnualPaid)}</strong> / year
                 </p>
@@ -1411,10 +1571,10 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
               <Section title="Dates and payment" description="Only if you have them now. The sale date already counts for today.">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Field label="Sale date" id="deal-application-date" value={form.applicationDate} onChange={(value) => update("applicationDate", value)} type="date" max={TODAY} />
+                    <Field label="Sale date" id="deal-application-date" value={form.applicationDate} onChange={(value) => update("applicationDate", value)} type="date" max={today} />
                     <p className="text-xs text-muted-foreground">Change it to log an older sale.</p>
                   </div>
-                  <Field label="Effective date" id="deal-effective-date" value={form.effectiveDate} onChange={(value) => update("effectiveDate", value)} type="date" />
+                  <Field label="Effective date" id="deal-effective-date" value={form.effectiveDate} onChange={(value) => update("effectiveDate", value)} type="date" hint={startDateHint(form.effectiveDate, form.applicationDate)} />
                   <div className="space-y-1.5">
                     <Label htmlFor="deal-payment-method">Payment method</Label>
                     <Select value={form.paymentMethod || "not_recorded"} onValueChange={(value) => update("paymentMethod", value === "not_recorded" ? "" : value as PaymentMethod)}>
@@ -1538,8 +1698,15 @@ function Section({ title, description, action, children, sectionRef }: { section
   );
 }
 
-function Field({ label, id, value, onChange, ...props }: { label: string; id: string; value: string; onChange: (value: string) => void } & Omit<React.ComponentProps<typeof Input>, "id" | "value" | "onChange">) {
-  return <div className="space-y-1.5"><Label htmlFor={id}>{label}</Label><Input {...props} id={id} value={value} onChange={(event) => onChange(event.target.value)} className="h-11 sm:h-10" /></div>;
+function Field({ label, id, value, onChange, hint, ...props }: { label: string; id: string; value: string; onChange: (value: string) => void; hint?: string | null } & Omit<React.ComponentProps<typeof Input>, "id" | "value" | "onChange">) {
+  // The hint waits until the field is left: a half-typed year always looks wrong.
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <Input {...props} id={id} value={value} onChange={(event) => onChange(event.target.value)} aria-describedby={hint ? `${id}-hint` : undefined} className="peer h-11 sm:h-10" />
+      {hint && <p id={`${id}-hint`} className="text-xs font-medium text-warning peer-focus:hidden">{hint}</p>}
+    </div>
+  );
 }
 
 function ReviewItem({ label, value }: { label: string; value: string }) {

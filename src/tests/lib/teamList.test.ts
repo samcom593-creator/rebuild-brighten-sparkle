@@ -472,8 +472,8 @@ describe("profile facts: the Ethos, carrier and sign-in lists, and the state and
 
   it("filters are read from the URL in any case and written back in words", () => {
     const get = (o: Record<string, string>) => (k: string) => o[k] ?? null;
-    expect(parseTeamFilters(get({ state: "wi", ethos: "back" }))).toEqual({ state: "WI", ethos: "back" });
-    expect(parseTeamFilters(get({ state: "Wisconsin", ethos: "maybe" }))).toEqual({ state: null, ethos: null });
+    expect(parseTeamFilters(get({ state: "wi", ethos: "back" }))).toEqual({ state: "WI", ethos: "back", license: null });
+    expect(parseTeamFilters(get({ state: "Wisconsin", ethos: "maybe" }))).toEqual({ state: null, ethos: null, license: null });
     expect(hasTeamFilters({ state: null, ethos: null })).toBe(false);
     expect(hasTeamFilters({ state: "WI", ethos: null })).toBe(true);
     expect(teamFilterWords({ state: "WI", ethos: "none" })).toBe("in Wisconsin with unverified Ethos contracts");
@@ -488,4 +488,14 @@ describe("profile facts: the Ethos, carrier and sign-in lists, and the state and
       expect(teamListDef(key).match(withProfile(ghost, { ethos_back: true, last_sign_in_at: null, carriers_active: 0 }), TODAY)).toBe(false);
     }
   });
+});
+
+
+it("filters team licenses before supplemental profiles load and keeps pending or unknown distinct", () => {
+  const rows = ["licensed", "unlicensed", "pending", null].map((license_status) => member({ license_status }));
+  const filter = { state: null, ethos: null, license: "licensed" as const };
+  expect(rows.filter((row) => matchesTeamFilters(row, filter))).toEqual([rows[0]]);
+  expect(rows.filter((row) => matchesTeamFilters(row, { ...filter, license: "unlicensed" }))).toEqual([rows[1]]);
+  expect(rows.filter((row) => matchesTeamFilters(row, { ...filter, license: "pending" }))).toEqual([rows[2]]);
+  expect(matchesTeamFilters(rows[0], { ...filter, state: "AZ" })).toBe(false);
 });

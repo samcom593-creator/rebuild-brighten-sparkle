@@ -89,7 +89,8 @@ describe("RecruitingWorkspaceNav", () => {
     // The Call list is an exact match, so it is not also marked open on the Licensed tab.
     expect(screen.getByRole("link", { name: "Call list" }).getAttribute("aria-current")).toBeNull();
     const order = screen.getAllByRole("link").map((a) => a.getAttribute("aria-label"));
-    expect(order.slice(0, 3)).toEqual(["Call list", "Licensed", "Pipeline"]);
+    // Call now (2026-12-09) leads: calling is the first thing to do on any recruiting page.
+    expect(order.slice(0, 4)).toEqual(["Call now", "Call list", "Licensed", "Pipeline"]);
     expect(order.indexOf("Licensed")).toBeLessThan(order.indexOf("New hires"));
     cleanup();
     auth = { isAdmin: false, isVaManager: false, isVa: true };
@@ -106,6 +107,28 @@ describe("RecruitingWorkspaceNav", () => {
     renderNav("/dashboard/recruiting");
     expect(screen.queryByRole("link", { name: "Licensed" })).toBeNull();
     expect(screen.getByRole("link", { name: "New hires" })).toBeTruthy();
+  });
+
+  it("shows the Licensing tab to admins and managers, after Pipeline, and to nobody else", () => {
+    auth = { isAdmin: true, isVaManager: false, isVa: false };
+    renderNav("/dashboard/prelicensing");
+    const licensing = screen.getByRole("link", { name: "Licensing" });
+    expect(licensing.getAttribute("href")).toBe("/dashboard/prelicensing");
+    expect(licensing.getAttribute("aria-current")).toBe("page");
+    expect(screen.getAllByRole("link").map((a) => a.getAttribute("aria-label")).slice(0, 5)).toEqual(["Call now", "Call list", "Licensed", "Pipeline", "Licensing"]);
+    cleanup();
+    auth = { isAdmin: false, isVaManager: false, isVa: false, isManager: true };
+    renderNav("/dashboard/recruiting");
+    expect(screen.getByRole("link", { name: "Licensing" })).toBeTruthy();
+    cleanup();
+    // The page turns away VAs and recruiters, so the tab is not offered to them.
+    auth = { isAdmin: false, isVaManager: true, isVa: true, isRecruiter: true };
+    renderNav("/dashboard/recruiting");
+    expect(screen.queryByRole("link", { name: "Licensing" })).toBeNull();
+    cleanup();
+    auth = null;
+    renderNav("/dashboard/recruiting");
+    expect(screen.queryByRole("link", { name: "Licensing" })).toBeNull();
   });
 
   it("does not send recruiter-only users to the manager and staff hire tracker", () => {

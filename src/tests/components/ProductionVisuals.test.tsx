@@ -16,7 +16,7 @@ describe("production visuals use supplied scoped results", () => {
     expect(bars[0]).toHaveStyle({ width: "100%" });
     expect(bars[1]).toHaveStyle({ width: "25%" });
     expect(rows[0]).toHaveTextContent("80.0% of shown ALP");
-    expect(screen.getByText("ALP by hierarchy · same selected dates")).toBeInTheDocument();
+    expect(screen.getByText("Annual premium by agency, same dates")).toBeInTheDocument();
   });
 
   it("ranks actual production in descending order, shares ties and leaves zero without a rank", () => {

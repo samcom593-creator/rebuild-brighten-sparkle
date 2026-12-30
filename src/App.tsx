@@ -65,9 +65,14 @@ const SupabaseHealthBanner = lazy(() =>
 import { initTelemetry } from "@/shared/telemetry/track";
 
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+// MP-311: the Galaxy Dialer line, held above every page once an agent starts it (stay on the call anywhere on the site).
+const GalaxyDialerEngineHost = lazy(() => import("@/components/dialer/GalaxyDialerEngineHost"));
+// MP-311: a teammate on a live call can ask you in; the ask covers whatever page you are on.
+const GalaxyMergeAskListener = lazy(() => import("@/components/dialer/GalaxyMergeAskListener"));
 const SamOnlyRoute = lazy(() => import("@/components/SamOnlyRoute").then((module) => ({ default: module.SamOnlyRoute })));
 import { DemoModeBanner } from "@/components/DemoModeBanner";
 import { RecruitingShortLink } from "@/components/RecruitingShortLink";
+import { useDialerEngine } from "@/lib/galaxyDialerEngine";
 import { legacyRedirectTarget } from "@/lib/legacyRedirect";
 
 initTelemetry();
@@ -130,18 +135,21 @@ const VaManagerPortal = lazy(() => import("./pages/VaManagerPortal"));
 const ApexControl = lazy(() => import("./pages/ApexControl"));
 const OwnerPriority = lazy(() => import("./pages/OwnerPriority"));
 const MoneyInbox = lazy(() => import("./pages/MoneyInbox"));
+const OwnerUnsubscribe = lazy(() => import("./pages/OwnerUnsubscribe"));
 const LaunchBoard = lazy(() => import("./pages/LaunchBoard"));
 const Agencies = lazy(() => import("./pages/Agencies"));
 const SharePage = lazy(() => import("./pages/SharePage"));
 const BuildersDashboard = lazy(() => import("./pages/BuildersDashboard"));
-const DashboardApplicants = lazy(() => import("./pages/DashboardApplicants"));
+const DashboardApplicants = lazy(() => import("./pages/DashboardRecruiting"));
 const DashboardAccounts = lazy(() => import("./pages/DashboardAccounts"));
 const Storefront = lazy(() => import("./pages/Storefront"));
+const AgencyPartners = lazy(() => import("./pages/AgencyPartners"));
 const XcelPipeline = lazy(() => import("./pages/XcelPipeline"));
 const DashboardCRM = lazy(() => import("./pages/DashboardCRM"));
 const RecruitingLinks = lazy(() => import("./pages/RecruitingLinks"));
 const ContentAccessGate = lazy(() => import("./components/content/ContentAccessGate").then((m) => ({ default: m.ContentAccessGate })));
 const CallLab = lazy(() => import("./pages/CallLab"));
+const CallRecordings = lazy(() => import("./pages/CallRecordings"));
 const CallLabLive = lazy(() => import("./pages/CallLabLive"));
 const CallLabReport = lazy(() => import("./pages/CallLabReport"));
 const DashboardAgedLeads = lazy(() => import("./pages/DashboardAgedLeads"));
@@ -167,6 +175,7 @@ const ClientService = lazy(() => import("./pages/ClientService"));
 const ClientServiceWorklist = lazy(() => import("./pages/ClientServiceWorklist"));
 const ClientDetail = lazy(() => import("./pages/ClientDetail"));
 const GalaxyBooking = lazy(() => import("./pages/GalaxyBooking"));
+const Welcome = lazy(() => import("./pages/Welcome"));
 const ScheduleCall = lazy(() => import("./pages/ScheduleCall"));
 const Settings = lazy(() => import("./pages/Settings"));
 const DeletedLeadsVault = lazy(() => import("./pages/DeletedLeadsVault"));
@@ -187,6 +196,8 @@ const CourseContent = lazy(() => import("./pages/CourseContent"));
 const PurchaseLeads = lazy(() => import("./pages/PurchaseLeads"));
 const LeadsLanding = lazy(() => import("./pages/LeadsLanding"));
 const CallCenter = lazy(() => import("./pages/CallCenter"));
+const GalaxyDialer = lazy(() => import("./pages/GalaxyDialer"));
+const GalaxyDialerAnalytics = lazy(() => import("./pages/GalaxyDialerAnalytics"));
 // v9 Wave A complaint #2: LeadCenter no longer mounted; /dashboard/leads redirects.
 // const LeadCenter = lazy(() => import("./pages/LeadCenter"));
 const RecruiterDashboard = lazy(() => import("./pages/RecruiterDashboard"));
@@ -198,6 +209,7 @@ const LinksPage = lazy(() => import("./pages/LinksPage"));
 const AdminCalendar = lazy(() => import("./pages/AdminCalendar"));
 const Interviews = lazy(() => import("./pages/Interviews"));
 const RecruitingPipeline = lazy(() => import("./pages/RecruitingPipeline"));
+const RecruitCallNow = lazy(() => import("./pages/RecruitCallNow"));
 const InterviewRecovery = lazy(() => import("./pages/InterviewRecovery"));
 const ProducerReactivation = lazy(() => import("./pages/ProducerReactivation"));
 const AdminBoardAccess = lazy(() => import("./pages/AdminBoardAccess"));
@@ -222,6 +234,7 @@ const Finances = lazy(() => import("./pages/Finances"));
 const Scripts = lazy(() => import("./pages/Scripts"));
 const ProducerProfile = lazy(() => import("./pages/ProducerProfile"));
 const HelpCenter = lazy(() => import("./pages/HelpCenter"));
+const Resources = lazy(() => import("./pages/Resources"));
 const TransferRequests = lazy(() => import("./pages/TransferRequests"));
 const AgentHandbook = lazy(() => import("./pages/AgentHandbook"));
 const AnnuityTraining = lazy(() => import("./pages/AnnuityTraining"));
@@ -295,7 +308,6 @@ const MyStrikes = lazy(() => import("./pages/MyStrikes"));
 // v9 Wave A complaint #19: ChargesAudit no longer mounted; route redirects.
 // const ChargesAudit = lazy(() => import("./pages/ChargesAudit"));
 const SocialMediaCenter = lazy(() => import("./pages/admin/SocialMediaCenter"));
-const BrandCommand = lazy(() => import("./pages/admin/BrandCommand"));
 const PerformanceBot = lazy(() => import("./pages/admin/PerformanceBot"));
 const TelegramBot = lazy(() => import("./pages/admin/TelegramBot"));
 // v9 Wave A complaint #20: ConductCommandCenter no longer mounted; route redirects.
@@ -307,14 +319,16 @@ const SoldCalls = lazy(() => import("./pages/SoldCalls"));
 const EasyResells = lazy(() => import("./pages/EasyResells"));
 const CallTraining = lazy(() => import("./pages/CallTraining"));
 const MyLeads = lazy(() => import("./pages/MyLeads"));
+const LeadAccessGate = lazy(() => import("./components/leads/LeadAccessGate").then(m => ({ default: m.LeadAccessGate })));
+const WorkspaceOnboarding = lazy(() => import("./components/onboarding/WorkspaceOnboarding").then(m => ({ default: m.WorkspaceOnboarding })));
 const LeadManager = lazy(() => import("./pages/LeadManager"));
+const LeadTraining = lazy(() => import("./pages/LeadTraining"));
 const ConsumerLeadImport = lazy(() => import("./pages/ConsumerLeadImport"));
 const SocialCommandCenter = lazy(() => import("./pages/SocialCommandCenter"));
+const CommandCenter = lazy(() => import("./pages/command-center/CommandCenterPage"));
 const ReadyModeIntegration = lazy(() => import("./pages/ReadyModeIntegration"));
 const DialerCommands = lazy(() => import("./pages/DialerCommands"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
-const ContentWheel = lazy(() => import("./pages/ContentWheel"));
-const ContentCommand = lazy(() => import("./pages/admin/ContentCommand"));
 const OldApplicants = lazy(() => import("./pages/OldApplicants"));
 
 // queryClient now lives in src/shared/api/queryClient.ts (smart retry + global error logging)
@@ -398,28 +412,59 @@ function AgentProfileDrawerHost() {
   );
 }
 
+/** Loads the dialer line only once a line is running; every other visit pays for nothing but this check. */
+function DialerLineHost() {
+  const running = useDialerEngine((s) => s.run !== null);
+  if (!running) return null;
+  return (
+    <Suspense fallback={null}>
+      <GalaxyDialerEngineHost />
+    </Suspense>
+  );
+}
+
+/**
+ * Pages agents open directly all day. Their code starts loading as soon as the session is known, instead of
+ * after the shell, the role check and the access gate have each finished. This loads code only, never client data.
+ */
+const EARLY_PAGE_CODE: Record<string, () => Promise<unknown>> = {
+  "/dashboard": loadDashboard,
+  "/dashboard/production": loadMyDeals,
+  "/dashboard/dialer": () => import("./pages/GalaxyDialer"),
+  "/dashboard/my-leads": () =>
+    Promise.all([import("./components/leads/LeadAccessGate"), import("./pages/MyLeads")]),
+};
+
 function QueryShell() {
   const { pathname } = useLocation();
   const { user } = useAuth();
-  const dashboardHome = pathname === "/dashboard" || pathname === "/dashboard/";
-  const policyBook = pathname === "/dashboard/production" || pathname === "/dashboard/production/";
+  const loadPageCode = EARLY_PAGE_CODE[pathname.replace(/\/$/, "")];
   useEffect(() => {
-    if (!dashboardHome && !policyBook) return;
+    if (!loadPageCode) return;
     // Fetch the requested workspace alongside its providers. Its route still controls access.
     // empty-catch-allow:dashboard-prefetch — route rendering handles any chunk failure.
     loadAuthenticatedShell().catch(() => {});
-    if (user) {
-      const loadPage = policyBook ? loadMyDeals : loadDashboard;
-      loadPage().catch(() => {}); // empty-catch-allow:dashboard-prefetch
-    }
-  }, [dashboardHome, policyBook, user]);
+    if (user) loadPageCode().catch(() => {}); // empty-catch-allow:dashboard-prefetch
+  }, [loadPageCode, user]);
   return (
     <LazyQueryRoot>
-      <Outlet />
+      {/* The dialer line below must outlive everything else here: unmounting it hangs up the call. A page that
+          fails stays inside this boundary, and each background widget fails on its own. */}
+      <ErrorBoundary resetKey={pathname}>
+        <Outlet />
+      </ErrorBoundary>
       {/* Global agent profile drawer — any surface in the app can call
           openAgentProfile(agentId) and the deep profile slides in over
           whatever page Sam is on. 2026-06-15 directive. */}
-      <AgentProfileDrawerHost />
+      <ErrorBoundary silent><AgentProfileDrawerHost /></ErrorBoundary>
+      <DialerLineHost />
+      {user ? (
+        <ErrorBoundary silent>
+          <Suspense fallback={null}>
+            <GalaxyMergeAskListener userId={user.id} />
+          </Suspense>
+        </ErrorBoundary>
+      ) : null}
     </LazyQueryRoot>
   );
 }
@@ -434,7 +479,7 @@ const App = () => (
     <MotionConfig reducedMotion="user">
     <AuthProvider>
       <SidebarProvider>
-        <DeferredToasters />
+        <ErrorBoundary silent><DeferredToasters /></ErrorBoundary>
           <DemoModeBanner />
           <AuroraBackground />
           <ConfirmProvider>
@@ -449,9 +494,11 @@ const App = () => (
                 is fixed / -z-10 / pointer-events-none, and Suspense,
                 ConfirmProvider and BrowserRouter each render no DOM node), so
                 the sticky banner still sits directly under DemoModeBanner. */}
-            <Suspense fallback={null}>
-              <SupabaseHealthBanner />
-            </Suspense>
+            <ErrorBoundary silent>
+              <Suspense fallback={null}>
+                <SupabaseHealthBanner />
+              </Suspense>
+            </ErrorBoundary>
             <ScrollToTop />
             <RouteTelemetry />
             {/* Self-referencing canonical per route. index.html ships one static
@@ -528,6 +575,7 @@ const App = () => (
                   <Route path="/agent/:userId" element={<PublicAgentLanding />} />
                   <Route path="/magic-login" element={<MagicLogin />} />
                   <Route path="/booking/:event" element={<GalaxyBooking />} />
+                  <Route path="/welcome" element={<Welcome />} />
                   <Route path="/schedule-call" element={<ScheduleCall />} />
                   {/* Public, token-gated assistant intake — Sam texts the link
                       to his assistant; assistant submits a candidate + time and
@@ -552,6 +600,10 @@ const App = () => (
                   <Route path="/leads" element={<LeadsLanding />} />
                   <Route path="/contact" element={<Contact />} />
                   <Route path="/storefront" element={<Storefront />} />
+                  {/* Agency owners: plug a whole agency into Galaxy (Sam 2026-12-09). */}
+                  <Route path="/agency" element={<AgencyPartners />} />
+                  <Route path="/agencies" element={<AgencyPartners />} />
+                  <Route path="/partners" element={<AgencyPartners />} />
                   <Route path="/get-leads" element={<LeadsLanding />} />
                   <Route path="/dialer" element={<LeadsLanding />} />
                   <Route path="/data-deletion" element={<DataDeletion />} />
@@ -586,6 +638,11 @@ const App = () => (
                     {/* Unified APEX OS destinations. Legacy URLs below remain
                         as redirects so bookmarks keep their filters/query. */}
                     <Route path="/dashboard/recruiting" element={<ProtectedRoute requireAdmin allowManagers allowRoles={["va_manager", "va", "recruiter"]}><DashboardApplicants /></ProtectedRoute>} />
+                    {/* Call now (2026-12-09): one recruit, one tap to mark the call, next person. The page decides who sees what:
+                        applicants for the owner and recruiting staff (same people as the call list), My agents for a team
+                        lead's own downline, and the access message for anyone else. A team lead is known only to the
+                        database (manager flag or mode, not always the manager role), so a role gate here locked 14 of 16 out. */}
+                    <Route path="/dashboard/recruiting/call-now" element={<ProtectedRoute><RecruitCallNow /></ProtectedRoute>} />
                     <Route path="/dashboard/recruiting/pipeline" element={<ProtectedRoute requireAdmin allowManagers allowRoles={["va_manager", "va", "recruiter"]}><RecruitingPipeline /></ProtectedRoute>} />
                     {/* Licensed agents to bring on (2026-11-12): the Licensed Inbox as a recruiting tab. Staff only, same as before. */}
                     <Route path="/dashboard/recruiting/licensed" element={<ProtectedRoute requireAdmin allowRoles={["va_manager", "va"]}><LicensedInbox /></ProtectedRoute>} />
@@ -607,6 +664,7 @@ const App = () => (
                         /dashboard/recruiting/training/* routes above redirect
                         here so every shared link keeps its filter and course. */}
                     <Route path="/dashboard/training" element={<ProtectedRoute><ApexTrainingEntry /></ProtectedRoute>} />
+                  <Route path="/dashboard/onboarding" element={<ProtectedRoute><WorkspaceOnboarding /></ProtectedRoute>} />
                     <Route path="/dashboard/training/library" element={<ProtectedRoute><TrainingHub /></ProtectedRoute>} />
                     <Route path="/dashboard/training/library/course/:courseId" element={<ProtectedRoute><TrainingHubCourse /></ProtectedRoute>} />
                     <Route path="/dashboard/training/sales-course" element={<ProtectedRoute><CourseCatalog /></ProtectedRoute>} />
@@ -626,6 +684,8 @@ const App = () => (
                   {/* §11: the Content page (approval queue + invite list) is the Launch Board's Queue tab now. Single hop. */}
                   <Route path="/dashboard/content" element={<LegacyWorkspaceRedirect to="/dashboard/launch-board?tab=queue" />} />
                     <Route path="/dashboard/call-lab" element={<ProtectedRoute><CallLab /></ProtectedRoute>} />
+                    {/* Learn > My recordings / Team recordings: call_recordings_list() scopes the rows, call_audio_for() the audio. */}
+                    <Route path="/dashboard/recordings" element={<ProtectedRoute><CallRecordings /></ProtectedRoute>} />
                     <Route path="/dashboard/call-lab/live/:id" element={<ProtectedRoute><CallLabLive /></ProtectedRoute>} />
                     <Route path="/dashboard/call-lab/report/:id" element={<ProtectedRoute><CallLabReport /></ProtectedRoute>} />
                     <Route path="/dashboard/contracting" element={<ProtectedRoute requireAdmin><CarrierContracts /></ProtectedRoute>} />
@@ -646,7 +706,7 @@ const App = () => (
                     <Route path="/dashboard/contracting/ethos" element={<LegacyWorkspaceRedirect to="/dashboard/team?view=contracting" />} />
                     <Route path="/dashboard/contracting/aflac" element={<LegacyWorkspaceRedirect to="/dashboard/contracting" />} />
                     <Route path="/dashboard/contracting/cases" element={<LegacyWorkspaceRedirect to="/dashboard/team?view=contracting" />} />
-                    <Route path="/dashboard/retention" element={<ProtectedRoute requireAdmin allowManagers><BookOfBusiness /></ProtectedRoute>} />
+                    <Route path="/dashboard/retention" element={<LegacyWorkspaceRedirect to="/dashboard/finances" />} />
                     <Route path="/dashboard/production" element={<ProtectedRoute><MyDeals /></ProtectedRoute>} />
                     {/* Agency-wide business analytics: carrier performance, agents needing
                       attention, inactive-agent rollups. Had NO admin gate and the page
@@ -655,7 +715,7 @@ const App = () => (
                       not the only one. */}
                   <Route path="/dashboard/analytics" element={<ProtectedRoute requireAdmin><BusinessAnalytics /></ProtectedRoute>} />
                     <Route path="/dashboard/community" element={<ProtectedRoute><Announcements /></ProtectedRoute>} />
-                    <Route path="/dashboard/resources" element={<LegacyWorkspaceRedirect to="/dashboard/training/library" />} />
+                    <Route path="/dashboard/resources" element={<ProtectedRoute><Resources /></ProtectedRoute>} />
                     <Route path="/dashboard/import" element={<ProtectedRoute requireAdmin allowManagers allowRoles={["va_manager"]}><XcelImport /></ProtectedRoute>} />
                     <Route path="/dashboard/nova" element={<ProtectedRoute><HelpCenter /></ProtectedRoute>} />
                     <Route path="/dashboard/admin" element={<ProtectedRoute requireAdmin><DashboardCommandCenter /></ProtectedRoute>} />
@@ -665,6 +725,7 @@ const App = () => (
                     <Route path="/dashboard/apex-control" element={<ProtectedRoute requireAdmin><ApexControl /></ProtectedRoute>} />
                     <Route path="/dashboard/launch-board" element={<ProtectedRoute requireAdmin><SamOnlyRoute><ContentAccessGate><LaunchBoard /></ContentAccessGate></SamOnlyRoute></ProtectedRoute>} />
                     <Route path="/dashboard/money-inbox" element={<ProtectedRoute requireAdmin><SamOnlyRoute><MoneyInbox /></SamOnlyRoute></ProtectedRoute>} />
+                    <Route path="/dashboard/unsubscribe" element={<ProtectedRoute requireAdmin><SamOnlyRoute><OwnerUnsubscribe /></SamOnlyRoute></ProtectedRoute>} />
                     <Route path="/dashboard/agencies" element={<ProtectedRoute requireAdmin><Agencies /></ProtectedRoute>} />
                     <Route path="/dashboard/builders" element={<ProtectedRoute requireAdmin><BuildersDashboard mode="builders" /></ProtectedRoute>} />
                     <Route path="/dashboard/builders/:builderId" element={<ProtectedRoute requireAdmin><BuildersDashboard mode="builders" /></ProtectedRoute>} />
@@ -772,6 +833,10 @@ const App = () => (
                         a role. The page scopes its own data by caller, but an ungated route
                         is one refactor away from being the leak. */}
                     <Route path="/dashboard/call-center" element={<ProtectedRoute><CallCenter /></ProtectedRoute>} />
+                    {/* MP-311 pilot: the dialer framed in the portal. /dialer stays the public leads page. */}
+                    <Route path="/dashboard/dialer" element={<ProtectedRoute><GalaxyDialer /></ProtectedRoute>} />
+                    {/* Owner's floor analytics. The RPC behind it is owner-only; the route gate is belt and braces. */}
+                    <Route path="/dashboard/dialer-analytics" element={<ProtectedRoute requireAdmin><GalaxyDialerAnalytics /></ProtectedRoute>} />
                      {/* v9 Wave A complaint #2: /dashboard/leads is retired, and so are
                          /dashboard/inbound-leads and /dashboard/inbound further down. All three
                          land on the old command center at /dashboard/admin, where their former
@@ -889,10 +954,10 @@ const App = () => (
                            <Route path="/dashboard/integrations" element={<ProtectedRoute requireAdmin><IntegrationsSettings /></ProtectedRoute>} />
                            <Route path="/dashboard/my-team" element={<LegacyWorkspaceRedirect to="/dashboard/team" />} />
                            <Route path="/dashboard/my-deals" element={<LegacyWorkspaceRedirect to="/dashboard/production" />} />
-                           {/* ContentWheel — personal-brand + recruiting Content OS (admin-only). */}
-                           <Route path="/admin/contentwheel" element={<ProtectedRoute requireAdmin><ContentWheel /></ProtectedRoute>} />
-                           {/* Content Command — unified draft queue + approval command center */}
-                           <Route path="/dashboard/admin/content-command" element={<ProtectedRoute requireAdmin><ContentCommand /></ProtectedRoute>} />
+                           {/* Owner content pages retired 2026-12-28; redirects keep old bookmarks working. */}
+                           <Route path="/admin/contentwheel" element={<LegacyWorkspaceRedirect to="/dashboard" />} />
+                           <Route path="/dashboard/admin/content-command" element={<LegacyWorkspaceRedirect to="/dashboard" />} />
+                           <Route path="/dashboard/admin/brand-command" element={<LegacyWorkspaceRedirect to="/dashboard" />} />
                            {/* Conduct: admin issues strikes; agents view their own record. */}
                            <Route path="/dashboard/strikes" element={<ProtectedRoute requireAdmin><AdminStrikes /></ProtectedRoute>} />
                            <Route path="/dashboard/my-strikes" element={<ProtectedRoute><MyStrikes /></ProtectedRoute>} />
@@ -916,22 +981,24 @@ const App = () => (
                            <Route path="/dashboard/call-training" element={<ProtectedRoute requireAdmin allowManagers><CallTraining /></ProtectedRoute>} />
                            {/* MP-LEAD-MANAGER: old dialer-only Lead Bundles merged into the unified Lead Manager; URL kept so bookmarks/links still work. */}
                            <Route path="/dashboard/lead-bundles" element={<ProtectedRoute requireAdmin allowManagers><LegacyWorkspaceRedirect to="/dashboard/lead-manager" /></ProtectedRoute>} />
-                           <Route path="/dashboard/my-leads" element={<ProtectedRoute><MyLeads /></ProtectedRoute>} />
+                           <Route path="/dashboard/my-leads" element={<ProtectedRoute><LeadAccessGate><MyLeads /></LeadAccessGate></ProtectedRoute>} />
                            <Route path="/dashboard/lead-manager" element={<ProtectedRoute requireAdmin allowManagers><LeadManager /></ProtectedRoute>} />
+                           <Route path="/dashboard/lead-training" element={<ProtectedRoute requireAdmin allowManagers><LeadTraining /></ProtectedRoute>} />
                            <Route path="/dashboard/consumer-import" element={<ProtectedRoute requireAdmin allowManagers><ConsumerLeadImport /></ProtectedRoute>} />
                            {/* Ayro Financial is off the site (Sam, 2026-11-23); an old bookmark lands on the book. */}
                            <Route path="/dashboard/ayro-book" element={<LegacyWorkspaceRedirect to="/dashboard/book-of-business" />} />
                            {/* Social Command Center (MP-308): Sam + Aisha, same gate as Sold Calls (can_view_sold_calls in the RPC). */}
                            <Route path="/dashboard/social-command" element={<ProtectedRoute requireAdmin allowManagers><SocialCommandCenter /></ProtectedRoute>} />
+                           {/* Command Center (MP-319): the AI workforce at a glance; the row's owner and Sam may open it. */}
+                           <Route path="/dashboard/command-center" element={<ProtectedRoute requireAdmin allowManagers><CommandCenter /></ProtectedRoute>} />
+                           <Route path="/dashboard/command-center/:slug" element={<ProtectedRoute requireAdmin allowManagers><CommandCenter /></ProtectedRoute>} />
                            <Route path="/dashboard/admin/book-quality" element={<LegacyWorkspaceRedirect to="/dashboard/book-quality" />} />
                            {/* ReadyMode dialer integration — credentials live in system_settings */}
                            <Route path="/dashboard/readymode" element={<ProtectedRoute requireAdmin><ReadyModeIntegration /></ProtectedRoute>} />
                            <Route path="/dashboard/dialer-commands" element={<ProtectedRoute requireAdmin><SamOnlyRoute><DialerCommands /></SamOnlyRoute></ProtectedRoute>} />
                            {/* Social Media Bot — APEX content engine dashboard */}
-                           {/* Brand Command (MP-BRAND-ENGINE): weekly scorecard, funnel, accounts. Admin only. */}
                            {/* Performance bot (MP-PERF-BOT): goal pace, lead yield, downline gaps, policy-number queue. Admin only. */}
                            <Route path="/dashboard/admin/performance-bot" element={<ProtectedRoute requireAdmin><PerformanceBot /></ProtectedRoute>} />
-                           <Route path="/dashboard/admin/brand-command" element={<ProtectedRoute requireAdmin><BrandCommand /></ProtectedRoute>} />
                            <Route path="/dashboard/admin/social-media-bot" element={<ProtectedRoute requireAdmin><SamOnlyRoute><SocialMediaCenter /></SamOnlyRoute></ProtectedRoute>} />
                            {/* Telegram Bot — APEX pre-hire + onboarding operating layer */}
                            <Route path="/dashboard/admin/telegram-bot" element={<ProtectedRoute requireAdmin><TelegramBot /></ProtectedRoute>} />

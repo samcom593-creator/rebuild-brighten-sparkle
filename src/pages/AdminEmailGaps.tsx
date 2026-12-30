@@ -36,7 +36,7 @@ const STATE_META: Record<string, { label: string; icon: any; pill: string }> = {
   queued:      { label: "Queued",   icon: Clock,        pill: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20" },
   gap:         { label: "GAP",      icon: AlertCircle,  pill: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20" },
   no_email:    { label: "No email", icon: AlertCircle,  pill: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20" },
-  not_licensed:{ label: "Not licensed", icon: Mail,     pill: "bg-slate-500/10 text-muted-foreground border-slate-500/20" },
+  not_licensed:{ label: "Not licensed", icon: Mail,     pill: "bg-muted/60 text-muted-foreground border-border" },
 };
 
 function fmtTime(iso: string | null): string {
@@ -136,7 +136,7 @@ export default function AdminEmailGaps() {
     <div className="p-4 sm:p-6 space-y-5 max-w-5xl mx-auto">
       <PageHeader
         title="Email Gaps"
-        subtitle="Licensed agents whose course email never went out. Tap to resend, or bulk-send all gaps."
+        subtitle="Licensed agents whose course email never went out."
         accent="rose"
       />
 

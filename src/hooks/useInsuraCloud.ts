@@ -1,3 +1,4 @@
+import { businessDateKey } from "@/lib/businessClock";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { safeInvoke } from "@/shared/api/safeInvoke";
@@ -45,7 +46,7 @@ export function useInsuraCloud(agentId: string | null | undefined) {
       let q = supabase
         .from("insuracloud_payouts")
         .select("*")
-        .gte("payout_date", new Date().toISOString().slice(0, 10))
+        .gte("payout_date", businessDateKey())
         .order("payout_date", { ascending: true })
         .limit(60);
       q = agentId ? q.eq("agent_id", agentId) : q.is("agent_id", null);

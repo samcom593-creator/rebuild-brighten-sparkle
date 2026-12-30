@@ -1,9 +1,13 @@
-import { Crown, Medal } from "lucide-react";
+import { Crown, Medal, PartyPopper } from "lucide-react";
 import { personInitials } from "@/lib/personInitials";
 
 export interface PodiumEntry {
   id: string; name: string | null; photo?: string | null; rank: number; value: number;
 }
+/**
+ * The podium is a static read of the board. Motion on it is earned by a real win event (a posted deal fires
+ * DealCelebration); landing on the page fires nothing.
+ */
 export function BoardPodium({ entries, unit, money = false }: { entries: PodiumEntry[]; unit: string; money?: boolean }) {
   const leaders = entries.filter(person => person.rank <= 3 && person.value > 0).slice(0, 3);
   if (!leaders.length) return null;
@@ -12,6 +16,7 @@ export function BoardPodium({ entries, unit, money = false }: { entries: PodiumE
   const number = new Intl.NumberFormat("en-US", money ? { style: "currency", currency: "USD" } : {});
   return <section className="galaxy-podium" aria-label={unit + " podium"}>
     <header><Crown size={18} aria-hidden="true" /><h2>The podium</h2><span>{unit}</span></header>
+    {first.rank === 1 && <p className="galaxy-podium__hooray" role="status"><PartyPopper size={16} aria-hidden="true" /><span className="font-semibold">{`Top of the board: ${first.name || "Team member"}. Hooray!`}</span></p>}
     <div className="galaxy-podium__places">{leaders.map(person => {
       const Icon = person.rank === 1 ? Crown : Medal;
       const amount = number.format(person.value);

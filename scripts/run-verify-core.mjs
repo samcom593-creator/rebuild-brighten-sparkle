@@ -40,11 +40,28 @@
 // A red run now pays the FULL chain instead of exiting early, because "which
 // other checks are also red" is the question this exists to answer. Green runs
 // are unchanged. check:tsc-error-count dominates either way.
+//
+// SHARDS (2026-12-02)
+// -------------------
+// CI runs this chain in parallel jobs: `--shard <name>` runs one part of it.
+// Which links leave the main shard is declared in
+// scripts/lib/verify-core-shards.mjs; every link nobody takes stays in the
+// remainder shard, so the shards always add up to the whole chain and a check
+// added to verify:core cannot fall between them. With no flag this runs the
+// whole chain, exactly as before, which is what `npm run verify:core:all`
+// does on a laptop.
+//
+// A shard never reports on the links it did not run: its closing line states
+// how many of the chain's links it ran and names the shard(s) holding the
+// rest. Each link keeps its position in the FULL chain in the [n/total]
+// prefix, so the two CI logs line up with each other and with older logs.
+// `--list-shards` prints the split without running anything.
 
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
+import { labelOf, partitionLinks, shardNames } from "./lib/verify-core-shards.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8"));
@@ -66,39 +83,105 @@ if (/\|\||;|(?<!&)&(?!&)|\$\(|`/.test(chain)) {
   process.exit(1);
 }
 
-const links = chain.split("&&").map((s) => s.trim()).filter(Boolean);
-const BAD = links.filter((l) => !/^npm run (--silent )?[A-Za-z0-9:_-]+$/.test(l));
+const allLinks = chain.split("&&").map((s) => s.trim()).filter(Boolean);
+const BAD = allLinks.filter((l) => !/^npm run (--silent )?[A-Za-z0-9:_-]+$/.test(l));
 if (BAD.length) {
   console.error("✗ run-verify-core — REFUSING TO VOUCH: unparseable link(s) in verify:core:");
   for (const b of BAD) console.error("   ", JSON.stringify(b));
   process.exit(1);
 }
 
-console.log(`run-verify-core — ${links.length} link(s), running ALL of them (no short-circuit).\n`);
+// ---- which part of the chain is this run responsible for? ----
+const argv = process.argv.slice(2);
+let shard = null;
+let listOnly = false;
+for (let i = 0; i < argv.length; i += 1) {
+  const arg = argv[i];
+  if (arg === "--list-shards") listOnly = true;
+  else if (arg === "--shard" && typeof argv[i + 1] === "string") shard = argv[(i += 1)];
+  else if (arg.startsWith("--shard=")) shard = arg.slice("--shard=".length);
+  else {
+    // A typo must not quietly become "run something else and call it this".
+    console.error(`✗ run-verify-core — REFUSING TO VOUCH: unknown argument ${JSON.stringify(arg)}.`);
+    console.error("  Accepted: --shard <name>, --list-shards, or no argument for the whole chain.");
+    process.exit(1);
+  }
+}
+
+const { shards, problems } = partitionLinks(allLinks.map(labelOf));
+if (problems.length) {
+  console.error("✗ run-verify-core — REFUSING TO VOUCH: the shard split in scripts/lib/verify-core-shards.mjs is not sound:");
+  for (const p of problems) console.error("    •", p);
+  console.error("  A shard that holds nothing would run zero checks and exit 0.");
+  process.exit(1);
+}
+
+if (listOnly) {
+  console.log(`run-verify-core — ${allLinks.length} link(s) in verify:core, split across ${shards.size} shard(s):\n`);
+  for (const [name, held] of shards) {
+    console.log(`  ${name}: ${held.length} link(s)${held.length <= 8 ? ` (${held.join(", ")})` : ""}`);
+  }
+  console.log(`\n  total: ${[...shards.values()].reduce((n, held) => n + held.length, 0)} of ${allLinks.length}`);
+  process.exit(0);
+}
+
+if (shard !== null && !shards.has(shard)) {
+  console.error(`✗ run-verify-core — REFUSING TO VOUCH: there is no shard named ${JSON.stringify(shard)}.`);
+  console.error(`  Known shards: ${shardNames().join(", ")}.`);
+  process.exit(1);
+}
+
+// Selected links, each remembering its position in the full chain.
+const mine = shard === null ? null : new Set(shards.get(shard));
+const selected = allLinks.map((link, i) => ({ link, position: i + 1 })).filter(({ link }) => mine === null || mine.has(labelOf(link)));
+const links = selected.map((s) => s.link);
+const total = allLinks.length;
+const elsewhere = shard === null ? [] : [...shards.keys()].filter((name) => name !== shard);
+const scope = shard === null ? "" : ` [shard ${shard}]`;
+
+if (links.length === 0) {
+  console.error(`✗ run-verify-core — REFUSING TO VOUCH: shard ${JSON.stringify(shard)} selected zero links.`);
+  process.exit(1);
+}
+
+console.log(
+  shard === null
+    ? `run-verify-core — ${total} link(s), running ALL of them (no short-circuit).\n`
+    : `run-verify-core${scope} — running ${links.length} of the chain's ${total} link(s), ALL of this shard (no short-circuit).\n` +
+        `  The other ${total - links.length} run in shard(s): ${elsewhere.join(", ")}. This run says nothing about them.\n`,
+);
 
 const failures = [];
-let idx = 0;
+let cursor = 0;
 for (const link of links) {
-  idx += 1;
-  const label = link.replace(/^npm run (--silent )?/, "");
+  const idx = selected[cursor].position;
+  cursor += 1;
+  const label = labelOf(link);
   const started = Date.now();
   const r = spawnSync(link, { cwd: ROOT, shell: true, stdio: "inherit" });
   const secs = ((Date.now() - started) / 1000).toFixed(1);
   const code = r.status === null ? 1 : r.status;
   if (code !== 0) {
     failures.push({ label, code, secs });
-    console.log(`\n[${idx}/${links.length}] ✗ ${label} — exit ${code} (${secs}s) — CONTINUING to run the rest\n`);
+    console.log(`\n[${idx}/${total}] ✗ ${label} — exit ${code} (${secs}s) — CONTINUING to run the rest\n`);
   } else {
-    console.log(`[${idx}/${links.length}] ✓ ${label} (${secs}s)`);
+    console.log(`[${idx}/${total}] ✓ ${label} (${secs}s)`);
   }
 }
 
 console.log("\n" + "=".repeat(72));
 if (failures.length === 0) {
-  console.log(`✓ verify:core — all ${links.length} link(s) ran and passed. Zero unrun.`);
+  console.log(
+    shard === null
+      ? `✓ verify:core — all ${links.length} link(s) ran and passed. Zero unrun.`
+      : `✓ verify:core${scope} — all ${links.length} link(s) of this shard ran and passed. ` +
+          `The chain has ${total}; the other ${total - links.length} are graded in shard(s): ${elsewhere.join(", ")}.`,
+  );
   process.exit(0);
 }
-console.log(`✗ verify:core — ${failures.length} of ${links.length} link(s) FAILED. All ${links.length} ran; none were masked.`);
+console.log(
+  `✗ verify:core${scope} — ${failures.length} of ${links.length} link(s) FAILED. All ${links.length} ran; none were masked.`,
+);
 for (const f of failures) console.log(`    ✗ ${f.label} (exit ${f.code}, ${f.secs}s)`);
 console.log("=".repeat(72));
 process.exit(1);

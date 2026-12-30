@@ -39,8 +39,8 @@ describe("personal financial policy book", () => {
   it("displays carrier compensation chargebacks even when the commission ledger has no corresponding entries", () => {
     const book = parseFinancePolicyBook({ ...payload(), summary: { chargebacks: 2, chargeback_amount: 450.5, debt_outstanding: 120 } }, "agent-own");
     render(<PolicyFinancialEvidence book={book} />);
-    expect(screen.getByText("Carrier-recorded chargebacks").parentElement).toHaveTextContent("$450.50");
-    expect(screen.getByText("Outstanding carrier debt").parentElement).toHaveTextContent("$120.00");
+    expect(screen.getByText("Chargebacks on record").closest("[data-fact]")).toHaveTextContent("$450.50");
+    expect(screen.getByText("Owed back to a carrier").closest("[data-fact]")).toHaveTextContent("$120.00");
   });
 
   it("filters all returned carriers and restores the complete book after no matches", () => {
@@ -64,11 +64,11 @@ describe("personal financial policy book", () => {
       ethos_portal: { issued_ap: 90000, inforce_ap: 70000 },
     }, "agent-own");
     render(<PolicyFinancialEvidence book={book} />);
-    expect(screen.getByText("Paid / premium-paying AP · carrier status").parentElement).toHaveTextContent("$1,200.00");
+    expect(screen.getByText("Paying now").closest("[data-fact]")).toHaveTextContent("$1,200.00");
     expect(screen.getByText("Ethos issued AP · portal").parentElement).toHaveTextContent("$90,000.00");
     expect(screen.getByText("Ethos in-force AP · portal").parentElement).toHaveTextContent("$70,000.00");
-    expect(screen.getByText("1 policy · Ethos.")).toBeInTheDocument();
-    expect(screen.getByText(/1 other policy has no confirmed paid status/)).toBeInTheDocument();
+    expect(screen.getByText("1 policy · Ethos")).toBeInTheDocument();
+    expect(screen.getByText("1 policy not confirmed paying yet")).toBeInTheDocument();
     expect(screen.getByText(/Portal totals belong to the matched carrier NPN/)).toBeInTheDocument();
     expect(screen.queryByText("Issued & paid AP")).not.toBeInTheDocument();
     expect(screen.queryByText("Placement rate")).not.toBeInTheDocument();
@@ -80,8 +80,8 @@ describe("personal financial policy book", () => {
       policy({ carrier: "Ethos", bucket: "active", status_raw: "PREMIUM_PAYING", annual_premium: null }),
     ]), "agent-own");
     render(<PolicyFinancialEvidence book={book} />);
-    expect(screen.getByText("Paid / premium-paying AP · carrier status").parentElement).toHaveTextContent("Incomplete");
-    expect(screen.getByText(/1 missing premium/)).toBeInTheDocument();
+    expect(screen.getByText("Paying now").closest("[data-fact]")).toHaveTextContent("Incomplete");
+    expect(screen.getByText(/1 with no premium on file$/)).toBeInTheDocument();
     expect(screen.queryByText("Ethos issued AP · portal")).not.toBeInTheDocument();
   });
 
@@ -113,7 +113,7 @@ describe("personal financial policy book", () => {
     expect(within(row).getByText("Pending")).toBeInTheDocument();
     expect(within(row).getByText("Whole life")).toBeInTheDocument();
     expect(within(row).getByText("2026-11-05")).toBeInTheDocument();
-    expect(screen.getByText("1 missing premium · partial total")).toBeInTheDocument();
+    expect(screen.getByText("1 with no premium on file, so this is a partial total")).toBeInTheDocument();
     expect(screen.queryByText("Lapsed · charged back")).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: "Issue date" })).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Search your policies"), { target: { value: "SYNTHETIC-2" } });
@@ -170,6 +170,24 @@ describe("personal financial policy book", () => {
     expect(screen.getByText("0 of 0 policies")).toBeInTheDocument();
   });
 
+  it("labels a policy filed under another agent's code and counts the viewer's posts the carrier does not list", async () => {
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: {
+      ...payload("agent-own", [policy({ key: "Ethos:a", written_under: "Mike Example" }), policy({ key: "Ethos:b", policy_number: "SYNTHETIC-2", sold_by: "Jordan Example" })]),
+      posted_not_on_file: { count: 21, annual_premium: 30032.64 },
+    }, error: null } as never);
+    mount();
+    expect(await screen.findByText("Written under Mike Example's code")).toBeInTheDocument();
+    expect(screen.getByText("Sold by Jordan Example")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("21 policies you posted in the last 60 days ($30,032.64 a year) are not in the carrier's records yet. Check the policy number on each post.");
+  });
+
+  it("explains an empty book when the viewer has posts the carrier does not list", async () => {
+    vi.mocked(supabase.rpc).mockResolvedValue({ data: { ...payload("agent-own", []), posted_not_on_file: { count: 1, annual_premium: 1200 } }, error: null } as never);
+    mount();
+    expect(await screen.findByText("No carrier policies on file")).toBeInTheDocument();
+    expect(screen.getByText("1 policy you posted in the last 60 days ($1,200.00 a year) is not in the carrier's records yet. Check the policy number on each post.")).toBeInTheDocument();
+  });
+
   it("rejects a wrong-agent response and retries without reporting an empty book", async () => {
     vi.mocked(supabase.rpc).mockResolvedValueOnce({ data: payload("other-agent"), error: null } as never).mockResolvedValueOnce({ data: payload(), error: null } as never);
     mount();
@@ -214,5 +232,25 @@ describe("personal financial policy book", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Resolver unavailable");
     await act(async () => {});
     expect(supabase.rpc).not.toHaveBeenCalled();
+  });
+
+  it("stacks policies as cards on a phone, ten at a time, with no sideways table", () => {
+    const original = window.matchMedia;
+    window.matchMedia = ((query: string) => ({ matches: query.includes("max-width: 639px"), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() })) as unknown as typeof window.matchMedia;
+    try {
+      const rows = Array.from({ length: 12 }, (_, index) => policy({ key: `Combined:phone-${index}`, policy_number: `PHONE-${index}`, client: `Phone Client ${index}`, chargeback: index === 0 ? 250 : null }));
+      render(<PolicyBookView book={parseFinancePolicyBook(payload("agent-own", rows), "agent-own")} />);
+      const list = screen.getByRole("list", { name: "Policies" });
+      expect(screen.queryByRole("table")).toBeNull();
+      expect(within(list).getAllByRole("listitem")).toHaveLength(10);
+      expect(within(list).getByText("Phone Client 0")).toBeVisible();
+      expect(within(list).getByText("Recorded chargeback: $250.00")).toBeVisible();
+      expect(within(list).queryByText("Phone Client 11")).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Show 2 more of 12 policies" }));
+      expect(within(list).getAllByRole("listitem")).toHaveLength(12);
+      expect(screen.queryByRole("button", { name: /more of 12 policies/ })).toBeNull();
+    } finally {
+      window.matchMedia = original;
+    }
   });
 });

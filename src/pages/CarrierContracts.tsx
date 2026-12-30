@@ -102,16 +102,16 @@ export default function CarrierContracts() {
 
   const title = mode === "carriers" ? "Carrier directory" : mode === "requests" ? "Contracting" : mode === "history" ? "Intake history" : mode === "legacy" ? "Historical review" : mode === "receipts" ? "Agent contract receipts" : "Writing numbers";
   const subtitle = mode === "carriers"
-    ? "Carrier entries currently marked active in the saved directory. Confirm available contracting options in MGN."
+    ? "Active carrier entries in the saved directory."
     : mode === "requests"
-    ? "Open MGN, prepare the request and follow its receipt. Carrier approval is confirmed separately."
+    ? "Send requests in MGN. Approval is separate."
     : mode === "history"
-    ? "Earlier intake records retained for reference. Current submissions and carrier confirmations are tracked separately."
+    ? "Earlier intake records kept for reference."
     : mode === "legacy"
-    ? "Previous portal checks and placement-level history. This list does not define the current carrier lineup."
+    ? "Previous portal checks and placement history."
     : mode === "receipts"
-    ? "Check the agent's profile and record a received contract after verifying it in the carrier portal."
-    : "Writing and contract numbers that carriers have issued, kept on record. E&O certificates live on each agent's profile documents.";
+    ? "Record a received contract after verifying it."
+    : "Contract numbers carriers have issued, on record.";
 
   return (
     <div className="page-enter mx-auto w-full max-w-6xl space-y-5 px-4 pb-24 sm:px-6">
@@ -272,7 +272,7 @@ function ContractingLinkCard({ copyLink, copiedId }: { copyLink: (id: string, ur
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0 sm:flex-1">
           <h2 className="text-base font-semibold text-foreground">Start in MGN</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">MGN opens the carrier portal. The Galaxy profile link collects the signed-in agent&apos;s details for review. Recruiting and new account setup start in Grow my team.</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">MGN opens the carrier portal. The Galaxy profile link collects the signed-in agent&apos;s details for review.</p>
         </div>
         <Button asChild className="h-10"><a href={url} target="_blank" rel="noopener noreferrer">Open MGN portal</a></Button>
         <Button size="sm" variant="outline" className="h-10" onClick={() => copyLink("contracting-profile-link", CONTRACTING_PROFILE_URL)}>

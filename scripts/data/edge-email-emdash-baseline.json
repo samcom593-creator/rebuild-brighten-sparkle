@@ -1,6 +1,6 @@
 {
   "note": "WIB em-dash ratchet: per-file count of raw em/en-dash chars in recipient-facing edge-email functions (see scripts/check-edge-email-emdash.mjs). Only lower these. sendEmail() humanizes at the boundary, so routing a function through it (and dropping its direct `new Resend(`) is the way to clear an entry.",
-  "total": 169,
+  "total": 168,
   "files": {
     "supabase/functions/add-agent/index.ts": 2,
     "supabase/functions/apex-alert-dispatch/index.ts": 1,
@@ -36,7 +36,7 @@
     "supabase/functions/send-agent-nudge/index.ts": 2,
     "supabase/functions/send-batch-blast/index.ts": 2,
     "supabase/functions/send-bulk-unlicensed-outreach/index.ts": 3,
-    "supabase/functions/send-calendly-invite/index.ts": 2,
+    "supabase/functions/send-calendly-invite/index.ts": 1,
     "supabase/functions/send-couldnt-reach-email/index.ts": 7,
     "supabase/functions/send-course-enrollment-email/index.ts": 2,
     "supabase/functions/send-course-hurry-emails/index.ts": 4,

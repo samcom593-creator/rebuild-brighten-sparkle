@@ -9,6 +9,9 @@ describe("consumer Ethos coverage invitation receipts", () => {
     expect(message.text).toContain(ETHOS_CONSUMER_COVERAGE_URL);
     expect(message.text).toContain("does not confirm coverage or approval");
     expect(message.text).not.toMatch(/<script>|contracting|join my team|guaranteed approval/i);
+    // Sam 2026-12-10: never name Galaxy Financial to a client, and never send a client the agent invite page.
+    expect(message.text).not.toMatch(/galaxy/i);
+    expect(ETHOS_CONSUMER_COVERAGE_URL).toBe("https://app.ethoslife.com/partner/e1c102");
   });
   it("records provider acceptance only with an actual provider id", async () => {
     const send = vi.fn().mockResolvedValue({ ok: true, id: "provider-123" });

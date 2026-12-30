@@ -1,4 +1,5 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { Bell, CheckCircle2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,18 +13,31 @@ import { PageLoadingSkeleton } from "@/components/ui/page-loading-skeleton";
 import { formatDistanceToNow } from "date-fns";
 import { myNotificationsKey, useMyNotifications } from "@/hooks/useUnreadNotifications";
 
+/** "new_applicant" reads as "New applicant": the type is a machine key, the tag is for people. */
+function notificationTypeLabel(type: string): string {
+  const words = type.replace(/[_-]+/g, " ").trim();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Rows drawn before "Show more". All 150 at once made a 21,000px page on a phone. */
+const PAGE_SIZE = 20;
+
 export default function MyNotifications() {
-  usePageTitle("My Notifications · Galaxy");
+  usePageTitle("Notifications · Galaxy");
   const { user } = useAuth();
   const qc = useQueryClient();
 
   const { data, isLoading, isError, refetch } = useMyNotifications();
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  // Opening the page marks everything read, so remember what was new or the "new" tags vanish before anyone sees them.
+  const [newOnOpen, setNewOnOpen] = useState<ReadonlySet<string>>(new Set());
 
   // Mark visible notifications as read on mount (no spam if already read)
   useEffect(() => {
     if (!user?.id) return;
     const unread = (data ?? []).filter((n) => !n.read_at).map((n) => n.id);
     if (unread.length === 0) return;
+    setNewOnOpen((seen) => unread.every((id) => seen.has(id)) ? seen : new Set([...seen, ...unread]));
     supabase
       .from("notifications")
       .update({ read_at: new Date().toISOString() })
@@ -35,18 +49,19 @@ export default function MyNotifications() {
   if (isLoading) return <PageLoadingSkeleton />;
   if (!user) return <div className="p-6">Sign in to view notifications.</div>;
 
-  const unreadCount = (data ?? []).filter((n) => !n.read_at).length;
+  const isNew = (n: { id: string; read_at: string | null }) => !n.read_at || newOnOpen.has(n.id);
+  const newCount = (data ?? []).filter(isNew).length;
 
   return (
     <div className="p-4 sm:p-6 max-w-3xl mx-auto space-y-4">
       <PageHeader
         accent="primary"
-        eyebrow="Notifications"
+        eyebrow="For you"
         eyebrowIcon={<Bell className="h-3 w-3" />}
-        title="My Notifications"
+        title="Notifications"
         subtitle={
-          isError ? "Inbox unavailable" : unreadCount > 0
-            ? `${data?.length ?? 0} total · ${unreadCount} unread`
+          isError ? "Inbox unavailable" : newCount > 0
+            ? `${data?.length ?? 0} total · ${newCount} new`
             : `${data?.length ?? 0} total · all caught up`
         }
       />
@@ -72,16 +87,16 @@ export default function MyNotifications() {
             <CardTitle className="text-base">Recent</CardTitle>
           </CardHeader>
           <CardContent className="divide-y divide-border/50 p-0">
-            {data.map((n) => (
+            {data.slice(0, visibleCount).map((n) => (
               <div key={n.id} className="flex items-start justify-between gap-3 p-4">
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2 flex-wrap">
                     <span className="font-medium">{n.title ?? "Notification"}</span>
-                    {!n.read_at && <Badge variant="default" className="text-[11px]">new</Badge>}
+                    {isNew(n) && <Badge variant="default" className="text-[11px]">new</Badge>}
                     {n.priority === "high" && (
                       <Badge variant="destructive" className="text-[11px]">high</Badge>
                     )}
-                    {n.type && <Badge variant="outline" className="text-[11px]">{n.type}</Badge>}
+                    {n.type && <Badge variant="outline" className="text-[11px]">{notificationTypeLabel(n.type)}</Badge>}
                   </div>
                   {n.body && (
                     <p className="text-sm text-muted-foreground mt-1">{n.body}</p>
@@ -91,14 +106,19 @@ export default function MyNotifications() {
                   </p>
                 </div>
                 {n.link && (
-                  <Button asChild size="sm" variant="ghost">
-                    <a href={n.link}>Open</a>
+                  <Button asChild size="sm" variant="outline" className="min-h-11 shrink-0">
+                    {/^\/(?!\/)/.test(n.link) ? <Link to={n.link}>Open</Link> : <a href={n.link}>Open</a>}
                   </Button>
                 )}
               </div>
             ))}
           </CardContent>
         </Card>
+      )}
+      {data && data.length > visibleCount && (
+        <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}>
+          Show more ({data.length - visibleCount} left)
+        </Button>
       )}
 
       <p className="text-[12px] text-muted-foreground text-center">

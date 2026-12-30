@@ -1,3 +1,4 @@
+import { PhoneNumberLink } from "@/components/shared/PhoneNumberLink";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, Ban, CalendarCheck, ChevronRight, Clock, Loader2, Mail, MessageSquare, Pencil, Phone, PhoneMissed, PhoneOff, ThumbsDown, ThumbsUp, UserPlus, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
@@ -385,11 +386,8 @@ export function PersonPanel({ row, userId, backendReady, canAssign, staff, staff
     !textHref && availability.sms.reason && availability.sms.reason !== availability.call.reason ? `Text: ${availability.sms.reason}` : null,
     !emailHref && availability.email.reason ? `Email: ${availability.email.reason}` : null,
   ].filter(Boolean) as string[];
-  // One gold button at a time: Call until an outcome is picked, then Save & next person.
-  const callVariant = draft.outcome || planOnly ? "outline" : "default";
 
   const who = [
-    row.phone ? formatPhoneDisplay(row.phone) : "No phone",
     localTime ? `${localTime} their time` : null,
     row.state,
     licenseWord(row.license_status),
@@ -440,18 +438,8 @@ export function PersonPanel({ row, userId, backendReady, canAssign, staff, staff
 
       {/* Reach them — opening a link records nothing; the outcome below is the record. */}
       <section aria-label="Contact" className="space-y-2">
-        <div className="grid grid-cols-3 gap-2">
-          {callHref ? (
-            <Button asChild variant={callVariant} className={cn("h-12 text-base", callVariant === "outline" && RAISED)} onClick={() => noteChannel("call")}>
-              <a href={callHref} {...contactLinkProps(callHref)} aria-label={`Call ${fullName(row)}`}>
-                <Phone className="h-5 w-5" /> Call
-              </a>
-            </Button>
-          ) : (
-            <Button variant="outline" className={cn("h-12 text-base", RAISED)} disabled title={availability.call.reason ?? undefined} aria-label="Call unavailable">
-              <Phone className="h-5 w-5" /> Call
-            </Button>
-          )}
+        <div className="flex flex-wrap items-center gap-2">
+          <PhoneNumberLink phone={row.phone} name={fullName(row)} disabled={!availability.call.allowed} onClick={() => noteChannel("call")} />
           {textHref ? (
             <Button asChild variant="outline" className={cn("h-12 text-base", RAISED)} onClick={() => noteChannel("sms")}>
               <a href={textHref} {...contactLinkProps(textHref)} aria-label={`Text ${fullName(row)}`}>

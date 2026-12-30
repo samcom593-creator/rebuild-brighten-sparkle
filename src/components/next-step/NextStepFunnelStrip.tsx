@@ -51,7 +51,11 @@ export function NextStepFunnelStrip() {
             const heightPct = Math.max(2, Math.round((s.in_stage / maxInStage) * 100));
             const stalledPct =
               s.in_stage > 0 ? Math.round((s.stalled / s.in_stage) * 100) : 0;
-            const colorHex = "#C9A961"; // brand gold default; the view returns a color_hex on related rows we could swap in later
+            // Galaxy brand accent is the --primary HSL token (red), consumed via
+            // hsl(var(--primary) / <alpha>). Was retired Apex gold #C9A961 — removed
+            // on the Apex->Galaxy rebrand (PR#173 / check-retired-gold-literals).
+            const fillTop = "hsl(var(--primary) / 0.8)";
+            const fillBottom = "hsl(var(--primary) / 0.4)";
             return (
               <Tooltip key={s.stage_key}>
                 <TooltipTrigger asChild>
@@ -70,7 +74,7 @@ export function NextStepFunnelStrip() {
                         className="absolute inset-x-0 bottom-0"
                         style={{
                           height: "100%",
-                          background: `linear-gradient(180deg, ${colorHex}cc 0%, ${colorHex}66 100%)`,
+                          background: `linear-gradient(180deg, ${fillTop} 0%, ${fillBottom} 100%)`,
                         }}
                       />
                       {/* stalled overlay */}

@@ -402,7 +402,7 @@ function ShippedSection({ userId, isCurrent }: PrivateSectionProps) {
 }
 
 /* ============================================================
-   SECTION 4 — CONTENT COMMAND (draft queue + what to post next)
+   SECTION 4: CONTENT DRAFTS (draft queue + what to post next)
    ============================================================ */
 function ContentCommandSection({ userId, isCurrent }: PrivateSectionProps) {
   const { data: drafts } = useQuery({
@@ -464,10 +464,10 @@ function ContentCommandSection({ userId, isCurrent }: PrivateSectionProps) {
     <Card className="border-amber-500/30 bg-amber-500/[0.03]">
       <CardHeader className="pb-3 flex flex-row items-center justify-between">
         <CardTitle className="flex items-center gap-2 text-lg">
-          <Radio className="w-4 h-4 text-amber-300" /> CONTENT COMMAND
+          <Radio className="w-4 h-4 text-amber-300" /> CONTENT DRAFTS
         </CardTitle>
         <Button asChild size="sm" variant="outline">
-          <Link to="/dashboard/admin/content-command">Open drafts</Link>
+          <Link to="/dashboard/admin/social-media-bot">Open drafts</Link>
         </Button>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -533,7 +533,7 @@ function NextActionsSection({ userId, isCurrent }: PrivateSectionProps) {
   });
 
   const actions = [
-    data?.draftCount ? { label: `Stamp ${data.draftCount} content drafts`, href: "/dashboard/admin/content-command", tone: "text-amber-300" } : null,
+    data?.draftCount ? { label: `Stamp ${data.draftCount} content drafts`, href: "/dashboard/admin/social-media-bot", tone: "text-amber-300" } : null,
     data?.pendingTelegram ? { label: `Bind ${data.pendingTelegram} Telegram HQ channels`, href: "/dashboard/admin/telegram-bot", tone: "text-rose-300" } : null,
     data?.unclaimedCount ? { label: `Review ${data.unclaimedCount} new applicants`, href: "/dashboard/admin/unclaimed", tone: "text-info" } : null,
     { label: "Run final branch QA before merge/deploy", href: "/dashboard/system-health", tone: "text-emerald-300" },
@@ -704,7 +704,7 @@ function SamHQContent({ userId }: { userId: string }) {
         eyebrow="Sam · HQ"
         eyebrowIcon={<Crown className="h-3 w-3" />}
         title="Sam HQ"
-        subtitle="One command surface. Today's must-do, this week, what shipped, what leaks. Edits sync across devices every five minutes."
+        subtitle="One command surface. Today, this week, what leaks."
       />
 
       <TelegramStatusTile userId={userId} isCurrent={isCurrent} />

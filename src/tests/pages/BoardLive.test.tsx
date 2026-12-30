@@ -78,7 +78,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("BoardLive", () => {
-  it("opens on today and adds the team bonus once", async () => {
+  it("opens on today and shows real team production", async () => {
     renderBoard();
     expect(await screen.findByText("Jontay Taylor")).toBeInTheDocument();
     expect(screen.getByText("Ranked by today’s posted annual premium.")).toBeInTheDocument();
@@ -87,21 +87,18 @@ describe("BoardLive", () => {
     expect(await within(totals).findByText("$89,609.00")).toBeInTheDocument();
     expect(screen.queryByText(/team bonus|includes.*10,000/i)).toBeNull();
     expect(document.body).not.toHaveTextContent(/\bpoints?\b/i);
-    expect(within(totals).getByText("Team deals · 47")).toBeInTheDocument();
+    expect(within(totals).queryByText(/Team deals|Recognition total/)).toBeNull();
     expect(screen.queryByText("$47,766")).not.toBeInTheDocument();
     expect(screen.getByText("3 cheers")).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/lead spend/i);
     expect(screen.getByText(/Jontay Taylor leads · next milestone \$45,000/)).toBeInTheDocument();
   });
 
-  it("shows the flat 80% leaderboard illustration to an agent", async () => {
-    db.board = payload(false);
+  it.each([true, false])("never shows estimated income (full reader: %s)", async (full) => {
+    db.board = payload(full);
     renderBoard();
     await screen.findByText("Jontay Taylor");
-    expect(screen.queryByText("Est. earnings")).not.toBeInTheDocument();
-    expect(screen.getAllByText("Est. income")).toHaveLength(2);
-    expect(screen.getByText(/Estimated income uses 80%/)).toBeInTheDocument();
-    expect(screen.getByText("$33,046")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/est(imated|\.)? (income|earnings)|33,046|24,784/i);
   });
 
   it("shows last month for ?m=-1", async () => {

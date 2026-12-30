@@ -615,7 +615,7 @@ export default function DashboardCommandCenter() {
             eyebrow="Admin · Command"
             eyebrowIcon={<Crown className="h-3 w-3" />}
             title="Command Center"
-            subtitle="Full agency control. Every metric live, every agent within reach, zero spreadsheets."
+            subtitle="Every metric live, every agent within reach."
             actions={
               <>
                 <HiddenCardsManager catalog={HIDEABLE_CARDS} />
@@ -680,9 +680,9 @@ export default function DashboardCommandCenter() {
               onClick={() => setStatPopup({ type: "activeAgents", open: true })}
             >
               <CardContent className="p-4">
-                <div className="mb-3 h-1 w-14 rounded-full bg-slate-500/80 transition-all group-hover:w-20" />
+                <div className="mb-3 h-1 w-14 rounded-full bg-muted/60 transition-all group-hover:w-20" />
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-md bg-slate-500/10 ring-1 ring-cyan-500/15">
+                  <div className="p-2 rounded-md bg-muted/60 ring-1 ring-cyan-500/15">
                     <Users className="h-5 w-5 text-primary" />
                   </div>
                   <div>
@@ -855,7 +855,7 @@ export default function DashboardCommandCenter() {
                   <div className="space-y-2 overflow-y-auto scrollbar-custom px-6 pb-6 max-h-none lg:max-h-[70vh]">
                     {filteredAgents.slice(0, visibleCount).map((agent, index) => (
                       <motion.div
-                        key={agent.id}
+                        key={`${agent.id}:${index}`}
                         whileHover={{ y: -2 }}
                         transition={{ duration: 0.16 }}
                         onClick={() => setSelectedAgent(agent)}

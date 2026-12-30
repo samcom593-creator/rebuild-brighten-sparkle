@@ -30,7 +30,6 @@ const json = (b: unknown, status = 200) =>
 // licensed applicant got three booking asks for two different events); it stays deployed,
 // staff-gated, for manual resends.
 const INTERVIEW_URL = SCHEDULING_LINKS.licensed;
-const IG = "@sell4daddy";
 const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
@@ -75,17 +74,16 @@ Deno.serve(async (req: Request): Promise<Response> => {
       <h1 style="color:#fff;margin:0;font-size:24px;">You're licensed. Let's talk.</h1>
     </div>
     <div style="padding:26px 22px;background:#ffffff;border:1px solid #e5e7eb;border-top:none;border-radius:0 0 12px 12px;">
-      <p style="color:#111827;font-size:16px;margin:0 0 14px;">${first}, you're licensed, so the next step is a quick 10 to 15 minute interview call.</p>
+      <p style="color:#111827;font-size:16px;margin:0 0 14px;">${first}, you're licensed, so the next step is a quick 10-minute interview call.</p>
       <p style="color:#374151;font-size:15px;line-height:1.55;margin:0 0 22px;">Pick a time that works for you. We'll walk your plan and get you moving.</p>
       <p style="text-align:center;margin:0 0 22px;">
         <a href="${INTERVIEW_URL}" style="display:inline-block;background:#047857;color:#fff;text-decoration:none;padding:14px 32px;border-radius:8px;font-weight:700;font-size:16px;">Book your interview</a>
       </p>
       <p style="color:#6b7280;font-size:13px;margin:0;">Or paste this link: <a href="${INTERVIEW_URL}" style="color:#047857;">${INTERVIEW_URL}</a></p>
       <p style="color:#111827;margin:24px 0 0;">Talk soon,<br/><strong>Sam</strong><br/>${BRAND_NAME}</p>
-      <p style="color:#9ca3af;font-size:12px;margin:16px 0 0;">Instagram ${IG}</p>
     </div>
   </div>`;
-  const text = `${first}, you're licensed. The next step is a quick 10 to 15 minute interview call. Book a time: ${INTERVIEW_URL} . Talk soon, Sam, ${BRAND_NAME}. Instagram ${IG}`;
+  const text = `${first}, you're licensed. The next step is a quick 10-minute interview call. Book a time: ${INTERVIEW_URL} . Talk soon, Sam, ${BRAND_NAME}.`;
 
   if (!resend) return json({ ok: true, skipped: "resend not configured" });
   try {

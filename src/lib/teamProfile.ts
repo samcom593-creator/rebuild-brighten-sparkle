@@ -251,6 +251,20 @@ export function signInWords(profile: TeamProfile | null | undefined, nowMs: numb
   return { text: `Signed in ${days} days ago`, tone: days >= 14 ? "warn" : null };
 }
 
+/**
+ * The login fact a leader can act on (2026-12-08, Sam: "it shows logins, what am I supposed to do with the data?").
+ * null when they are fine (in within the last 2 days) or the facts have not loaded; otherwise the words and
+ * the move: someone with no login, never in, or away 3+ days gets texted their login link from the row.
+ */
+export function loginNudge(profile: Pick<TeamProfile, "has_login" | "last_sign_in_at"> | null | undefined, nowMs: number = Date.now()): { text: string; days: number | null } | null {
+  if (!profile) return null;
+  if (!profile.has_login) return { text: "No login yet", days: null };
+  if (!profile.last_sign_in_at) return { text: "Never signed in", days: null };
+  const days = daysSinceInstant(profile.last_sign_in_at, nowMs);
+  if (days === null || days < 3) return null;
+  return { text: `Not in the app for ${days} days`, days };
+}
+
 /** The public Instagram page for a handle; null when none is on file. */
 export function instagramUrl(handle: string | null | undefined): string | null {
   const h = (handle ?? "").replace(/^@+/, "").trim();

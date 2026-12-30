@@ -441,7 +441,7 @@ export default function AgentPipeline() {
     count: applications.filter((a) => getColumnForApp(a) === col.id).length,
     color: col.id === "licensed"
       ? "bg-emerald-500" : col.id === "dormant"
-      ? "bg-slate-500"   : col.id === "needs_outreach"
+      ? "bg-muted-foreground/50"   : col.id === "needs_outreach"
       ? "bg-red-500"     : "bg-primary",
   })), [applications]);
 
@@ -621,7 +621,7 @@ export default function AgentPipeline() {
 
   return (
     <>
-      <PageHeader title="My Pipeline" subtitle="Follow recruits through licensing and reach out when they stall."
+      <PageHeader title="My Pipeline" subtitle="Follow recruits through licensing."
         icon={<Users className="size-4" aria-hidden />} tone="royal" accent="purple" />
       <div className="galaxy-card mb-6 flex flex-wrap items-center gap-2 border p-3">
         {(isManager || isAdmin) && (

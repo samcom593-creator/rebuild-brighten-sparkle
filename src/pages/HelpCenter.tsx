@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SupportDesk } from "@/components/support/SupportDesk";
+import { helpRequestPrefill } from "@/lib/helpRequest";
 import { cn } from "@/lib/utils";
 
 interface FaqItem {
@@ -68,13 +69,14 @@ const FAQ: FaqItem[] = [
 
   // Tools
   { category: "Tools", q: "How do I use the dialer?",
-    a: "Select Get a Dialer in My Leads to request ReadyMode access. Track the request in Support Desk and use My Leads for your assigned leads.",
-    links: [{ label: "Open My Leads", to: "/dashboard/my-leads" }, { label: "Track my request", to: "/dashboard/help?tab=desk" }] },
+    a: "Open Galaxy Dialer from the menu. It runs inside Galaxy, so there is no second login. If it says your seat is not on, tap Request dialer access on that page. Sam switches seats on, and you can follow your request here in Support Desk.",
+    links: [{ label: "Open Galaxy Dialer", to: "/dashboard/dialer" }, { label: "Open My Leads", to: "/dashboard/my-leads" }, { label: "Track my dialer request", to: "/dashboard/help?tab=desk" }] },
   { category: "Tools", q: "How do I request a lead pack?",
     a: "Send a request with the pack and quantity you need. The team will confirm availability and tell you what happens next in Support Desk.",
     links: [{ label: "Request a lead pack", to: "/dashboard/help?tab=desk&topic=lead-packs" }] },
   { category: "Tools", q: "Where's the AI assistant?",
-    a: "There is no in-app AI chat right now. Open the Support Desk tab on this page or message your manager, and we will answer." },
+    a: "There is no in-app AI chat right now. Open the Support Desk tab on this page and we will answer.",
+    links: [{ label: "Open Support Desk", to: "/dashboard/help?tab=desk" }] },
   { category: "Tools", q: "How do I share a Galaxy win on social?",
     a: "Tap 'Add a Deal' in the sidebar or mobile Actions, enter the deal details, and save. The deal celebration appears after the saved record is confirmed." },
 
@@ -82,7 +84,8 @@ const FAQ: FaqItem[] = [
   { category: "Brand + Culture", q: "What's the Galaxy Standard?",
     a: "Hold the Standard. Average is the disease. Read the full brand voice script under Scripts → Brand once your required training is complete. We don't chase low-rated carriers, we don't compromise client coverage for commission, and we don't work with agents who do." },
   { category: "Brand + Culture", q: "I want to post content but I'm new — what's safe to say?",
-    a: "Talk about what you're learning, who you're protecting, and what you're discovering about the industry. Avoid: client names, claim amounts, anything that could be construed as advice without a license, and lying about ratings. When in doubt: ask your manager." },
+    a: "Talk about what you're learning, who you're protecting, and what you're discovering about the industry. Avoid: client names, claim amounts, anything that could be construed as advice without a license, and lying about ratings. When in doubt, ask in Support Desk before you post.",
+    links: [{ label: "Ask before I post", to: "/dashboard/help?tab=desk" }] },
 ];
 
 const CATEGORIES = Array.from(new Set(FAQ.map((f) => f.category)));
@@ -93,6 +96,7 @@ export default function HelpCenter() {
   const activeTab = searchParams.get("tab") === "desk" ? "desk" : "faq";
   const isLeadPackRequest = searchParams.get("topic") === "lead-packs";
   const isCaseDesignRequest = searchParams.get("topic") === "case-design";
+  const isBugReport = activeTab === "desk" && searchParams.get("topic") === "bug";
   const [search, setSearch] = useState("");
   const [activeCat, setActiveCat] = useState("All");
 
@@ -105,22 +109,28 @@ export default function HelpCenter() {
   }, [search, activeCat]);
 
   const showDesk = () => {
-    if (activeTab !== "desk") setSearchParams({ tab: "desk" });
+    if (activeTab !== "desk" || isBugReport) setSearchParams({ tab: "desk" });
   };
 
   return (
     <div className="page-enter mx-auto w-full max-w-5xl space-y-6 px-4 pb-24 pt-2 sm:px-6">
-      <PageHeader title={activeTab === "desk" ? "Support Desk" : "Help Center"} tone="cool" accent="cyan"
+      <PageHeader title={isBugReport ? "Report a bug" : activeTab === "desk" ? "Support Desk" : "Help Center"} tone="cool" accent="cyan"
         viewControls={
           <div className="flex flex-wrap gap-2" role="group" aria-label="Help views">
             <Button type="button" variant={activeTab === "faq" ? "default" : "outline"}
               aria-pressed={activeTab === "faq"} onClick={() => setSearchParams({})}>Find an answer</Button>
-            <Button type="button" variant={activeTab === "desk" ? "default" : "outline"}
-              aria-pressed={activeTab === "desk"} onClick={showDesk}>Support Desk</Button>
+            <Button type="button" variant={activeTab === "desk" && !isBugReport ? "default" : "outline"}
+              aria-pressed={activeTab === "desk" && !isBugReport} onClick={showDesk}>Support Desk</Button>
+            <Button type="button" variant={isBugReport ? "default" : "outline"}
+              aria-pressed={isBugReport} onClick={() => setSearchParams({ tab: "desk", topic: "bug" })}>Report a bug</Button>
           </div>
         }
       />
-      {activeTab === "desk" ? <SupportDesk key={searchParams.get("topic") ?? "general"} leadPackRequest={isLeadPackRequest} caseDesignRequest={isCaseDesignRequest} /> : (
+      {activeTab === "desk" ? <SupportDesk key={`${searchParams.get("topic") ?? "general"}:${searchParams.get("need") ?? ""}`} leadPackRequest={isLeadPackRequest} caseDesignRequest={isCaseDesignRequest} bugReport={isBugReport} prefill={helpRequestPrefill(searchParams.get("need"))} /> : (
+        <>
+        <Link to="/dashboard/resources" className="flex min-h-12 items-center justify-between gap-3 rounded-lg border border-primary/50 bg-primary/10 px-4 py-3 font-semibold hover:bg-primary/20">
+          Newest answers and the training videos are in Resources. Start there. <ArrowRight className="h-4 w-4 shrink-0" aria-hidden />
+        </Link>
         <div className="grid gap-5 md:grid-cols-[minmax(10rem,14rem)_minmax(0,1fr)] md:gap-8">
           <div className="galaxy-card h-fit space-y-2 border p-3 sm:p-4">
             <label className="block text-sm font-semibold" htmlFor="help-topic">Topic</label>
@@ -163,6 +173,7 @@ export default function HelpCenter() {
             </Button>
           </section>
         </div>
+        </>
       )}
     </div>
   );

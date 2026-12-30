@@ -13,6 +13,7 @@ Deno.test("greeting serves both cohorts and sends receipts to the portal, not th
   assert(t.includes("Already licensed?") && t.includes("#general"));
   assert(t.includes("Upload your course receipt in your Galaxy portal"));
   assert(t.includes("don't post receipts here"));
+  assert(t.includes("Every Monday at 10:00 AM Central") && t.includes("C0BSRRNVC2V"), "Monday meeting line missing");
   assert(!/post a screenshot[^.]*right here in this channel/i.test(t), "old 'post it here' instruction is back");
 });
 

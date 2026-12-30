@@ -43,6 +43,7 @@ export interface OwnerProductionWorklist {
   producers_at_goal_today: number;
   producers_at_goal?: Array<Pick<ProductionFollowUp, "agent_id" | "name" | "deals_today">>;
   production_degraded: boolean;
+  stale_production_sources?: { origin: string; last_posted: string | null }[];
   has_verified_payouts: boolean;
   hires: ProductionHire[];
   producers: ProductionFollowUp[];
@@ -85,11 +86,31 @@ export function getHireIntervention(hire: ProductionHire, today: string, degrade
         `/dashboard/training/progress?agentId=${encodeURIComponent(hire.agent_id)}`);
     }
     if (!hire.field_day) return result("Run coached field block", "Field activity unverified");
-    if (degraded) return result("Review first deal", "Production feed incomplete");
+    if (degraded) return result("Review first deal", "Confirm whether a first deal was posted");
     if (hire.calls_7d === 0) return result("Restart coached dialing", "No recent call activity verified");
     return result("Coach the close", "Field activity verified");
   }
   if (!hire.paid_day) return result("Verify first commission", hire.hit_days >= 3 ? "Repeat production verified" : "Follow commission and next deal");
   if (hire.hit_days < 3) return result("Coach the next deal", "First commission verified");
   return result("View producer", "First commission and recent pace verified");
+}
+
+export function productionPriorities(data: OwnerProductionWorklist) {
+  const inactive = new Set(data.hires.filter(h => h.inactive_reason).map(h => h.agent_id));
+  const people = new Map([...data.producers, ...data.hires].map(p => [p.agent_id, p]));
+  return Array.from(people.values()).flatMap(person => {
+    if (inactive.has(person.agent_id)) return [];
+    const hire = "field_due" in person ? getHireIntervention(person, data.today, data.production_degraded) : null;
+    const due = person.follow_up_on;
+    const lane: "Needs ownership" | "Act today" | "Scheduled" | null = !person.manager_name ? "Needs ownership"
+      : (due && due <= data.today) || hire?.urgent ? "Act today"
+      : due ? "Scheduled" : null;
+    if (!lane) return [];
+    return [{
+      person, lane, due, checkpoint: hire?.checkpoint,
+      action: !person.manager_name ? "Assign manager" : hire?.action ?? "Review follow-up",
+      detail: hire?.detail ?? "Check the last commitment and record the next step.",
+      href: hire?.href ?? "/dashboard/team?person=" + encodeURIComponent(person.agent_id),
+    }];
+  }).sort((a, b) => (a.due ?? a.checkpoint ?? "").localeCompare(b.due ?? b.checkpoint ?? "") || a.person.name.localeCompare(b.person.name));
 }

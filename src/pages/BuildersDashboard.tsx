@@ -205,7 +205,7 @@ const TITLE_TONE: Record<string, string> = {
   "Agency Owner": "border-amber-400/50 bg-amber-400/10 text-amber-300",
   "Agency Owner Track - Not Qualified Yet": "border-info/30 bg-info/10 text-info",
   Manager: "border-emerald-400/50 bg-emerald-400/10 text-emerald-300",
-  Agent: "border-slate-400/40 bg-slate-400/10 text-slate-600 dark:text-slate-300",
+  Agent: "border-border bg-muted/60 text-slate-600 dark:text-slate-300",
 };
 
 const SORT_LABELS: Record<SortKey, string> = {
@@ -586,7 +586,7 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
         eyebrow="Recruiting Operating System"
         eyebrowIcon={<Network className="h-3 w-3" />}
         title={modeTitle}
-        subtitle="Builder ranking, licensing pressure, agency-owner qualification, referral links, and downline visibility."
+        subtitle="Builder ranking, licensing pressure, downline."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button asChild variant={mode === "builders" ? "default" : "outline"} size="sm">
@@ -789,7 +789,8 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
       </div>
 
       {selected ? (
-        <div className="mt-5 grid gap-4 xl:grid-cols-[420px_minmax(0,1fr)]">
+        // grid-cols-1 is minmax(0, 1fr): the implicit column grew to the cards' widest content, 13px past a 390px window.
+        <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-[420px_minmax(0,1fr)]">
           <Card className="border-border/50 bg-card/70">
             <CardHeader className="pb-3">
               <div className="flex items-start justify-between gap-3">
@@ -802,9 +803,8 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
                     <Badge variant="outline">{TRACK_LABEL[selected.builder_track]}</Badge>
                   </div>
                 </div>
-                <Button asChild variant="ghost" size="icon"
-                aria-label="Copy referral link">
-                  <Link to={`/agent/${selected.agent_id}`} aria-label="Open agent profile">
+                <Button asChild variant="ghost" size="icon" aria-label="Open agent profile">
+                  <Link to={`/dashboard/agent/${selected.agent_id}`}>
                     <ExternalLink className="h-4 w-4" />
                   </Link>
                 </Button>
@@ -878,7 +878,7 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
                 {directAgents.length === 0 ? (
                   <p className="text-sm text-muted-foreground">No direct agents under this builder yet.</p>
                 ) : (
-                  <div className="grid gap-2 md:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
                     {directAgents.map((agent) => (
                       <div key={agent.id} className="rounded-md border border-border/50 bg-background/60 p-3">
                         <div className="flex items-start justify-between gap-3">
@@ -890,7 +890,8 @@ export default function BuildersDashboard({ mode = "builders" }: { mode?: Dashbo
                             {agent.status ?? "unknown"}
                           </Badge>
                         </div>
-                        <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                        {/* Wraps instead of two fixed halves: the stage picker is wider than half a phone card. */}
+                        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
                           <span>License: {agent.license_status ?? "unknown"}</span>
                           <span className="inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>Stage: <HireStageSelect agentId={agent.id} name={agentName(agent)} stage={agent.onboarding_stage} licenseStatus={agent.license_status ?? null} email={agent.profile?.email ?? undefined} /></span>
                         </div>

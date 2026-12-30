@@ -1,3 +1,4 @@
+import { PhoneNumberLink } from "@/components/shared/PhoneNumberLink";
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -5,12 +6,13 @@ import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
-import { contactLinkProps, formatPhoneDisplay, phoneHref, smsHref } from "@/lib/phone";
+import { contactLinkProps, smsHref } from "@/lib/phone";
+import { instagramProfileLink } from "@/lib/instagram";
 import {
   OUTCOMES, callReason, contractingLink, fetchCallList, followupText, licenseText, logFollowup, smsBody,
   type CallRow, type FollowupChannel, type FollowupOutcome,
 } from "@/lib/contractingRequests";
-import { ChevronDown, Copy, MessageSquare, Phone, Search } from "lucide-react";
+import { ChevronDown, Copy, Instagram, MessageSquare, Search } from "lucide-react";
 
 import { stateName } from "@/lib/teamProfile";
 
@@ -50,7 +52,7 @@ export function ContractingCallList() {
     const s = search.trim().toLowerCase();
     return (q.data?.rows ?? []).filter((r) =>
       (!licenseState || licenseStates(r).includes(licenseState)) &&
-      (!s || r.display_name.toLowerCase().includes(s) || (r.phone ?? "").includes(s))
+      (!s || r.display_name.toLowerCase().includes(s) || (r.phone ?? "").includes(s) || (r.instagram_handle ?? "").toLowerCase().includes(s))
     );
   }, [q.data, search, licenseState]);
   const toCall = rows.filter((r) => r.bucket === "to_call");
@@ -75,9 +77,8 @@ export function ContractingCallList() {
   const c = q.data.counts;
 
   const Row = ({ r, muted }: { r: CallRow; muted?: boolean }) => {
-    const call = phoneHref(r.phone);
     const text = smsHref(r.phone, smsBody(r.display_name));
-    const phone = formatPhoneDisplay(r.phone);
+    const instagram = instagramProfileLink(r.instagram_handle);
     const touch = followupText(r);
     return (
       <li className={cn("rounded-xl border border-border bg-card p-3", muted && "opacity-75")}>
@@ -85,17 +86,18 @@ export function ContractingCallList() {
           <button type="button" onClick={() => openPerson(r)} className="min-w-0 flex-1 text-left" aria-label={`Open ${r.display_name}`}>
             <span className="block truncate text-base font-semibold text-foreground">{r.display_name}</span>
             <span className="block text-sm text-muted-foreground">{licenseText(r)} · {callReason(r)}</span>
-            <span className="block text-sm text-foreground/80">{phone || "No phone on file"}{touch ? <span className="text-muted-foreground"> · {touch}</span> : null}</span>
+            {touch ? <span className="block text-sm text-muted-foreground">{touch}</span> : null}
           </button>
-          <div className="flex shrink-0 gap-1.5">
-            {call ? (
-              <a href={call} {...contactLinkProps(call)} onClick={() => start(r, "call")} className={cn(buttonVariants({ size: "sm", variant: "outline" }), "h-10 flex-1 gap-1.5 px-3 sm:flex-none")} aria-label={`Call ${r.display_name}`}>
-                <Phone className="h-4 w-4" aria-hidden /> Call
-              </a>
-            ) : null}
+          <div className="flex flex-wrap gap-1.5">
+            <PhoneNumberLink phone={r.phone} name={r.display_name} onClick={() => start(r, "call")} />
             {text ? (
               <a href={text} {...contactLinkProps(text)} onClick={() => start(r, "text")} className={cn(buttonVariants({ size: "sm", variant: "outline" }), "h-10 flex-1 gap-1.5 px-3 sm:flex-none")} aria-label={`Text ${r.display_name}`}>
                 <MessageSquare className="h-4 w-4" aria-hidden /> Text
+              </a>
+            ) : null}
+            {instagram ? (
+              <a href={instagram.href} target="_blank" rel="noopener noreferrer" className={cn(buttonVariants({ size: "sm", variant: "outline" }), "h-10 flex-1 gap-1.5 px-3 sm:flex-none")} aria-label={`Open @${instagram.handle} on Instagram`} title={`Open @${instagram.handle} on Instagram`}>
+                <Instagram className="h-4 w-4 text-pink-700 dark:text-pink-400" aria-hidden /> IG
               </a>
             ) : null}
             <Button type="button" size="sm" variant="ghost" className="h-10 px-3" onClick={() => setActive({ id: r.agent_id, channel: "note" })} aria-label={`Log a call with ${r.display_name}`}>Log</Button>

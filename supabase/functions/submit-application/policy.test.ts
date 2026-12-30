@@ -62,8 +62,8 @@ Deno.test("suspension gate: no welcome SMS to a suspended or banned login, or wh
   assertEquals(shouldSendWelcomeSms("+15555550100", consent, undefined), false);
 });
 
-Deno.test("the text points at an email: no welcome SMS when the welcome email did not go out", () => {
-  assertEquals(shouldSendWelcomeSms("+15555550100", { smsConsentGiven: true }, { recipientSuspended: false, welcomeSent: false }), false);
+Deno.test("a consented Discord invite still works when email delivery fails", () => {
+  assertEquals(shouldSendWelcomeSms("+15555550100", { smsConsentGiven: true }, { recipientSuspended: false, welcomeSent: false }), true);
 });
 
 Deno.test("index.ts wires the SMS to the welcome outcome (no text before the email's result)", async () => {

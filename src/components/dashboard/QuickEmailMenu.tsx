@@ -71,7 +71,7 @@ const getEmailContent = (
     },
     cold_unlicensed: {
       subject: `${firstName} — your licensing path with Galaxy`,
-      html: `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;padding:20px;"><h2>Hi ${firstName},</h2><p>You applied to Galaxy but you're not licensed yet. That's fine — most of our top producers started there.</p><p>We give you the pre-licensing course, the study path and the exam timeline, and we walk you through the costs before you buy anything. What you do: pass the test, then we plug you into warm leads and weekly pay.</p><p>Reply with where you are in the process, or book a 15-min call: <a href="${callbackLink}">${callbackLink}</a></p><p>— Sam<br/>Galaxy Financial</p></body></html>`,
+      html: `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;padding:20px;"><h2>Hi ${firstName},</h2><p>You applied to Galaxy but you're not licensed yet. That's fine — most of our top producers started there.</p><p>We give you the pre-licensing course, the study path and the exam timeline, and we walk you through the costs before you buy anything. What you do: pass the test, then we plug you into warm leads and weekly pay.</p><p>Reply with where you are in the process, or book a 10-min call: <a href="${callbackLink}">${callbackLink}</a></p><p>— Sam<br/>Galaxy Financial</p></body></html>`,
     },
     followup1_licensed: {
       subject: `Quick follow-up, ${firstName}`,
@@ -102,8 +102,8 @@ const getEmailContent = (
       html: `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;padding:20px;"><h2>Hi ${firstName},</h2><p>Looks like the course slowed down on your end. Tell me which chapter or section is the wall and I'll send you the way through it.</p><p>Reply with the chapter title or screenshot the page you're stuck on.</p><p>— Sam<br/>Galaxy Financial</p></body></html>`,
     },
     schedule_consultation: {
-      subject: `15 minutes, ${firstName}?`,
-      html: `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;padding:20px;"><h2>Hi ${firstName},</h2><p>Let's do 15 minutes this week. I'll walk you through how Galaxy actually works — lead flow, comp, what week-one looks like — and you tell me if it's a fit.</p><p>Grab a slot: <a href="${callbackLink}">${callbackLink}</a></p><p>— Sam<br/>Galaxy Financial</p></body></html>`,
+      subject: `10 minutes, ${firstName}?`,
+      html: `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;padding:20px;"><h2>Hi ${firstName},</h2><p>Let's do 10 minutes this week. I'll walk you through how Galaxy actually works — lead flow, comp, what week-one looks like — and you tell me if it's a fit.</p><p>Grab a slot: <a href="${callbackLink}">${callbackLink}</a></p><p>— Sam<br/>Galaxy Financial</p></body></html>`,
     },
     couldnt_reach_you: {
       subject: `${firstName} — tried to call, didn't get through`,

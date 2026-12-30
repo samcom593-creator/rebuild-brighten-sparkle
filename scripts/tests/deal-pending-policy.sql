@@ -22,6 +22,17 @@ begin
   payload := jsonb_build_object('clientFirstName','Pending','clientLastName','Fixture','clientDob','1980-02-10',
     'clientPhone',phone,'carrierId',carrier,'product','Fixture plan','applicationDate',(current_date-42)::text,
     'premiumMode','monthly','modalPremium',10,'faceAmount',50000,'policyNumber','','policyNumberPending',true);
+  -- Since 2026-12-08 a deal cannot be posted without a number. The hold and the completion flow
+  -- below still serve the deals that were posted pending before that, so build one the old way.
+  if exists(select 1 from pg_trigger where tgrelid='public.deals'::regclass and tgname='trg_require_deal_policy_number') then
+    begin
+      perform public.submit_apex_deal(gen_random_uuid(),payload,writer);
+      raise exception 'Posted a deal without a policy number' using errcode='P0004';
+    exception when sqlstate '22023' then
+      if sqlerrm not like 'A policy or application number is required%' then raise; end if;
+    end;
+    alter table public.deals disable trigger trg_require_deal_policy_number;
+  end if;
   receipt := public.submit_apex_deal(key,payload,writer);
   deal := (receipt->>'dealId')::uuid;
   if receipt->>'status' <> 'submitted' or receipt->>'downstreamState' <> 'queued' or deal is null then

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Pencil, Plus, EyeOff, Loader2, CloudOff, Cloud } from "lucide-react";
 import { toast } from "sonner";
-import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { DAY_THEMES, THEME_TONE, phoenixDateKey } from "@/lib/contentWeek";
@@ -20,7 +19,7 @@ type SaveState = "idle" | "saving" | "saved" | "offline";
 const CATEGORY_DOT: Record<string, string> = {
   faith: "bg-violet-400", health: "bg-emerald-400", sales: "bg-primary", recruiting: "bg-orange-400",
   content: "bg-sky-400", leadership: "bg-rose-400", ceo: "bg-amber-300", learning: "bg-teal-400",
-  planning: "bg-indigo-400", rest: "bg-slate-400",
+  planning: "bg-indigo-400", rest: "bg-muted-foreground/50",
 };
 // Q4 schedule (MP-BRAND-ENGINE part 5): the weekday spine is the same every day; this is what rotates.
 // Topics are decided Tuesday and filmed Saturday, so no block names a topic for the day.
@@ -457,8 +456,7 @@ function MyDayContent({ userId }: { userId: string }) {
         {queueIssue ? <p role="alert" className="mt-3 text-sm text-amber-600 dark:text-amber-300">{queueIssue}</p>
           : cacheUnavailable ? <p role="status" className="mt-3 text-sm text-amber-600 dark:text-amber-300">Offline copies are unavailable in this browser. Only confirmed online saves are durable.</p> : null}
         <p className="mt-3 text-sm text-muted-foreground">
-          If it isn't tapped done, it didn't happen. Every tap fills the scorecard on{" "}
-          <Link to={weekday === 7 ? "/dashboard/admin/brand-command?review=1" : "/dashboard/admin/brand-command"} className="font-semibold text-foreground underline underline-offset-4">Brand Command</Link>.
+          If it isn't tapped done, it didn't happen.
         </p>
       </div>
 

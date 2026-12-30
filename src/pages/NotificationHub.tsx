@@ -1,3 +1,4 @@
+import { businessDateKey, businessDayStartIso, isOnBusinessDay } from "@/lib/businessClock";
 import { useState, useEffect, useMemo, useRef, Fragment } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
@@ -11,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { PageHeader } from "@/components/ui/page-header";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Progress } from "@/components/ui/progress";
 import { AnimatedCounter } from "@/components/ui/animated-counter";
@@ -30,8 +32,8 @@ import { contactLinkProps, phoneHref, smsHref } from "@/lib/phone";
 // ─── Summary Stats ───
 function NotificationStats({ logs, onFilterChannel }: { logs: any[]; onFilterChannel: (ch: string) => void }) {
   const { playSound } = useSoundEffects();
-  const today = new Date().toISOString().split("T")[0];
-  const todayLogs = logs.filter((l) => l.created_at?.startsWith(today));
+  const today = businessDateKey();
+  const todayLogs = logs.filter((l) => isOnBusinessDay(l.created_at, today));
 
   const sentCount = todayLogs.filter(l => l.status === "sent").length;
   const failedCount = todayLogs.filter(l => l.status === "failed").length;
@@ -651,7 +653,7 @@ function QuickActionCards({ boostLocked }: { boostLocked?: boolean }) {
     setResendingFailed(true);
     playSound("whoosh");
     try {
-      const today = new Date().toISOString().split("T")[0];
+      const today = businessDateKey();
 
       // 1. Load today's failed + sent logs in parallel
       const [failedRes, sentRes] = await Promise.all([
@@ -659,13 +661,13 @@ function QuickActionCards({ boostLocked }: { boostLocked?: boolean }) {
           .from("notification_log")
           .select("id, channel, recipient_user_id, recipient_email, recipient_phone, title, message, metadata, error_message")
           .eq("status", "failed")
-          .gte("created_at", `${today}T00:00:00`)
+          .gte("created_at", businessDayStartIso(today))
           .order("created_at", { ascending: false }),
         supabase
           .from("notification_log")
           .select("channel, recipient_user_id, recipient_email, recipient_phone, title, message, metadata")
           .eq("status", "sent")
-          .gte("created_at", `${today}T00:00:00`),
+          .gte("created_at", businessDayStartIso(today)),
       ]);
 
       if (failedRes.error) throw failedRes.error;
@@ -1437,8 +1439,8 @@ export default function NotificationHub() {
   }, [queryClient]);
 
   const tabCounts = useMemo(() => {
-    const today = new Date().toISOString().split("T")[0];
-    const todayLogs = logs.filter(l => l.created_at?.startsWith(today));
+    const today = businessDateKey();
+    const todayLogs = logs.filter(l => isOnBusinessDay(l.created_at, today));
     return {
       logs: todayLogs.length,
       carriers: 0, // loaded lazily
@@ -1450,7 +1452,8 @@ export default function NotificationHub() {
   const blastHistory = useMemo(() => {
     const days = new Map<string, { date: string; push: number; sms: number; email: number; total: number }>();
     logs.forEach(l => {
-      const day = l.created_at?.split("T")[0] || "unknown";
+      const at = Date.parse(l.created_at ?? "");
+      const day = Number.isFinite(at) ? businessDateKey(at) : "unknown";
       const entry = days.get(day) || { date: day, push: 0, sms: 0, email: 0, total: 0 };
       entry.total++;
       if (l.channel === "push") entry.push++;
@@ -1463,44 +1466,27 @@ export default function NotificationHub() {
 
   return (
     <div className="space-y-6 p-4 md:p-6">
-      {/* Premium Header */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="relative overflow-hidden rounded-md border border-primary/20 bg-white dark:bg-card p-6 "
-      >
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="relative">
-              <div className="flex h-12 w-12 items-center justify-center rounded-md bg-primary/20">
-                <Bell className="h-6 w-6 text-primary" />
-              </div>
-              <span className="absolute -top-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-500 border-2 border-background animate-pulse" />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold">Notification Hub</h1>
-              <p className="text-sm text-muted-foreground">
-                Track every push, SMS, auto-SMS, and email · Last refreshed {formatDistanceToNow(lastRefreshed, { addSuffix: true })}
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              variant={showArchived ? "default" : "outline"}
-              size="sm"
-              onClick={() => setShowArchived((v) => !v)}
-              aria-pressed={showArchived}
-            >
-              {showArchived ? "Hide archived" : "Show archived"}
-            </Button>
-            <Button variant="outline" size="sm" onClick={handleRefresh} disabled={refreshing}>
-              <RefreshCw className={cn("h-4 w-4 mr-1", refreshing && "animate-spin")} />
-              Refresh
-            </Button>
-          </div>
-        </div>
-        <div className="absolute -right-10 -top-10 h-32 w-32 rounded-full bg-primary opacity-5 " />
-      </motion.div>
+      <PageHeader
+        accent="primary"
+        icon={<Bell />}
+        title="Notification Hub"
+        subtitle={`Track every push, SMS, auto-SMS, and email · Last refreshed ${formatDistanceToNow(lastRefreshed, { addSuffix: true })}`}
+        primaryAction={
+          <Button variant="outline" onClick={handleRefresh} disabled={refreshing}>
+            <RefreshCw className={cn("h-4 w-4 mr-1", refreshing && "animate-spin")} />
+            Refresh
+          </Button>
+        }
+        secondaryActions={
+          <Button
+            variant={showArchived ? "default" : "outline"}
+            onClick={() => setShowArchived((v) => !v)}
+            aria-pressed={showArchived}
+          >
+            {showArchived ? "Hide archived" : "Show archived"}
+          </Button>
+        }
+      />
 
       {/* A dead v_notification_log_with_role read must never render 0-today / 0-failed
           as a believable all-clear on the page that exists to surface delivery failures. */}

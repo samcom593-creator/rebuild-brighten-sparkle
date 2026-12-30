@@ -62,6 +62,15 @@ describe("sidebar items only reach routes their audience can open", () => {
     expect(admin.some((link) => link.href === "/dashboard/sold-calls")).toBe(true);
   });
 
+  it("shows team recordings to a recording reviewer without granting them to all managers", () => {
+    const teamRecordings = (grants?: ReadonlySet<AgentCloudNavGrant>) =>
+      flattenAgentCloudNav(filterAgentCloudNav(AGENT_CLOUD_PRIMARY_NAV, {
+        seesAll: false, viewMode: "manager", isManager: true, grants,
+      })).some(({ href }) => href === "/dashboard/recordings?view=team");
+    expect(teamRecordings(new Set(["sold_calls"]))).toBe(false);
+    expect(teamRecordings(new Set(["team_recordings"]))).toBe(true);
+  });
+
   it("does not advertise admin-or-manager workflows to a grantee without the manager role", () => {
     const grants = new Set<AgentCloudNavGrant>(["sold_calls"]);
     for (const viewMode of ["agent", "agency_owner", "manager", "recruiter", "va"] as AccountMode[]) {
@@ -85,6 +94,16 @@ describe("sidebar items only reach routes their audience can open", () => {
     const samLinks = links(true);
     expect(samLinks).toContain("/dashboard/money-inbox");
     expect(samLinks.indexOf("/dashboard/money-inbox")).toBe(samLinks.indexOf("/dashboard/launch-board") - 1);
+  });
+
+  it("shows Unsubscribe only to Sam with admin navigation", () => {
+    const links = (isSam?: boolean, seesAll = true) =>
+      flattenAgentCloudNav(filterAgentCloudNav(AGENT_CLOUD_PRIMARY_NAV, { seesAll, viewMode: "admin", isSam }))
+        .map((link) => link.href);
+    expect(links()).not.toContain("/dashboard/unsubscribe");
+    expect(links(false)).not.toContain("/dashboard/unsubscribe");
+    expect(links(true, false)).not.toContain("/dashboard/unsubscribe");
+    expect(links(true)).toContain("/dashboard/unsubscribe");
   });
 
   it("never offers a retired destination", () => {

@@ -33,6 +33,12 @@ describe("onboardingCalls helpers", () => {
     expect(r.detail).toBe("re_cancel");
   });
 
+  it("requires a cancellation receipt for each recipient", () => {
+    const delivered = inv({ kind: "cancel", status: "sent", resend_message_id: "rc1" });
+    expect(inviteReceipt([delivered, inv({ kind: "cancel", status: "sent" })]).detail).toBe("1 of 2 cancellation receipts");
+    expect(inviteReceipt([delivered, inv({ kind: "cancel", status: "failed" })]).label).toBe("Cancel failed");
+  });
+
   it("bucket meta covers every bucket with a semantic tone", () => {
     expect(onboardingBucketMeta("upcoming").tone).toBe("text-primary");
     expect(onboardingBucketMeta("overdue").tone).toBe("text-destructive");

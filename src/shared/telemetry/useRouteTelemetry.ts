@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "react-router-dom";
+import { rememberPage } from "@/lib/bugReportContext";
 import { track } from "./track";
 
 /**
@@ -14,6 +15,7 @@ export function useRouteTelemetry() {
     const path = location.pathname + location.search;
     if (lastPathRef.current === path) return;
     lastPathRef.current = path;
+    rememberPage(location.pathname);
 
     track("navigation.page_view", "navigation", {
       path: location.pathname,

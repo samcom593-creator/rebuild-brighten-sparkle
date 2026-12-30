@@ -338,12 +338,39 @@ export function dialerCommandFields(session: { login: string; pass: string }, cm
 }
 
 /**
+ * A dialer command that has not answered in this long counts as failed: the request is let go and the caller
+ * sees false, so no button or bar can sit busy on a hung network.
+ */
+export const DIALER_COMMAND_TIMEOUT_MS = 15_000;
+
+/**
+ * Settle a promise no later than the limit. The work keeps running where it can; the limit only decides the answer.
+ */
+export function withTimeout<T>(work: Promise<T>, ms: number, label = "timed out"): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    let done = false;
+    const timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      reject(new Error(label));
+    }, ms);
+    work.then(
+      (value) => { if (!done) { done = true; clearTimeout(timer); resolve(value); } },
+      (err) => { if (!done) { done = true; clearTimeout(timer); reject(err); } },
+    );
+  });
+}
+
+/**
  * Send one order to the dialer. The answer cannot be read from another site, and does not need to be:
  * the dialer's own report (the state row) is the proof. Resolves false only when the request could not leave.
  */
 export async function sendDialerCommand(session: { login: string; pass: string }, cmd: DialerCommand): Promise<boolean> {
+  // A command past its limit is cancelled, not only given up on. The screen then says "press it again", so a request
+  // still waiting on a dead network must not reach the dialer later, on top of the second press.
+  const cancel = new AbortController();
   try {
-    await fetch(DIALER_API_URL, {
+    await withTimeout(fetch(DIALER_API_URL, {
       method: "POST",
       mode: "no-cors",
       cache: "no-store",
@@ -351,9 +378,11 @@ export async function sendDialerCommand(session: { login: string; pass: string }
       referrerPolicy: "no-referrer",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams(dialerCommandFields(session, cmd)).toString(),
-    });
+      signal: cancel.signal,
+    }), DIALER_COMMAND_TIMEOUT_MS, "The dialer did not answer in time.");
     return true;
   } catch {
+    cancel.abort();
     return false;
   }
 }

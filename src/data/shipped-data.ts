@@ -12,6 +12,11 @@ export interface ShippedItem {
 
 export const SHIPPED: ShippedItem[] = [
   {
+    ts: "2026-12-29",
+    label: "Lead packs can fill open spots with leads in your states.",
+    commit: "proven-policyholders",
+  },
+  {
     ts: "2026-11-28",
     label: "The production card can explain when a login has no producer profile even when there are no compensation details to display.",
     commit: "mp-gap-walkthrough-unlinked-production",

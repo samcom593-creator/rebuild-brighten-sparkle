@@ -13373,6 +13373,19 @@
         "raw": "p_start date, p_end date"
       }
     ],
+    "owner_lead_proof": [
+      {
+        "all": [
+          "p_enabled",
+          "p_user"
+        ],
+        "required": [
+          "p_user"
+        ],
+        "unnamed": false,
+        "raw": "p_user uuid, p_enabled boolean DEFAULT NULL::boolean"
+      }
+    ],
     "owner_lead_review": [
       {
         "all": [],

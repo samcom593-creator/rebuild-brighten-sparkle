@@ -1,3 +1,4 @@
+import { PremiumLeadRule } from "@/components/leads/LeadRouting";
 import { ClientAge } from "@/components/ClientAge";
 import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -752,17 +753,22 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
         }
         throw new UnconfirmedDrop(request.agent.display_name);
       }
-      const receipt = result.data as { bundle_id?: string; agent_user_id?: string; agent?: string; items?: number; reclaimed?: number } | null;
+      const receipt = result.data as { bundle_id?: string; agent_user_id?: string; agent?: string; items?: number; reclaimed?: number; premium_skipped?: number; replacements?: number } | null;
       const sameAgent = receipt?.agent_user_id === undefined
         ? receipt?.agent === request.agent.display_name
         : receipt.agent_user_id === request.agent.user_id;
+      if (sameAgent && receipt?.items === 0 && receipt.premium_skipped) {
+        throw new EmptyDrop(`${receipt.premium_skipped} premium policyholders skipped. No replacements available in this agent’s states.`);
+      }
       if (!receipt || typeof receipt.bundle_id !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(receipt.bundle_id)
           || !sameAgent || typeof receipt.items !== "number" || !Number.isInteger(receipt.items) || receipt.items < 1 || receipt.items > request.limit) {
         throw new UnconfirmedDrop(request.agent.display_name);
       }
+      const skipped = receipt.premium_skipped
+        ? ` ${receipt.premium_skipped} premium policyholders reserved for proven agents. ${receipt.replacements ?? 0} replacements added.` : "";
       const reclaimed = typeof receipt.reclaimed === "number" && receipt.reclaimed > 0
         ? ` ${receipt.reclaimed.toLocaleString()} came from packs where nobody had called them.` : "";
-      return `${receipt.items.toLocaleString()} lead${receipt.items === 1 ? "" : "s"} delivered to ${request.agent.display_name}’s My Leads.${reclaimed}`;
+      return `${receipt.items.toLocaleString()} lead${receipt.items === 1 ? "" : "s"} delivered to ${request.agent.display_name}’s My Leads.${reclaimed}${skipped}`;
     },
     onSuccess: () => {
       setSelectedAgentId(null); setNote(""); setPreviewFilters(null);
@@ -895,6 +901,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
             </div>
             </details>
           )}
+          {agent && <PremiumLeadRule key={agent.user_id} userId={agent.user_id} />}
           {agent?.held_reason && <HeldAgentPanel key={`held-${agent.user_id}`} agent={agent} onTurnedOn={() => void agentsRoster.refetch()} />}
           {/* Sam 2026-12-09: pick an agent -> their dialer seat and its switch. Owner only (hidden for anyone else). */}
           {agent && <DialerSeatPanel key={`dl-${agent.user_id}`} userId={agent.user_id} />}

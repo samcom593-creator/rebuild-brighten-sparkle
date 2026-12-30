@@ -9,6 +9,7 @@
 export const HELP_NEEDS = {
   "leads-access": { category: "account_access", subject: "I need Leads access" },
   "leads-paused": { category: "account_access", subject: "My leads are paused" },
+  "new-numbers-paused": { category: "account_access", subject: "My new leads are paused for review" },
   licensing: { category: "licensing_training", subject: "I need help getting my license" },
   "course-login": { category: "licensing_training", subject: "My course login email did not come" },
   "quiz-reset": { category: "licensing_training", subject: "Please reset my quiz so I can retake it" },

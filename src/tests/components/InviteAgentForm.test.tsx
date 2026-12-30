@@ -85,6 +85,7 @@ describe("InviteAgentForm team note", () => {
     await pick("Licensed");
     // The team note lives in the folded "Their team and offer" step; the row says its values and opens it.
     fireEvent.click(screen.getByRole("button", { name: /Change/ }));
+    await pick("Yes");
     const noteInput = (await screen.findByLabelText(/Team note/)) as HTMLInputElement;
 
     // With no contracting fields the whole 200-character note limit is the note's.
@@ -151,10 +152,11 @@ describe("OVERHAUL-1: Quick link or With details, License either-or, Permanent o
     await pick("Not licensed yet");
     expect(screen.queryByText("Pick Licensed or Not licensed yet.")).toBeNull();
     expect(screen.getByText("Not licensed yet starts the licensing roadmap when they accept.")).toBeInTheDocument();
+    await pick("Yes");
     await waitFor(() => expect(make().disabled).toBe(false));
     fireEvent.click(make());
     await waitFor(() => expect(createCalls()).toHaveLength(1));
-    expect(createCalls()[0].args).toMatchObject({ p_kind: "hire", p_license_status: "unlicensed", p_target_role: "hired_unlicensed" });
+    expect(createCalls()[0].args).toMatchObject({ p_kind: "hire", p_license_status: "unlicensed", p_target_role: "hired_unlicensed", p_has_team_or_downline: true });
   });
 
   it("a Quick link sends no details, even ones typed before switching back to Quick", async () => {
@@ -166,6 +168,8 @@ describe("OVERHAUL-1: Quick link or With details, License either-or, Permanent o
     await pick("Quick link");
     expect(screen.queryByLabelText("First name")).toBeNull();
     await pick("Licensed");
+    fireEvent.click(screen.getByRole("button", { name: /Change/ }));
+    await pick("Yes");
     fireEvent.click(make());
     await waitFor(() => expect(createCalls()).toHaveLength(1));
     expect(createCalls()[0].args).toMatchObject({ p_recipient_name: null, p_recipient_email: null, p_recipient_phone: null, p_notes: null });
@@ -179,6 +183,8 @@ describe("OVERHAUL-1: Quick link or With details, License either-or, Permanent o
     expect(screen.getByTestId("invite-expiry-preview").textContent).toMatch(/^Stops working \w{3}, \w{3} \d+/);
     fireEvent.change(screen.getByLabelText("Works for"), { target: { value: "72" } });
     await pick("Licensed");
+    fireEvent.click(screen.getByRole("button", { name: /Change/ }));
+    await pick("Yes");
     fireEvent.click(make());
     await waitFor(() => expect(createCalls()).toHaveLength(1));
     const args = createCalls()[0].args ?? {};
@@ -196,6 +202,8 @@ describe("OVERHAUL-1: Quick link or With details, License either-or, Permanent o
     fireEvent.click(await screen.findByRole("radio", { name: "Permanent" }));
     expect(screen.getByText("Never expires. It still works for one person.")).toBeInTheDocument();
     expect(screen.queryByLabelText("Works for")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Change/ }));
+    await pick("Yes");
     fireEvent.click(make());
     await waitFor(() => expect(createCalls()).toHaveLength(1));
     expect(createCalls()[0].args?.p_permanent).toBe(true);
@@ -217,6 +225,7 @@ describe("OVERHAUL-1: Quick link or With details, License either-or, Permanent o
     expect(createCalls()[0].args).toMatchObject({
       p_kind: "join", p_target_role: "referral_prospect", p_target_manager_id: null,
       p_offered_comp_pct: null, p_carrier_exceptions: [], p_license_status: "licensed",
+      p_has_team_or_downline: undefined,
     });
     const card = await screen.findByTestId("invitation-created");
     expect(within(card).getByText(/\/join\/test-token$/)).toBeInTheDocument();
@@ -233,6 +242,8 @@ describe("OVERHAUL-1: Quick link or With details, License either-or, Permanent o
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Mary" } });
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: "mary@example.com" } });
     await pick("Licensed");
+    fireEvent.click(screen.getByRole("button", { name: /Change/ }));
+    await pick("Yes");
     fireEvent.click(make());
     const card = await screen.findByTestId("invitation-created");
     const url = "https://galaxyfinancial.org/hire/test-token";
@@ -266,6 +277,8 @@ describe("InviteAgentForm one gold button per screen", () => {
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Jo" } });
     await pick("Licensed");
     expect(isGold(make())).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /Change/ }));
+    await pick("Yes");
 
     fireEvent.click(make());
     await screen.findByTestId("invitation-created");
@@ -288,6 +301,8 @@ describe("InviteAgentForm one gold button per screen", () => {
     renderForm({ quiet: true });
     await pick("Licensed");
     await waitFor(() => expect(isGold(make())).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: /Change/ }));
+    await pick("Yes");
     fireEvent.click(make());
     await screen.findByTestId("invitation-created");
     expect(screen.getAllByRole("button").filter(isGold)).toHaveLength(0);
@@ -314,6 +329,8 @@ describe("InviteAgentForm colour, motion and sound", () => {
     await withDetails();
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Jo" } });
     await pick("Licensed");
+    fireEvent.click(screen.getByRole("button", { name: /Change/ }));
+    await pick("Yes");
     const button = make();
     fireEvent.click(button);
     await screen.findByTestId("invitation-created");
@@ -326,6 +343,8 @@ describe("InviteAgentForm colour, motion and sound", () => {
     // The server refuses the next one: the error toast as before, no second celebration, no sound.
     createAnswer.error = { message: "That upline is not one you can place a recruit under." };
     fireEvent.change(screen.getByLabelText("First name"), { target: { value: "Al" } });
+    // The reset after the first link cleared the team pick, so it is chosen again before the second press.
+    await pick("Yes");
     fireEvent.click(make());
     await waitFor(() => expect(toastMock.error).toHaveBeenCalledWith("That upline is not one you can place a recruit under."));
     expect(createCalls()).toHaveLength(2);
@@ -340,6 +359,8 @@ describe("InviteAgentForm colour, motion and sound", () => {
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     renderForm();
     await pick("Licensed");
+    fireEvent.click(screen.getByRole("button", { name: /Change/ }));
+    await pick("Yes");
     fireEvent.click(make());
     await screen.findByTestId("invitation-created");
 
@@ -398,5 +419,49 @@ describe("InviteAgentForm colour, motion and sound", () => {
     expect(playSoundEffect).not.toHaveBeenCalled();
     expect(celebrate).not.toHaveBeenCalled();
     for (const title of titles) expect(bubbleOf(title).className).toMatch(/\bbg-tone-(?:gold|royal|good)\/12\b/);
+  });
+});
+
+describe("InviteAgentForm team or downline box", () => {
+  it("is a required either-or with no default on a hire link: the first press flags it, nothing is sent until it is picked", async () => {
+    renderForm();
+    await pick("Licensed");
+    fireEvent.click(make());
+    const group = await screen.findByRole("radiogroup", { name: "Does this person run a team or have an active downline?" });
+    expect(within(group).getAllByRole("radio").every((o) => o.getAttribute("aria-checked") === "false")).toBe(true);
+    expect(group).toHaveAttribute("aria-invalid", "true");
+    expect(await screen.findByText("Pick Yes or No.")).toHaveAttribute("role", "alert");
+    expect(createCalls()).toHaveLength(0);
+
+    await pick("Yes");
+    expect(screen.queryByText("Pick Yes or No.")).toBeNull();
+    await waitFor(() => expect(make().disabled).toBe(false));
+  });
+
+  it("sends true for Yes and false for No on a hire link, and the summary row says the pick", async () => {
+    renderForm();
+    await pick("Licensed");
+    fireEvent.click(screen.getByRole("button", { name: /Change/ }));
+    await pick("Yes");
+    expect(screen.getByTestId("invite-team-summary").textContent).toContain("runs a team or has active downline");
+    fireEvent.click(make());
+    await waitFor(() => expect(createCalls()).toHaveLength(1));
+    expect(createCalls()[0].args?.p_has_team_or_downline).toBe(true);
+
+    fireEvent.click(screen.getByRole("button", { name: /Done/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Change/ }));
+    await pick("No");
+    expect(screen.getByTestId("invite-team-summary").textContent).toContain("no team or active downline");
+    fireEvent.click(make());
+    await waitFor(() => expect(createCalls()).toHaveLength(2));
+    expect(createCalls()[1].args?.p_has_team_or_downline).toBe(false);
+  });
+
+  it("a join link skips the box and sends nothing for it", async () => {
+    renderForm({ kind: "join" });
+    await pick("Licensed");
+    fireEvent.click(make());
+    await waitFor(() => expect(createCalls()).toHaveLength(1));
+    expect(createCalls()[0].args?.p_has_team_or_downline).toBeUndefined();
   });
 });

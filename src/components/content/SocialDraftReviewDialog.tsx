@@ -36,7 +36,7 @@ export function SocialDraftReviewDialog({ draftId, onClose, ownerOnly = false, o
     try {
       await approveSocialDraftReview(draft, ownerOnly);
       if (generation !== reviewGeneration.current) return;
-      await Promise.all([SOCIAL_COMMAND_KEY, "content_command_drafts", "content_command_status_counts", "social-bot-dashboard"].map(key => qc.invalidateQueries({ queryKey: [key] })));
+      await Promise.all([SOCIAL_COMMAND_KEY, "social-bot-dashboard"].map(key => qc.invalidateQueries({ queryKey: [key] })));
       if (generation !== reviewGeneration.current) return;
       toast.success(`${draft.title || "Draft"}: approved`);
       onApproved?.(origin); onClose();

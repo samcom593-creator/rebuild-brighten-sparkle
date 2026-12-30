@@ -1,5 +1,5 @@
 // Brand engine vocabulary (MP-BRAND-ENGINE, 2026-11-12): the accounts, pillars, keywords and card
-// formats shared by Brand Command, the Social Media Center, the Launch Board plan and My Day.
+// formats shared by the Social Media Center, the Launch Board plan and My Day.
 // One list each, so a pillar or account can never be spelled two ways on two pages.
 import type { Tone } from "@/lib/tones";
 

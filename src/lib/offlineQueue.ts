@@ -242,6 +242,22 @@ export function isTransportError(error: unknown): boolean {
   );
 }
 
+/**
+ * Did the server read this deal and say no for a reason a resend cannot change?
+ *
+ * 2026-12-29: a saved deal whose policy number was already on the book was sent
+ * 8 times over 40 minutes, because every refusal was treated as a dropped
+ * connection. These codes are raised by submit_apex_deal and the guards on
+ * deals: a bad field (22xxx), a duplicate or broken rule (23xxx), a raised
+ * refusal (P0001), and "not allowed" (42501). 42501 counts only on a 403: on a
+ * 401 the sign-in had lapsed, and the same deal can post after a fresh one.
+ */
+export function isFinalRefusal(code: unknown, status?: unknown): boolean {
+  const value = String(code ?? "");
+  if (value === "42501") return status === 403;
+  return value === "P0001" || /^2[23][0-9A-Z]{3}$/.test(value);
+}
+
 export type EnqueueResult =
   | { ok: true; entry: QueuedEntry }
   | { ok: false; reason: "no-idempotency-key" | "queue-full" | "storage-unavailable" };

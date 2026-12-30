@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-12-29",
+    label: "Lead Manager shows when a pack needs more leads and when to wait for calling hours.",
+    commit: "callable-lead-gap",
+  },
+  {
+    ts: "2026-12-29",
     label: "Lead packs can fill open spots with leads in your states.",
     commit: "proven-policyholders",
   },

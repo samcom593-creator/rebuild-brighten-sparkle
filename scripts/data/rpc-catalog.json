@@ -13373,6 +13373,14 @@
         "raw": "p_start date, p_end date"
       }
     ],
+    "owner_lead_gap": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "owner_lead_proof": [
       {
         "all": [
@@ -13621,6 +13629,18 @@
         ],
         "unnamed": false,
         "raw": "p_agent_id uuid, p_next_on date, p_note text"
+      }
+    ],
+    "owner_refill_lead_gap": [
+      {
+        "all": [
+          "p_agent"
+        ],
+        "required": [
+          "p_agent"
+        ],
+        "unnamed": false,
+        "raw": "p_agent uuid"
       }
     ],
     "owner_review_lead_case": [

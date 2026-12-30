@@ -1,7 +1,6 @@
-import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { Crown, ArrowRight, Flame, TrendingUp, Users2, Target } from "lucide-react";
+import { Crown, Flame, TrendingUp, Users2, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SmbCwBridgeRow {
@@ -73,12 +72,6 @@ export function CwBridgeStripForSmb() {
             </p>
           </div>
         </div>
-        <Link
-          to="/admin/contentwheel"
-          className="text-xs inline-flex items-center gap-1 rounded-md border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 px-2.5 py-1.5 transition-colors shrink-0"
-        >
-          Open ContentWheel <ArrowRight className="h-3 w-3" />
-        </Link>
       </div>
 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-5">

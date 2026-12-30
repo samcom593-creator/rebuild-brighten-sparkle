@@ -5,6 +5,7 @@
 import { useMemo, type CSSProperties } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { DecisionCard } from "@/components/command-center/DecisionCard";
+import { MediaSection } from "@/components/command-center/MediaSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -258,6 +259,8 @@ export default function CommandCenterPage() {
               <RoomTiles rooms={rooms} />
             </section>
           )}
+
+          {has("media") && <MediaSection media={row.payload?.media} />}
         </>
       )}
     </div>

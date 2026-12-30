@@ -123,6 +123,7 @@ const CLEARED = {
   customComp: "",
   exceptions: [] as ExceptionRow[],
   note: "",
+  teamDownline: null as boolean | null,
 };
 
 type FormValues = typeof CLEARED & {
@@ -143,6 +144,7 @@ function fingerprint(v: FormValues): string {
     v.inviteAs, v.agencyKey, v.uplineId,
     v.compChoice, v.customComp, v.exceptions.map((e) => [e.carrier_id, e.pct, e.note ?? null]),
     v.note,
+    v.teamDownline,
   ]);
 }
 
@@ -250,6 +252,7 @@ export function InviteAgentForm({
   const [exceptions, setExceptions] = useState<ExceptionRow[]>([]);
   const [note, setNote] = useState("");
   const [teamOpen, setTeamOpen] = useState(false);
+  const [teamDownline, setTeamDownline] = useState<boolean | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [created, setCreated] = useState<CreatedInvitation | null>(null);
   const [createdFingerprint, setCreatedFingerprint] = useState<string | null>(null);
@@ -346,7 +349,8 @@ export function InviteAgentForm({
   const freeNote = isJoin ? "" : note;
   const noteOver = Math.max(0, freeNote.trim().length - noteRoom);
   const licenseMissing = licenseApplies && license === null;
-  const canSubmit = !!opts && emailOk && !npnIssue && !licenseMissing && noteOver === 0 && issues.length === 0 && !submitting;
+  const teamDownlineMissing = !isJoin && teamDownline === null;
+  const canSubmit = !!opts && emailOk && !npnIssue && !licenseMissing && !teamDownlineMissing && noteOver === 0 && issues.length === 0 && !submitting;
 
   const chosenUpline = opts?.uplines.find((u) => u.id === uplineId) ?? null;
   const teamStep = isJoin ? null : 4;
@@ -357,7 +361,7 @@ export function InviteAgentForm({
     1: emailOk && !npnIssue,
     2: !licenseMissing,
     3: true,
-    4: !issueFor("target_role") && !issueFor("target_manager_id") && !issueFor("offered_comp_pct") && !issueFor("carrier_exceptions") && noteOver === 0,
+    4: !teamDownlineMissing && !issueFor("target_role") && !issueFor("target_manager_id") && !issueFor("offered_comp_pct") && !issueFor("carrier_exceptions") && noteOver === 0,
   };
   const stepState = (n: number): StepState =>
     n === currentStep ? "current" : visitedSteps.includes(n) && stepValid[n] ? "done" : "todo";
@@ -370,7 +374,7 @@ export function InviteAgentForm({
 
   const values: FormValues = {
     mode, firstName, lastName, npn, recipientEmail, recipientPhone, license, lifetime, expiresHours,
-    inviteAs, agencyKey, uplineId, compChoice, customComp, exceptions, note,
+    inviteAs, agencyKey, uplineId, compChoice, customComp, exceptions, note, teamDownline,
   };
   // The made link is "current" until the person changes anything; then the next link is the job,
   // Make link is gold again and the link's Copy steps back.
@@ -388,6 +392,7 @@ export function InviteAgentForm({
     setCustomComp(CLEARED.customComp);
     setExceptions([]);
     setNote(CLEARED.note);
+    setTeamDownline(null);
     setTriedSubmit(false);
     setCurrentStep(1);
     setVisitedSteps([1]);
@@ -410,6 +415,7 @@ export function InviteAgentForm({
         p_recipient_phone: sent.phone || null,
         p_license_status: licenseApplies ? license : null,
         p_offered_comp_pct: offeredComp,
+        p_has_team_or_downline: isJoin ? undefined : teamDownline,
         p_carrier_exceptions: isJoin ? [] : exceptions.map((ex) => ({ carrier_id: ex.carrier_id, pct: ex.pct, note: ex.note ?? null })),
         p_expires_hours: expiresHours,
         p_notes: encodeInviteNote(contractingFields, freeNote),
@@ -507,6 +513,7 @@ export function InviteAgentForm({
     roleOptions.length > 1 ? INVITE_AS_LABEL[inviteAs] : null,
     `Under ${chosenUpline?.name ?? "—"}${chosenUpline?.is_self ? " (me)" : ""}`,
     chosenUpline ? agencyLabel(chosenUpline.agency_key, BRAND.legalName) : null,
+    teamDownline === true ? "runs a team or has active downline" : teamDownline === false ? "no team or active downline" : "team or downline not picked",
     offeredComp != null && Number.isFinite(offeredComp) ? `offered ${offeredComp}%` : "no comp offer",
     exceptions.length ? `${exceptions.length} carrier exception${exceptions.length === 1 ? "" : "s"}` : null,
     note.trim() ? "team note" : null,
@@ -633,6 +640,23 @@ export function InviteAgentForm({
 
             {teamOpen && (
               <div id="invite-team-fields" className="space-y-4">
+                <div className="space-y-1.5">
+                  <ChoiceGroup<"yes" | "no">
+                    label="Does this person run a team or have an active downline?"
+                    value={teamDownline === true ? "yes" : teamDownline === false ? "no" : null}
+                    options={[
+                      { value: "yes", label: "Yes", tone: "royal" },
+                      { value: "no", label: "No", tone: "royal" },
+                    ]}
+                    onChange={(v) => setTeamDownline(v === "yes")}
+                    invalid={triedSubmit && teamDownline === null}
+                    describedBy={triedSubmit && teamDownline === null ? "invite-team-downline-help" : undefined}
+                    stackOnPhone
+                  />
+                  {triedSubmit && teamDownline === null ? (
+                    <p id="invite-team-downline-help" role="alert" className="text-sm text-destructive">Pick Yes or No.</p>
+                  ) : null}
+                </div>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                   {roleOptions.length > 1 && (
                     <div className="space-y-1.5">

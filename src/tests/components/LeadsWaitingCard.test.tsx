@@ -55,6 +55,16 @@ describe("LeadsWaitingCard", () => {
     expect(screen.getByText("505 POS ready")).toBeInTheDocument();
   });
 
+  it("keeps Home usable while the counts function is missing during deploy", async () => {
+    db.reply = { data: null, error: { code: "PGRST202", message: "Function missing from schema cache" } };
+    renderCard(undefined, true);
+    const notice = await screen.findByTestId("leads-waiting-error");
+    expect(notice).toHaveAttribute("role", "status");
+    expect(notice).not.toHaveTextContent("PGRST202");
+    expect(screen.getByRole("link", { name: "Open My Leads" })).toHaveAttribute("href", "/dashboard/my-leads");
+    expect(db.rpc.mock.calls).toEqual([["my_lead_waiting_counts"]]);
+  });
+
   it("does not silently show a partial count or fall back to a list", async () => {
     db.reply = { data: { open: 3000, toCall: 200 }, error: null };
     renderCard();

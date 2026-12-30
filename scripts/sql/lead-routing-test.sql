@@ -326,4 +326,5 @@ begin
   assert (select value='6' from system_settings where key='premium_lead_min_deals');
 end $$;
 \ir producer-stock-test.sql
+\ir lead-waiting-counts-test.sql
 rollback;

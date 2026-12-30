@@ -8,6 +8,7 @@
  */
 
 import { formatTimeAgo } from "@/lib/dateUtils";
+import { refillStopLabel } from "@/lib/licensedLeadsBoard";
 import { isRealUsNumber } from "@/lib/phone";
 
 export type RollCallMark = "confirmed" | "no_answer" | "texted" | "cant_make_it" | "showed" | "no_show";
@@ -148,10 +149,12 @@ export function needsList(row: RollCallRow): string[] {
 
 /** Where this person's leads stand, in the words of the next action. */
 export function leadsLine(row: RollCallRow): string {
+  const stop = refillStopLabel(row.leads_state);
+  if (stop) return stop;
   if (row.live_leads > 0) return `${row.live_leads} leads in My Leads`;
   switch (row.leads_state) {
     case "ready":
-      return "Gets 25 leads at the next hourly run";
+      return "Eligible for up to 25 fresh leads at the next hourly run";
     case "has_leads":
       return "Holds leads";
     case "no_login":
@@ -170,9 +173,6 @@ export function leadsLine(row: RollCallRow): string {
       return "Has a lead pack";
     case "not_licensed":
       return "No leads until licensed";
-    case "suspended":
-    case "login_banned":
-      return "No leads: access is off";
     default:
       return "No leads yet";
   }

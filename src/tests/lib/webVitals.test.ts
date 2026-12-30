@@ -487,3 +487,26 @@ describe("LCP attribution", () => {
     }
   });
 });
+
+describe("CLS attribution", () => {
+  it("names the element behind the biggest jump, never its text, and skips shifts the visitor caused", async () => {
+    const { initWebVitals } = await import("@/shared/lib/webVitals");
+    initWebVitals();
+    const card = document.createElement("section");
+    card.setAttribute("data-testid", "roster");
+    card.append("Jane Client");
+    const at = (y: number, height: number) => ({ y, height });
+    FakePerformanceObserver.emit("layout-shift", [
+      { value: 0.05, startTime: 400, hadRecentInput: false, sources: [{ node: document.body, previousRect: at(0, 10), currentRect: at(5, 10) }] },
+      { value: 0.2, startTime: 1800.4, hadRecentInput: false, sources: [{ node: card.firstChild, previousRect: at(100, 200), currentRect: at(301, 180) }] },
+      { value: 0.9, startTime: 2000, hadRecentInput: true, sources: [{ node: document.body, previousRect: at(0, 1), currentRect: at(9, 1) }] },
+      { value: 0.01, startTime: 2100, hadRecentInput: false },
+    ]);
+    await vi.advanceTimersByTimeAsync(5_000);
+    const rows = insert.mock.calls.flatMap((call) => call[0]) as Array<{ event_name: string; properties: Record<string, unknown> }>;
+    const cls = rows.find((row) => row.event_name === "web_vital.CLS")!;
+    expect(cls.properties).toMatchObject({ shift_element: "section[data-testid=roster]", shift_value: 0.2, shift_at: 1800, shift_dy: 201, shift_dh: -20 });
+    expect(cls.properties.value).toBeCloseTo(0.26);
+    expect(JSON.stringify(cls)).not.toContain("Jane");
+  });
+});

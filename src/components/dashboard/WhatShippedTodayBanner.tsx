@@ -11,7 +11,7 @@ const SHIPPED_TOTAL = __SHIPPED_TOTAL__;
    must merge without affecting the count. Remove this block once they land.
    Legacy patch context (obsolete):
 // the guard prints the value to use.
-const SHIPPED_TOTAL = 823;
+const SHIPPED_TOTAL = 825;
 
 */
 

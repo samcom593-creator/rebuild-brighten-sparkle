@@ -981,6 +981,7 @@
   "my_lead_to_pipeline": "jsonb",
   "my_lead_to_pipeline_raw": "jsonb",
   "my_lead_training_status": "jsonb",
+  "my_lead_waiting_counts": "jsonb",
   "my_leads_set_state": "jsonb",
   "my_leads_state_prompt": "jsonb",
   "my_licensing_step": "jsonb",

@@ -13039,6 +13039,14 @@
         "raw": ""
       }
     ],
+    "my_lead_waiting_counts": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "my_leads_set_state": [
       {
         "all": [
@@ -13679,6 +13687,28 @@
         ],
         "unnamed": false,
         "raw": "p_start date, p_end date"
+      }
+    ],
+    "owner_stock_board": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
+    "owner_stock_set": [
+      {
+        "all": [
+          "p_agent",
+          "p_enabled"
+        ],
+        "required": [
+          "p_agent",
+          "p_enabled"
+        ],
+        "unnamed": false,
+        "raw": "p_agent uuid, p_enabled boolean"
       }
     ],
     "owner_unsubscribe_request": [

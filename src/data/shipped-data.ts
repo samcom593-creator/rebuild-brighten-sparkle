@@ -92,6 +92,11 @@ export const SHIPPED: ShippedItem[] = [
     commit: "keep-leads-over-month-line",
   },
   {
+    ts: "2026-12-30",
+    label: "My Leads can refill your calling list automatically while you work.",
+    commit: "producer-stock",
+  },
+  {
     ts: "2026-12-29",
     label: "Lead Manager shows when a pack needs more leads and when to wait for calling hours.",
     commit: "callable-lead-gap",
@@ -4845,3 +4850,10 @@ export const SHIPPED: ShippedItem[] = [
     commit: "0fdde41d",
   },
 ];
+
+// The call-flow squash owns the first insertion point. Keep this same-day
+// entry in the literal archive for the count, then show it first on release.
+const stockIndex = SHIPPED.findIndex(item => item.commit === "producer-stock");
+if (stockIndex > 0 && SHIPPED[0].ts === SHIPPED[stockIndex].ts) {
+  SHIPPED.unshift(...SHIPPED.splice(stockIndex, 1));
+}

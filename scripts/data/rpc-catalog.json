@@ -12849,6 +12849,14 @@
         "raw": "p_item uuid, p_stage text"
       }
     ],
+    "my_lead_call_today": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "my_lead_detail": [
       {
         "all": [

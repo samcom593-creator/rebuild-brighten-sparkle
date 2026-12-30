@@ -75,6 +75,7 @@ export function LeadCapture({ item, actor, onDetails }: {
       if (n.value === undefined) return;
       if (bankNumber(n.field)) setMasked(m => ({...m,[n.field]:n.value!}));
       setValues(v => ({...v,client_id:n.client ?? v.client_id,[n.field]:bankNumber(n.field) ? "" : n.value!}));
+      void qc.invalidateQueries({queryKey:["lead-call-today"]});
       if (!["second_phone","date_of_birth","street_address","city","zip_code","best_time_to_call","communication_notes","monthly_budget","desired_coverage"].includes(n.field)) void qc.invalidateQueries({queryKey:MY_LEADS_QUERY_KEY});
     });
     const load = async () => {

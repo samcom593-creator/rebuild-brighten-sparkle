@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import "@/styles/galaxy-dialer-dues.css";
-import { OWNER_DUES_KEY, cashAppLink, dollars, duesLine, needsPayment, stopText, type MyDialerDues, type OwnerDues } from "@/lib/galaxyDialerDues";
+import { OWNER_DUES_KEY, cashAppLink, dollars, duesLine, needsPayment, seatOffText, type MyDialerDues, type OwnerDues } from "@/lib/galaxyDialerDues";
 
 type Rpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 const client = supabase as unknown as { rpc: Rpc };
@@ -31,7 +31,7 @@ export function GalaxyDialerDues() {
 
   return (
     <section className={off ? "gdd gdd--off" : "gdd"} aria-label="Your dialer seat">
-      {off ? <p className="gdd__head">Your seat is off. {stopText(d.off_reason)}</p> : null}
+      {off ? <p className="gdd__head">Your seat is off. {seatOffText(d)}</p> : null}
       <p className="gdd__line">{duesLine(d)}</p>
       {!d.free_reason || d.free_reason === "new" ? (
         <p className="gdd__rule">

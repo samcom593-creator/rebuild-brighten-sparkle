@@ -16,6 +16,7 @@ type Seller = {
   window_days: number;
   forced: boolean | null;
   shortage: boolean;
+  short_states: string[] | null;
   blocked: boolean;
 };
 
@@ -87,7 +88,9 @@ export function ProducerStock() {
                 <p className="tabular-nums">{number(row.stock)} in stock · floor {number(row.floor)}</p>
                 <p>{status(row)}</p>
                 {row.stocked && row.stock < row.floor && <p>
-                  {number(row.floor - row.stock)} short · {row.blocked ? "Check lead access" : row.shortage ? "No more free matches" : "Refill pending"}
+                  {number(row.floor - row.stock)} short · {row.blocked ? "Check lead access" : row.shortage
+                    ? "The pool has no more available leads" + (row.short_states?.length ? " in " + row.short_states.join(", ") : "")
+                    : "Refill pending"}
                 </p>}
               </div>
               <Button type="button" className="min-h-11" variant="outline" disabled={disabled}

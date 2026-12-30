@@ -142,3 +142,58 @@ begin
   assert exists(select from public.owner_lead_gap() where agent_id=main.id and action like 'No more free matches%');
   assert not exists(select from lead_bundle_items where removed_at is null group by phone10 having count(*)>1);
 end $$;
+
+-- The real host has continuously active WAL senders. Both load probes must
+-- filter by backend type, including when the fixture runs without replication.
+do $$
+declare body text:=pg_get_functiondef('galaxy_operations.stock_tick()'::regprocedure);
+begin
+  assert regexp_count(body, 'pg_catalog[.]pg_stat_activity where backend_type=''client backend''')=2,
+    'Both stock load checks must ignore replication and background processes';
+end $$;
+
+-- A fresh morning receipt must not wake an exhausted search for 30 minutes.
+do $$
+declare seller uuid; pack uuid;
+begin
+  select agent_id,bundle_id into strict seller,pack from galaxy_operations.stock_control where shortage;
+  assert exists(select from public.owner_stock_board() where agent_id=seller and short_states=array['GA','WI']);
+  insert into mat_lead_pool(phone10,state) values('6011111111','GA');
+  update galaxy_operations.stock_control set checked_at=now()-interval '29 minutes',due_at=now()+interval '1 minute'
+    where agent_id=seller;
+  assert galaxy_operations.stock_tick()=0;
+  assert not exists(select from lead_bundle_items where bundle_id=pack and phone10='6011111111');
+  update galaxy_operations.stock_control set checked_at=now()-interval '30 minutes',due_at=now() where agent_id=seller;
+  assert galaxy_operations.stock_tick()=1;
+  assert exists(select from lead_bundle_items where bundle_id=pack and phone10='6011111111');
+end $$;
+
+-- Fresh, abundant fallback inventory cannot take priority over license states.
+create or replace function public.fn_agent_lead_states(uuid) returns table(states text[],source text)
+ language sql as $$select array['TX','WI'],'test'::text$$;
+insert into us_state_timezones values('TX'),('AR'),('AZ'),('DC');
+do $$
+declare seller agents; pack uuid; home uuid:=gen_random_uuid();
+begin
+  insert into profiles(id,state) values(home,'WI');
+  insert into agents(profile_id) values(home) returning * into seller;
+  insert into auth.users values(seller.user_id,now());
+  insert into deals(agent_id) values(seller.id);
+  insert into v_book_of_business select seller.id,st,'on_file',st||n
+    from (values('AR',1),('AZ',2),('DC',3),('TX',4)) v(st,total)
+    cross join lateral generate_series(1,total) n;
+  update galaxy_operations.stock_written_states set refreshed_at=now()-interval '2 hours';
+  insert into mat_lead_pool(phone10,state,tier,lead_age_days)
+    select (6100000000+k*1000+n)::text,st,'A',age
+    from (values(1,'AR',500,0),(2,'AZ',500,1),(3,'DC',500,2),(4,'TX',400,3),(5,'WI',200,4)) v(k,st,total,age)
+    cross join lateral generate_series(1,total) n;
+  assert galaxy_operations.stock_tick()=0;
+  assert (select states=array['TX','WI','DC','AZ','AR'] and s.home='WI' from galaxy_operations.delivery_states(seller.id) s);
+  assert galaxy_operations.stock_tick()=500;
+  select bundle_id into pack from galaxy_operations.stock_control where agent_id=seller.id;
+  assert (select count(*)=200 from lead_bundle_items where bundle_id=pack and state='WI');
+  assert (select count(*)=300 from lead_bundle_items where bundle_id=pack and state='TX');
+  assert galaxy_operations.stock_tick()=500;
+  assert (select count(*)=400 from lead_bundle_items where bundle_id=pack and state='TX');
+  assert (select count(*)=400 from lead_bundle_items where bundle_id=pack and state='DC');
+end $$;

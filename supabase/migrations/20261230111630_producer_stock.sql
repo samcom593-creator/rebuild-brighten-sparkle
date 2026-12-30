@@ -89,14 +89,17 @@ returns table(states text[],source text,home text) language sql stable set searc
   select case when a.license_status::text='unlicensed'
       then array(select t.state::text from public.us_state_timezones t order by t.state)
       else array(
-        select distinct st from unnest(coalesce(s.states,'{}') || array(
+        select st from unnest(coalesce(s.states,'{}') || array(
           select jsonb_array_elements_text(w.by_agent->a.id::text)
           from galaxy_operations.stock_written_states w where w.refreshed_at>now()-interval '2 hours'
-        )) st where st in (select state from public.us_state_timezones) order by st
+        )) with ordinality ordered(st,priority)
+        where st in (select state from public.us_state_timezones)
+        group by st order by min(priority)
       ) end,
     case when a.license_status::text='unlicensed' then 'home_then_national' else coalesce(s.source,'written_policy') end,
     case when a.license_status::text='unlicensed' then
-      coalesce((select t.state::text from public.us_state_timezones t where t.state=upper(btrim(pr.state))),s.states[1]) end
+      coalesce((select t.state::text from public.us_state_timezones t where t.state=upper(btrim(pr.state))),s.states[1])
+      when upper(btrim(pr.state))=any(s.states) then upper(btrim(pr.state)) end
   from public.agents a left join public.profiles pr on pr.id=a.profile_id
   left join lateral public.fn_agent_lead_states(a.id) s on true
   where a.id=p_agent and a.license_status::text in ('licensed','unlicensed')
@@ -594,6 +597,7 @@ returns int language plpgsql set search_path = '' as $$
 declare
   states text[];
   preferred text;
+  license_only text[];
   proven boolean;
   area text[];
   book record;
@@ -603,9 +607,12 @@ declare
   recipe jsonb := '[{"purpose":"replacement","source":"marketing","tiers":["A","B","C","D","pos","F","S"],"share":1}]';
 begin
   if p_need<=0 then return 0; end if;
-  select s.states,s.home,p.proven into states,preferred,proven from galaxy_operations.lead_proof(p_user) p
+  select s.states,s.home,p.proven,
+      case when a.license_status::text='unlicensed' then s.states else coalesce(l.states,'{}') end
+    into states,preferred,proven,license_only from galaxy_operations.lead_proof(p_user) p
     join public.agents a on a.id=p.agent
     cross join lateral galaxy_operations.delivery_states(a.id) s
+    left join lateral public.fn_agent_lead_states(a.id) l on true
     where a.status::text='active'
       and galaxy_operations.lead_recipient_available(p_user);
   if coalesce(cardinality(states),0)=0 then return 0; end if;
@@ -626,12 +633,19 @@ begin
          array(select distinct l.id from public.deals d join public.client_leads l
            on l.phone_digits=right(regexp_replace(coalesce(d.client_phone,''),'[^0-9]','','g'),10)) sold,
          pg_current_snapshot() book_snapshot into strict book;
-  -- Limit each indexed search to a few states even for national refills.
+  -- Do not put the first fallback state in a two-state license search.
+  -- A fresher fallback could otherwise outrank every licensed match.
+  license_only:=array(select st from unnest(states) with ordinality s(st,k)
+    where st=any(license_only) and st is distinct from preferred order by k);
+  -- Home, then licensed batches, then one written state at a time by volume.
   for area in
     select batch from (
       select 0 as priority,array[preferred] as batch where preferred is not null
       union all
-      select k,states[k:k+2] from generate_series(1,cardinality(states),3) k
+      select k,license_only[k:k+2] from generate_series(1,cardinality(license_only),3) k
+      union all
+      select cardinality(license_only)+k,array[st] from unnest(states) with ordinality s(st,k)
+      where not (st=any(license_only)) and st is distinct from preferred
     ) batches order by priority
   loop
     exit when added>=p_need;
@@ -672,7 +686,7 @@ $$;
 
 create or replace function public.owner_stock_board()
 returns table(agent_id uuid,agent_name text,stock integer,floor integer,stocked boolean,
-  last_deal date,window_days integer,forced boolean,shortage boolean,blocked boolean)
+  last_deal date,window_days integer,forced boolean,shortage boolean,blocked boolean,short_states text[])
 language plpgsql stable security definer set search_path='' as $$
 begin
   if not galaxy_operations.lead_owner_session() then
@@ -692,13 +706,14 @@ begin
       where exists(select from public.lead_bundle_grants g join public.lead_bundles b on b.id=g.bundle_id
         where g.user_id=r.user_id and g.revoked_at is null and b.archived_at is null)
     ), counts as materialized (
-      select h.agent_id,l.stock from holders h
+      select h.agent_id,l.stock,s.states from holders h
       cross join lateral galaxy_operations.delivery_states(h.agent_id) s
       cross join lateral galaxy_operations.lead_stock(h.user_id,s.states,false) l
     )
     select r.agent_id,r.name,coalesce(c.stock,0),r.target,r.stocked,r.sold,r.days,r.forced,
       coalesce(r.shortage,false) and r.stocked and coalesce(c.stock,0)<r.target,
-      coalesce(r.blocked,false) or exists(select from public.lead_agent_holds h where h.user_id=r.user_id and h.lifted_at is null)
+      coalesce(r.blocked,false) or exists(select from public.lead_agent_holds h where h.user_id=r.user_id and h.lifted_at is null),
+      case when r.shortage and r.stocked and coalesce(c.stock,0)<r.target then c.states end
     from roster r left join counts c on c.agent_id=r.agent_id
     order by r.stocked desc,coalesce(c.stock,0),r.name,r.agent_id;
 end $$;
@@ -720,7 +735,7 @@ begin
   insert into galaxy_operations.stock_control(agent_id,forced,changed_at,changed_by)
     values(p_agent,p_enabled,now(),auth.uid())
     on conflict(agent_id) do update set forced=excluded.forced,changed_at=now(),changed_by=auth.uid(),
-      due_at=null,shortage=false,blocked=false;
+      due_at=null,blocked=false;
   return true;
 end $$;
 revoke all on function public.owner_stock_set(uuid,boolean) from public,anon,service_role;
@@ -740,22 +755,29 @@ declare
   retry boolean:=false;
   denied boolean;
 begin
+  -- Replication senders are permanently active, even on an idle database.
   if not exists(select from public.system_settings where key='morning_leads_enabled' and lower(btrim(value))='true')
     or not pg_try_advisory_xact_lock(hashtextextended('galaxy:producer-stock',0))
-    or exists(select from pg_catalog.pg_stat_activity where datname=current_database() and pid<>pg_backend_pid()
+    or exists(select from pg_catalog.pg_stat_activity where backend_type='client backend'
+      and datname=current_database() and pid<>pg_backend_pid()
       and state='active' and (wait_event_type='Lock' or query_start<clock_timestamp()-interval '2 seconds'))
-    or (select count(*) from pg_catalog.pg_stat_activity where datname=current_database()
+    or (select count(*) from pg_catalog.pg_stat_activity where backend_type='client backend'
+      and datname=current_database()
       and pid<>pg_backend_pid() and state='active')>=4 then return 0; end if;
 
   if not exists(select from galaxy_operations.stock_written_states where refreshed_at>now()-interval '1 hour') then
     insert into galaxy_operations.stock_written_states(refreshed_at,by_agent)
     select now(),coalesce(jsonb_object_agg(w.id,w.states),'{}'::jsonb)
     from (
-      select coalesce(a.canonical_agent_id,a.id) id,array_agg(distinct b.client_state) states
-      from public.v_book_of_business b join public.agents a on a.id=b.agent_id
-      where b.client_state_source='on_file' and nullif(btrim(b.policy_number),'') is not null
-        and b.client_state is not null
-      group by 1
+      select id,array_agg(st order by policies desc,st) states
+      from (
+        select coalesce(a.canonical_agent_id,a.id) id,b.client_state st,
+          count(distinct b.policy_number) policies
+        from public.v_book_of_business b join public.agents a on a.id=b.agent_id
+        where b.client_state_source='on_file' and nullif(btrim(b.policy_number),'') is not null
+          and b.client_state is not null
+        group by 1,2
+      ) counts group by id
     ) w
     on conflict(singleton) do update set refreshed_at=now(),by_agent=excluded.by_agent;
     return 0;
@@ -763,7 +785,11 @@ begin
 
   select * into f from galaxy_operations.stock_rules s
   -- Read only a committed morning receipt. No work runs in its lock or request.
-  where s.stocked and (s.due_at is null or s.due_at<=now() or s.checked_at<(
+  where s.stocked
+    -- Neither a new morning receipt nor a repeated owner switch should
+    -- immediately rescan a depleted pool.
+    and (s.shortage is not true or s.checked_at<=now()-interval '30 minutes')
+    and (s.due_at is null or s.due_at<=now() or s.checked_at<(
     select h.completed_at from galaxy_operations.hourly_refill_receipt h where h.singleton))
   order by s.checked_at nulls first,s.agent_id limit 1;
   if not found or not pg_try_advisory_xact_lock(hashtextextended(f.agent_id::text,4832))
@@ -804,7 +830,8 @@ begin
     raise warning 'Stock refill skipped after a protection check (%)',sqlstate;
   end;
   insert into galaxy_operations.stock_control(agent_id,bundle_id,checked_at,due_at,added,shortage,blocked)
-    values(f.agent_id,pack,now(),case when retry then now() else now()+interval '55 minutes' end,added,added<need,denied)
+    values(f.agent_id,pack,now(),case when retry then now()
+      when added<need then now()+interval '30 minutes' else now()+interval '55 minutes' end,added,added<need,denied)
     on conflict(agent_id) do update set bundle_id=excluded.bundle_id,checked_at=now(),
       due_at=excluded.due_at,added=excluded.added,shortage=excluded.shortage,blocked=excluded.blocked;
   return added;

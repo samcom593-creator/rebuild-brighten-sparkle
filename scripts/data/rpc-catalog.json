@@ -12925,6 +12925,14 @@
         "raw": ""
       }
     ],
+    "my_lead_waiting_counts": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "my_leads_set_state": [
       {
         "all": [

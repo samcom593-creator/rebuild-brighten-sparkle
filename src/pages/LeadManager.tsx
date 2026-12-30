@@ -1675,6 +1675,7 @@ function HolderBoard({ onChange }: { onChange: () => void }) {
       return (data as Holder[]) ?? [];
     },
     staleTime: 30_000,
+    refetchOnWindowFocus: "always", // the dialer page's switch hides leads too
   });
   const { roster, degraded, isLoading: loadingRoster } = useAgentRoster();
   const [busy, setBusy] = useState<string | null>(null);

@@ -122,5 +122,8 @@ export function useAssignedDialWork(input: Input) {
       work.current = null; store().clear(); changed();
     }
   };
-  return {queue, active: !!work.current, failed: !!work.current?.failed, retryable: !!work.current?.failed && !!work.current?.outcome, captureOutcome, retryResult, discard};
+  const active = work.current;
+  const confirmedItem = active?.key && active.key === input.key && active.phone === input.phone && !active.failed
+    ? active.item : null;
+  return {queue, confirmedItem, active: !!work.current, failed: !!work.current?.failed, retryable: !!work.current?.failed && !!work.current?.outcome, captureOutcome, retryResult, discard};
 }

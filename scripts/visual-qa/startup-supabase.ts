@@ -97,7 +97,7 @@ function rpc(name: string) {
         license_required: false, course_complete: false, course_required: false,
         course_passed_count: 0, has_recorded_sale: priorSale });
     }
-    if (name === "my_lead_bundles") { startupEvidence.inventoryReads.push(performance.now()); return ok([]); }
+    if (name === "my_lead_list" || name === "my_lead_bundles") { startupEvidence.inventoryReads.push(performance.now()); return ok([]); }
     if (name === "galaxy_orientation_status") return ok({ track: "licensed", film: null, position: 0,
       orientation_complete: true, sales_complete: false, sales_passed_count: 0, workspace_eligible: true, admitted: false });
     if (name === "my_leads_state_prompt") return ok({ needs_state: false });

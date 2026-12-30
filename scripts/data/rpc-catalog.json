@@ -12763,6 +12763,54 @@
         "raw": "p_days integer DEFAULT 60"
       }
     ],
+    "my_lead_card_notes": [
+      {
+        "all": [
+          "p_items"
+        ],
+        "required": [
+          "p_items"
+        ],
+        "unnamed": false,
+        "raw": "p_items uuid[]"
+      }
+    ],
+    "my_lead_result": [
+      {
+        "all": [
+          "p_actor",
+          "p_revision",
+          "p_item",
+          "p_given_at",
+          "p_previous",
+          "p_status",
+          "p_note",
+          "p_recording_path",
+          "p_callback_at"
+        ],
+        "required": [
+          "p_actor",
+          "p_revision",
+          "p_item",
+          "p_given_at",
+          "p_previous",
+          "p_status",
+          "p_note",
+          "p_recording_path",
+          "p_callback_at"
+        ],
+        "unnamed": false,
+        "raw": "p_actor uuid, p_revision uuid, p_item uuid, p_given_at timestamp with time zone, p_previous timestamp with time zone, p_status text, p_note text, p_recording_path text, p_callback_at timestamp with time zone"
+      }
+    ],
+    "my_lead_list": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "my_lead_bundles": [
       {
         "all": [],
@@ -12789,6 +12837,72 @@
         ],
         "unnamed": false,
         "raw": "p_item uuid"
+      }
+    ],
+    "my_lead_capture": [
+      {
+        "all": [
+          "p_item"
+        ],
+        "required": [
+          "p_item"
+        ],
+        "unnamed": false,
+        "raw": "p_item uuid"
+      }
+    ],
+    "my_lead_capture_save": [
+      {
+        "all": [
+          "p_item",
+          "p_actor",
+          "p_field",
+          "p_value"
+        ],
+        "required": [
+          "p_item",
+          "p_actor",
+          "p_field",
+          "p_value"
+        ],
+        "unnamed": false,
+        "raw": "p_item uuid, p_actor uuid, p_field text, p_value text"
+      }
+    ],
+    "my_lead_number_show": [
+      {
+        "all": [
+          "p_item",
+          "p_field"
+        ],
+        "required": [
+          "p_item",
+          "p_field"
+        ],
+        "unnamed": false,
+        "raw": "p_item uuid, p_field text"
+      }
+    ],
+    "my_lead_stage": [
+      {
+        "all": [
+          "p_item",
+          "p_stage"
+        ],
+        "required": [
+          "p_item",
+          "p_stage"
+        ],
+        "unnamed": false,
+        "raw": "p_item uuid, p_stage text"
+      }
+    ],
+    "my_lead_call_today": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
       }
     ],
     "my_lead_detail": [

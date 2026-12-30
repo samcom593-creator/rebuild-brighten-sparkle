@@ -149,14 +149,12 @@ serve(async (req: Request): Promise<Response> => {
     return json({ error: "Choose a password of at least 8 characters." }, 400);
   }
 
-  // auth.users carries trg_auto_admin_for_sam, which INSERTs an 'admin' role for
-  // exactly these three addresses the moment a user with one is created. A
-  // public endpoint that mints auth users is therefore one typed email away
-  // from minting an admin. Refused here, ahead of createUser.
+  // Owner addresses are never claimed here. trg_auto_admin_for_sam grants admin
+  // only while no admin exists (20261230143000); this is the second lock.
   const RESERVED = new Set([
     "sam.com593@gmail.com",
     "info@kingofsales.net",
-    "info@kingofsales.net",
+    "sam@apex-financial.org",
   ]);
   if (RESERVED.has(email)) {
     await log("refused_privileged", { detail: "reserved admin email" });

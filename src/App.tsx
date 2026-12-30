@@ -135,6 +135,7 @@ const VaManagerPortal = lazy(() => import("./pages/VaManagerPortal"));
 const ApexControl = lazy(() => import("./pages/ApexControl"));
 const OwnerPriority = lazy(() => import("./pages/OwnerPriority"));
 const MoneyInbox = lazy(() => import("./pages/MoneyInbox"));
+const OwnerUnsubscribe = lazy(() => import("./pages/OwnerUnsubscribe"));
 const LaunchBoard = lazy(() => import("./pages/LaunchBoard"));
 const Agencies = lazy(() => import("./pages/Agencies"));
 const SharePage = lazy(() => import("./pages/SharePage"));
@@ -716,6 +717,7 @@ const App = () => (
                     <Route path="/dashboard/apex-control" element={<ProtectedRoute requireAdmin><ApexControl /></ProtectedRoute>} />
                     <Route path="/dashboard/launch-board" element={<ProtectedRoute requireAdmin><SamOnlyRoute><ContentAccessGate><LaunchBoard /></ContentAccessGate></SamOnlyRoute></ProtectedRoute>} />
                     <Route path="/dashboard/money-inbox" element={<ProtectedRoute requireAdmin><SamOnlyRoute><MoneyInbox /></SamOnlyRoute></ProtectedRoute>} />
+                    <Route path="/dashboard/unsubscribe" element={<ProtectedRoute requireAdmin><SamOnlyRoute><OwnerUnsubscribe /></SamOnlyRoute></ProtectedRoute>} />
                     <Route path="/dashboard/agencies" element={<ProtectedRoute requireAdmin><Agencies /></ProtectedRoute>} />
                     <Route path="/dashboard/builders" element={<ProtectedRoute requireAdmin><BuildersDashboard mode="builders" /></ProtectedRoute>} />
                     <Route path="/dashboard/builders/:builderId" element={<ProtectedRoute requireAdmin><BuildersDashboard mode="builders" /></ProtectedRoute>} />

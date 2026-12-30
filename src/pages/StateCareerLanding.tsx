@@ -1,3 +1,4 @@
+import { businessDateKey, shiftDateKey } from "@/lib/businessClock";
 import "./galaxy-guide.css";
 import { useEffect, useMemo } from "react";
 import { Link, useParams, Navigate } from "react-router-dom";
@@ -78,12 +79,8 @@ export default function StateCareerLanding() {
   // state to an unknown one flips the hook count on a mounted component and
   // throws #310 ("Rendered more hooks than during the previous render") on a
   // public SEO landing page. Hooks run unconditionally or not at all.
-  const today = useMemo(() => new Date().toISOString().slice(0, 10), []);
-  const validThrough = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() + 60);
-    return d.toISOString().slice(0, 10);
-  }, []);
+  const today = useMemo(() => businessDateKey(), []);
+  const validThrough = useMemo(() => shiftDateKey(businessDateKey(), 60), []);
 
 
   // Set page <title>, <meta description>, and canonical URL without

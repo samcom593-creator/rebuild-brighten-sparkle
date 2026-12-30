@@ -70,6 +70,17 @@ export function businessDateKey(nowMs: number = Date.now(), tz: string = BUSINES
   return dateKeyInZone(new Date(nowMs), resolveZone(tz));
 }
 
+/** True when an ISO timestamp falls on the business day `key`. Missing or unreadable timestamps are never on it. */
+export function isOnBusinessDay(iso: string | null | undefined, key: string, tz: string = BUSINESS_TZ): boolean {
+  const at = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(at) && businessDateKey(at, tz) === key;
+}
+
+/** The UTC instant at which the business day `key` starts, for timestamptz range filters. */
+export function businessDayStartIso(key: string, tz: string = BUSINESS_TZ): string {
+  return zonedWallTimeToUtc(key, "00:00", resolveZone(tz));
+}
+
 /**
  * The epoch ms of the first instant of the next business day in `tz`: the
  * zone's next midnight, strictly after `nowMs`. DST days are handled by

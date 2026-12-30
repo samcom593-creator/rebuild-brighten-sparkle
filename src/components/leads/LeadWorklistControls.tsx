@@ -7,7 +7,7 @@ export function LeadSearchField({ value, onChange, label, placeholder, testId }:
   value: string; onChange: (value: string) => void; label: string; placeholder: string; testId?: string;
 }) {
   const id = useId();
-  return <div className="relative min-w-0 flex-1">
+  return <div className="relative min-w-[min(100%,15rem)] flex-1">
     <label htmlFor={id} className="sr-only">{label}</label>
     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
     <Input id={id} type="search" value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder}

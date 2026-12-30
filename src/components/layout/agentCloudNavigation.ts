@@ -1,6 +1,6 @@
 import type { ElementType } from "react";
 import { resolveBrand } from "@/config/brand";
-import {
+import { MailX,
   Activity,
   Instagram,
   BarChart3,
@@ -298,6 +298,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       { label: "Master onboarding", href: "/dashboard/onboarding-master", icon: ListChecks, adminOnly: true },
       { label: "Contracting", href: "/dashboard/contracting", icon: FileSearch, adminOnly: true },
       { label: "Import", href: "/dashboard/import", icon: Import, adminOnly: true },
+      { label: "Unsubscribe", href: "/dashboard/unsubscribe", icon: MailX, adminOnly: true, samOnly: true },
       // MP-WIB-ADMIN-NAV-ORPHANS: two requireAdmin owner surfaces were live routes with
       // ZERO path in the desktop sidebar or Cmd+K — reachable only by typing the URL.
       // Agent Duplicates is the identity-merge surface apex-doctor Check #14 mails Sam

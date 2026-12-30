@@ -807,7 +807,7 @@ export default function MyLeads() {
                   <div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="text-base font-semibold">{cleanPackName(g.name)}</span>
-                      <span className="text-xs font-normal text-muted-foreground">{g.leads.length} lead{g.leads.length === 1 ? "" : "s"}</span>
+                      <span className="text-xs font-normal text-muted-foreground">{(() => { const n = visible.filter((r) => r.bundle_id === g.id).length; return `${n} lead${n === 1 ? "" : "s"}`; })()}</span>
                       <PackProgress done={packCounts.get(g.id)?.done ?? 0} total={packCounts.get(g.id)?.total ?? 0} />
                     </div>
                     {g.note && <p className="mt-1 text-xs italic text-amber-300/90">“{g.note}”</p>}

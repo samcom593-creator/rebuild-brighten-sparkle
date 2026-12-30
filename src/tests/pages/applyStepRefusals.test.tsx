@@ -116,4 +116,25 @@ describe("Apply tells an applicant about a problem on the step that has it", () 
     await waitFor(() => expect(submitCalls()).toHaveLength(1));
     expect(api.toastError).not.toHaveBeenCalled();
   });
+
+  it("shows the email before submit and refuses a broken correction", async () => {
+    openAt(4, complete);
+    expect(await screen.findByText("pat@example.com")).toBeTruthy();
+    await press(/change email address/i);
+    const box = screen.getByLabelText("Your email address");
+    fireEvent.change(box, { target: { value: "pat.lee" } });
+    expect(await screen.findByText("Valid email is required")).toBeTruthy();
+    await press(/submit application/i);
+    await waitFor(() => expect(api.toastError).toHaveBeenCalled());
+    expect(submitCalls()).toHaveLength(0);
+  });
+
+  it("submits the address typed in the last-step box", async () => {
+    openAt(4, complete);
+    await press(/change email address/i);
+    fireEvent.change(screen.getByLabelText("Your email address"), { target: { value: "pat.lee@example.com" } });
+    await press(/submit application/i);
+    await waitFor(() => expect(submitCalls()).toHaveLength(1));
+    expect(submitCalls()[0][1]?.body?.email).toBe("pat.lee@example.com");
+  });
 });

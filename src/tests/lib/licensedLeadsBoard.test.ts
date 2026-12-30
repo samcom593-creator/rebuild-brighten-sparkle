@@ -137,3 +137,21 @@ describe("licensedLeadsBoard: what a save says about the leads", () => {
     expect(leadsReplyLine({})).toBe("");
   });
 });
+
+describe("morning refill decisions", () => {
+  it.each(["view_pause", "stale", "license", "expired", "inactive", "empty", "lead_review", "leads_paused", "departed"])(
+    "explains %s and counts it exactly once even with cards in hand", (reason) => {
+      const r = row({ reason });
+      const off = ["view_pause", "departed"].includes(reason);
+      expect(isCovered(r)).toBe(false);
+      expect(summarizeBoard([r])).toMatchObject({ covered: 0, waiting: off ? 0 : 1, accessOff: off ? 1 : 0 });
+      expect(waitingLabel(reason)).not.toBe("Waiting");
+      expect(leadsReplyLine({ decision: "skip", reason })).toBe(` ${waitingLabel(reason)}.`);
+    },
+  );
+
+  it("explains an exhausted pool without dumping the builder receipt", () => {
+    expect(leadsReplyLine({ decision: "skip", reason: "No clean matches in GA. Premium skipped: 2" }))
+      .toBe(" No free matches in the selected states.");
+  });
+});

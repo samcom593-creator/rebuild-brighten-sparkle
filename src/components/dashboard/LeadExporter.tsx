@@ -1,3 +1,4 @@
+import { businessDateKey } from "@/lib/businessClock";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -166,7 +167,7 @@ export function LeadExporter({ className }: LeadExporterProps) {
       link.setAttribute("href", url);
       link.setAttribute(
         "download",
-        `apex-leads-${new Date().toISOString().split("T")[0]}.csv`
+        `apex-leads-${businessDateKey()}.csv`
       );
       document.body.appendChild(link);
       link.click();

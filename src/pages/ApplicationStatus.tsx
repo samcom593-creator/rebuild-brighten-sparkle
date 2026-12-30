@@ -1,5 +1,6 @@
 import { useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
+import { Skeleton } from "@/components/ui/skeleton";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { ApplicationConfirmationV2 as ApplicationConfirmation } from "@/components/landing/ApplicationConfirmationV2";
 import { NextStepCandidateCard } from "@/components/next-step/NextStepCandidateCard";
@@ -17,8 +18,22 @@ export default function ApplicationStatus() {
   const { applicationId } = useParams<{ applicationId: string }>();
   const queryClient = useQueryClient();
   // react-query result: the snapshot is on .data.
-  const { data: snap } = useApplicationStatus(applicationId ?? null);
-  const { data: nextStep } = useMyNextStep(applicationId);
+  const { data: snap, isLoading: statusLoading } = useApplicationStatus(applicationId ?? null);
+  const { data: nextStep, isLoading: stepLoading } = useMyNextStep(applicationId);
+
+  // Both answers decide which cards show. Drawing the page before they land
+  // pushed the question box and everything under it down as each card arrived.
+  if (statusLoading || stepLoading) {
+    return (
+      <div className="min-h-screen bg-background" role="status" aria-label="Loading your application status">
+        <div className="container mx-auto max-w-3xl space-y-4 px-4 pt-6">
+          <Skeleton className="h-40 rounded-md" />
+          <Skeleton className="h-64 rounded-md" />
+          <Skeleton className="h-48 rounded-md" />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-background">
@@ -32,7 +47,7 @@ export default function ApplicationStatus() {
           {snap && (
             <ApplicantSelfReport
               applicationId={applicationId}
-              currentStage={nextStep?.derived_stage_key ?? null}
+              currentStage={nextStep?.stage_key ?? null}
               licenseStatus={snap.license_status}
               onReported={async () => {
                 await Promise.all([

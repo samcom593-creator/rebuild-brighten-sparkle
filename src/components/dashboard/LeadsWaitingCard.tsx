@@ -11,16 +11,23 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, PhoneCall } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { MY_LEADS_QUERY_KEY, fetchMyLeads, leadsWaitingSummary, assignedPosSource } from "@/lib/myLeads";
 import { useLeadAccess } from "@/hooks/useLeadAccess";
 
 const leads = (n: number) => `${n} lead${n === 1 ? "" : "s"}`;
 
+/**
+ * The plan sits at the top of Home and always draws once its reads finish, so it holds its space until then.
+ * Drawing nothing first pushed the whole page down 399px on a phone. The compact card can end up empty, so it holds none.
+ */
+const planPlaceholder = <Skeleton data-testid="day-plan-loading" className="h-[24rem] w-full rounded-2xl md:h-[14.5rem]" />;
+
 export function LeadsWaitingCard({ withPlan = false }: { withPlan?: boolean }) {
   const access = useLeadAccess();
   const q = useQuery({ queryKey: MY_LEADS_QUERY_KEY, queryFn: () => fetchMyLeads(), staleTime: 30_000,
     refetchOnWindowFocus: true, enabled: !access.isError && access.data?.allowed === true });
-  if (access.isPending) return null;
+  if (access.isPending) return withPlan ? planPlaceholder : null;
   if (access.isError) return <p role="status" className="rounded-lg border border-border/60 px-4 py-3 text-sm text-muted-foreground">
     Lead access couldn’t be checked. <Link to="/dashboard/my-leads" className="font-medium text-primary hover:underline">Check Leads access</Link>.
   </p>;
@@ -41,7 +48,8 @@ export function LeadsWaitingCard({ withPlan = false }: { withPlan?: boolean }) {
   // Re-evaluate due times on the existing access refresh without adding another timer.
   const now = Math.max(Date.now(), access.dataUpdatedAt || 0);
   const w = leadsWaitingSummary(rows, now);
-  if (q.isPending || (!withPlan && w.open === 0)) return null;
+  if (q.isPending) return withPlan ? planPlaceholder : null;
+  if (!withPlan && w.open === 0) return null;
   const posWaiting = leadsWaitingSummary(rows.filter(row => assignedPosSource(row) !== null), now).toCall;
 
   if (withPlan) return <AgentDayPlan waiting={w} pos={posWaiting} refreshing={q.isFetching}

@@ -41,6 +41,7 @@ import { QueryState } from "@/components/ui/query-state";
 import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
 import { useLeadPagination } from "@/hooks/useLeadPagination";
 import { matchesLeadQuery } from "@/lib/leadWorklist";
+import { helpRequestHref } from "@/lib/helpRequest";
 import { compareLeadResponse, leadResponsePriority } from "@/lib/leadResponsePriority";
 import { CarrierFilterBar, LeadAvatar, LeadHeadline, LeadRunScoreboard, PackProgress } from "@/components/leads/LeadCardHeadline";
 import { carrierTone, leadCarrier, policyStanding } from "@/lib/leadCarrier";
@@ -82,6 +83,11 @@ function resultOwedHint(error: unknown): string | null {
   const e = error as { code?: string; hint?: string; message?: string } | null;
   return e?.code === "P0001" && !!e.hint && !!e.message?.startsWith("Log a result for ") ? e.hint : null;
 }
+
+// New numbers stop while the owner reviews an agent's calls (galaxy_operations.limit_new_reveal). Numbers that agent
+// already opened keep working, so this is neither a glitch to retry nor a lead that was taken away.
+const isNewNumbersPaused = (error: unknown): boolean =>
+  !!(error as { message?: string } | null)?.message?.startsWith("New leads are paused for review");
 
 // The contact-hold words live with the result count (src/lib/leadResultProgress.ts), so the list and the strip over
 // it can never disagree about which leads are held.
@@ -297,6 +303,10 @@ export default function MyLeads() {
   // tapped a blocked "Retry number reveal" 200+ times (one agent 43 times in 8 minutes) because the
   // way forward was a 12px link under the button. The page now goes to that lead by itself.
   const [owedResult, setOwedResult] = useState<{ item: string; name: string } | null>(null);
+  // Counts refused taps on a new number while this agent's calls are under review; 0 = not paused as far as we know.
+  // 2026-12-29: one agent tapped locked leads 46 times in an hour while 150+ they could still call sat among them.
+  const [newPaused, setNewPaused] = useState(0);
+  const pausedNotice = useRef<HTMLDivElement | null>(null);
   // Results saved on this page this visit. The strip over the list celebrates a clear only after one of these.
   const [resultSaves, setResultSaves] = useState(0);
   const countResultSave = () => setResultSaves((n) => n + 1);
@@ -318,7 +328,17 @@ export default function MyLeads() {
       void qc.invalidateQueries({ queryKey: ["my-lead-source-history", result.item] });
       void qc.invalidateQueries({ queryKey: ["my-lead-call-evidence", result.item] });
     },
+    onError: (error) => {
+      if (!isNewNumbersPaused(error)) return;
+      setNewPaused((n) => n + 1);
+      setWorkBundle(null);
+      resetFilters();
+      setPage(0);
+    },
   });
+  useEffect(() => {
+    if (newPaused) pausedNotice.current?.scrollIntoView?.({ behavior: "instant", block: "center" });
+  }, [newPaused]);
   // A number or email saved on the card (LeadContactFix). A new number retires the old reveal; in work mode the new
   // number opens straight away so the agent can call it without another tap.
   const contactSaved = (lead: MyLead, result: ContactFixResult, openNow: boolean) => {
@@ -537,6 +557,7 @@ export default function MyLeads() {
               ? "Log a result on your last lead first. Tap Refresh leads if it is not in your list."
               : "Log a result on your last lead first. Opening it now.")
             : blocked?.code === "23514" ? "Calling unavailable. Refresh My Leads to check availability."
+            : isNewNumbersPaused(failure) ? "New numbers are paused while Sam reviews your calls."
             : blocked?.code === "42501" ? "Lead access changed. Refresh My Leads."
             : timedOut ? "The number lookup timed out. Tap to retry." : "Could not reveal this number. Retry or contact Support Desk."}
         </span>}
@@ -562,8 +583,10 @@ export default function MyLeads() {
   const count = (s: Show) => matchingRows.filter((r) => inView(r, s)).length;
   const matched = matchingRows.filter((r) => inView(r, show));
   // Callable leads first, so a lead whose hours are closed never sits above one that can be called now.
+  // While new numbers are paused, leads this agent already called come before the locked ones.
+  const calledFirst = (a: MyLead, b: MyLead) => newPaused ? Number(a.status === "new") - Number(b.status === "new") : 0;
   const visible = show === "open" || show === "scheduled"
-    ? [...matched].sort((a, b) => Number(callableNow(b)) - Number(callableNow(a)) || compareLeadResponse(a, b, clock)) : matched;
+    ? [...matched].sort((a, b) => Number(callableNow(b)) - Number(callableNow(a)) || calledFirst(a, b) || compareLeadResponse(a, b, clock)) : matched;
   function policyCompare(a: MyLead,b: MyLead) {
     const field = policyOrder === "premium" ? "policy_monthly_premium" : "policy_date";
     const metric = (row: MyLead) => {
@@ -643,7 +666,8 @@ export default function MyLeads() {
   const nextIndex = visible.findIndex((row, index) => index > openIndex && (show !== "open" || leadHasPhone(row)));
   nextInList.current = openIndex >= 0 && nextIndex >= 0 ? visible[nextIndex].item_id : null;
   openRef.current = openId;
-  const actionable = rows.filter((r) => inView(r, "open") && callableNow(r) && leadHasPhone(r)).sort((a, b) => policyCompare(a,b) || compareLeadResponse(a, b, clock));
+  const actionable = rows.filter((r) => inView(r, "open") && callableNow(r) && leadHasPhone(r)).sort((a, b) => calledFirst(a, b) || policyCompare(a,b) || compareLeadResponse(a, b, clock));
+  const calledBefore = actionable.filter((r) => r.status !== "new").length;
   const nextLead = actionable[0];
   const callbacksDue = actionable.filter((r) => leadResponsePriority(r, clock).kind === "overdue").length;
   const missingPlans = actionable.filter((r) => leadResponsePriority(r, clock).kind === "followup_unplanned").length;
@@ -719,6 +743,18 @@ export default function MyLeads() {
       />
       {manualOnly && dialable.length > 0 && <p className="text-sm text-muted-foreground" role="status">Your dialer line is not connected yet. Call your assigned leads using their existing phone call buttons while access is being set up.</p>}
       <LeadStatePrompt />
+      {newPaused > 0 && (
+        <div ref={pausedNotice} role="alert" className="space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm" data-testid="new-numbers-paused">
+          <p className="font-semibold text-foreground">New numbers are paused while Sam reviews your calls.</p>
+          <p className="text-muted-foreground">
+            {calledBefore > 0
+              ? `You can still call leads you already opened. ${calledBefore === 1 ? "The 1 you called before is" : `The ${calledBefore} you called before are`} now first in the list.`
+              : "None of the leads you already called can be called right now."}{" "}
+            If you made a sale that is not posted yet, post it, then message Sam.
+          </p>
+          <Button asChild className="min-h-11"><Link to={helpRequestHref("new-numbers-paused")}>Message Sam</Link></Button>
+        </div>
+      )}
       {q.isSuccess && rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-sm">
           <LeadRunScoreboard worked={myWorked} sold={mySold} toCall={actionable.length} />

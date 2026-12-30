@@ -123,6 +123,18 @@ describe("LeadsWaitingCard", () => {
     expect(db.rpc).not.toHaveBeenCalled();
   });
 
+  it("holds the plan's space while access or leads load, so Home does not jump", async () => {
+    access.isPending = true;
+    const first = renderCard(undefined, true);
+    expect(screen.getByTestId("day-plan-loading")).toBeInTheDocument();
+    first.unmount();
+    access.isPending = false;
+    renderCard(undefined, true);
+    expect(screen.getByTestId("day-plan-loading")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Today's production plan")).toBeInTheDocument();
+    expect(screen.queryByTestId("day-plan-loading")).toBeNull();
+  });
+
   it("offers an access recheck without treating a failed eligibility read as no leads", () => {
     access.allowed = false;
     access.isError = true;

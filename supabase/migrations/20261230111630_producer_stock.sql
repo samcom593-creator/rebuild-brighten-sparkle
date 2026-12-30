@@ -361,6 +361,7 @@ begin
        and (k.last_sale_at is null or k.last_sale_at < now() - galaxy_operations.lead_waste_grace())
        and not galaxy_operations.stock_protected(k.user_id)
        and not galaxy_operations.lead_rule_exempt(k.user_id)
+       and not galaxy_operations.lead_box_kept(k.user_id)
      order by k.worked_since desc
   loop
     if p_dry_run then
@@ -398,6 +399,8 @@ AS $function$
   join cand on cand.phone10 = i.phone10
   where i.removed_at is null
     and i.status not in ('sold','bad_number','not_interested','do_not_call')
+    and i.bundle_id not in (select kg.bundle_id from public.lead_bundle_grants kg where kg.revoked_at is null and kg.bundle_id is not null
+                         and kg.user_id in (select k from galaxy_operations.lead_box_kept_users() k))
     and exists (select 1 from public.lead_bundle_grants g where g.bundle_id = i.bundle_id)
     and not exists (select 1 from public.lead_bundle_grants g
                     where g.bundle_id = i.bundle_id and g.revoked_at is null

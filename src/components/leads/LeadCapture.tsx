@@ -75,7 +75,7 @@ export function LeadCapture({ item, actor, onDetails }: {
       if (n.value === undefined) return;
       if (bankNumber(n.field)) setMasked(m => ({...m,[n.field]:n.value!}));
       setValues(v => ({...v,client_id:n.client ?? v.client_id,[n.field]:bankNumber(n.field) ? "" : n.value!}));
-      if (n.field === "email") void qc.invalidateQueries({queryKey:MY_LEADS_QUERY_KEY});
+      if (!["second_phone","date_of_birth","street_address","city","zip_code","best_time_to_call","communication_notes","monthly_budget","desired_coverage"].includes(n.field)) void qc.invalidateQueries({queryKey:MY_LEADS_QUERY_KEY});
     });
     const load = async () => {
       const [storage,{data,error}] = await Promise.all([queue.ready,looseSupabase.rpc<Capture>("my_lead_capture",{p_item:item})]);

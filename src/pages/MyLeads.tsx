@@ -275,7 +275,7 @@ const fetchMine = () => fetchMyLeads<MyLead>();
 export default function MyLeads() {
   usePageTitle("My Leads");
   const userId = useOptionalAuth()?.user?.id;
-  useEffect(() => { if (userId) captureQueue(userId); }, [userId]);
+
   const assignedQueue = useAssignedDialQueue(s => assignedQueueFor(s.queue, userId));
   const liveRun = useDialerEngine(s => s.run);
   // A missing native line must not send an agent in circles. The existing phone
@@ -289,6 +289,11 @@ export default function MyLeads() {
   const [show, setShow] = useState<Show>("open");
   const captured = useRef<{item:string; data:Capture} | null>(null);
   const [sale,setSale] = useState<DealSeed | null>(null);
+  useEffect(() => {
+    captured.current = null;
+    setSale(null);
+    if (userId) captureQueue(userId);
+  }, [userId]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   // the one lead whose recorder is open, and per-lead saved recording paths
   const [recordingFor, setRecordingFor] = useState<string | null>(null);
@@ -485,6 +490,8 @@ export default function MyLeads() {
     onError: () => toast.error("Could not confirm this result. Check the lead before saving again."),
   });
   const rows = q.data ?? [];
+  // During rollout, the list contract identifies a database with the private fields installed.
+  const captureReady = rows.some(row => row.attrs && "call_stage" in row.attrs);
   const mySold = rows.filter((r) => r.status === "sold").length;
   // Leads closed out (sold, not interested, bad number, do not call). The strip over the list counts any result.
   const myWorked = rows.filter((r) => !isOpenLead(r.status)).length;
@@ -519,14 +526,14 @@ export default function MyLeads() {
 
   function capture(lead: MyLead) {
     const unlocked = lead.attrs?.contact_locked === false || (revealed?.item === lead.item_id && revealed.grantAt === lead.granted_at);
-    if (!userId || !unlocked || heldReason(lead)) return null;
+    if (!captureReady || !userId || !unlocked || heldReason(lead)) return null;
     return <div className="space-y-2">
       <div role="group" aria-label="Set lead stage" className="grid grid-cols-[1fr_1.2fr_1fr_1.6fr_1.3fr] gap-0.5">
         {stageKeys.slice(0,5).map(next => <Button type="button" key={next} size="sm" className="h-11 whitespace-normal px-0.5 text-xs"
           variant={callStage(lead) === next ? "secondary" : "ghost"} aria-pressed={callStage(lead) === next}
           disabled={changeStage.isPending} onClick={() => changeStage.mutate({item:lead.item_id,next})}>{stages[next]}</Button>)}
       </div>
-      <LeadCapture key={lead.item_id} item={lead.item_id} actor={userId} onDetails={data => { captured.current = {item:lead.item_id,data}; }} />
+      <LeadCapture key={userId + lead.item_id + lead.granted_at} item={lead.item_id} actor={userId} onDetails={data => { captured.current = {item:lead.item_id,data}; }} />
     </div>;
   }
 
@@ -834,13 +841,13 @@ export default function MyLeads() {
               </div>
               {filtersActive && <Button type="button" variant="ghost" className="h-11" onClick={resetFilters}>Reset filters</Button>}
             </div>
-            <div role="group" aria-label="Filter by stage" className="flex flex-wrap gap-1">
+            {captureReady && <div role="group" aria-label="Filter by stage" className="flex flex-wrap gap-1">
               {stageKeys.map(key => <Button key={key} type="button" size="sm" className="h-10 rounded-full"
                 aria-pressed={key === stage} variant={key === stage ? "default" : "outline"}
                 onClick={() => { setStage(key === stage ? null : key); setActiveId(null); }}>
                 {stages[key]} ({matchingRows.filter(row => callStage(row) === key).length})
               </Button>)}
-            </div>
+            </div>}
             <p className="text-sm text-muted-foreground" role="status">{visible.length.toLocaleString()} matching lead{visible.length === 1 ? "" : "s"} · {rows.length.toLocaleString()} assigned</p>
           </section>
           {/* The strip counts the whole list, whatever the filters show, and sits 12px over the first pack. */}
@@ -1010,7 +1017,7 @@ export default function MyLeads() {
             <div className="h-1 w-full bg-muted"><div className="h-1 bg-primary transition-all" style={{ width: `${pack.length ? Math.round((workedN / pack.length) * 100) : 0}%` }} /></div>
             <div key={cur?.item_id ?? "complete"} className="min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto w-full max-w-4xl space-y-2 p-3 pb-8 sm:p-5">
-                <CallRun actor={userId} clock={clock} next={queue[1]?.item_id}/>
+                <CallRun actor={captureReady ? userId : undefined} clock={clock} next={queue[1]?.item_id}/>
                 {set.isPending && <p role="status" className="text-sm text-muted-foreground">{set.isPaused ? "Will save when you are back online" : "Saving result…"}</p>}
                 {cur ? (
                   <>

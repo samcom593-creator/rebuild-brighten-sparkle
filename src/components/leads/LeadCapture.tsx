@@ -34,9 +34,9 @@ function PrivateNumber({ item, field, last }: { item:string; field:string; last:
   const request = useRef(0);
   useEffect(() => {
     const hide = () => { request.current++; setShown(""); };
-    const timer = window.setTimeout(hide, 15000);
+    const timer = shown ? window.setTimeout(hide, 15000) : undefined;
     document.addEventListener("visibilitychange",hide);
-    return () => { request.current++; clearTimeout(timer); document.removeEventListener("visibilitychange",hide); };
+    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange",hide); };
   }, [shown]);
   const show = async () => {
     if (shown) { setShown(""); return; }
@@ -63,27 +63,34 @@ export function LeadCapture({ item, actor, onDetails }: {
   const [values,setValues] = useState<Capture>({});
   const [status,setStatus] = useState<Capture>({});
   const [masked,setMasked] = useState<Capture>({});
-  const [state,setState] = useState<"loading"|"ready"|"error">("loading");
+  const [state,setState] = useState<"loading"|"ready"|"error"|"unavailable">("loading");
   const [attempt,setAttempt] = useState(0);
   const [durable,setDurable] = useState(true);
   const queue = captureQueue(actor);
   useEffect(() => {
     let live = true;
+    const confirmed:Capture = {};
     const unsubscribe = queue.subscribe(n => {
       if (n.item !== item) return;
       setStatus(s => ({...s,[n.field]:n.status}));
       if (n.value === undefined) return;
+      confirmed[n.field] = n.value;
+      if (n.client) confirmed.client_id = n.client;
       if (bankNumber(n.field)) setMasked(m => ({...m,[n.field]:n.value!}));
       setValues(v => ({...v,client_id:n.client ?? v.client_id,[n.field]:bankNumber(n.field) ? "" : n.value!}));
-      void qc.invalidateQueries({queryKey:["lead-call-today"]});
-      if (!["second_phone","date_of_birth","street_address","city","zip_code","best_time_to_call","communication_notes","monthly_budget","desired_coverage"].includes(n.field)) void qc.invalidateQueries({queryKey:MY_LEADS_QUERY_KEY});
+      if (["pitch_carrier","pitch_product","pitch_price","beneficiary_first_name","beneficiary_last_name",
+        "beneficiary_relationship","health_notes","bank_name","bank_account_type","draft_day","routing","account"].includes(n.field)) {
+        void qc.invalidateQueries({queryKey:["lead-call-today"]});
+        void qc.invalidateQueries({queryKey:MY_LEADS_QUERY_KEY});
+      } else if (n.field === "email") void qc.invalidateQueries({queryKey:MY_LEADS_QUERY_KEY});
     });
     const load = async () => {
       const [storage,{data,error}] = await Promise.all([queue.ready,looseSupabase.rpc<Capture>("my_lead_capture",{p_item:item})]);
       if (!live) return;
       setDurable(storage);
+      if ((error as {code?:string} | null)?.code === "PGRST202") { setState("unavailable"); return; }
       if (error || !data) { setState("error"); return; }
-      const {routing,account,...rest} = data;
+      const {routing,account,...rest} = {...data,...confirmed};
       setMasked({routing,account});
       const pending = queue.drafts(item);
       for (const e of pending) rest[e.field] = e.value;
@@ -100,6 +107,7 @@ export function LeadCapture({ item, actor, onDetails }: {
     onDetails({client_id,first_name,last_name,date_of_birth,state:region,email,pitch_carrier,pitch_product,pitch_price,draft_day,desired_coverage});
   },[values,state,onDetails]);
 
+  if (state === "unavailable") return null;
   if (state === "loading") return <div className="space-y-1">{groups.map(([title]) => <Skeleton key={title} className="h-10 w-full"/>)}</div>;
   if (state === "error") return <Button variant="outline" type="button" onClick={() => setAttempt(a=>a+1)}>Retry loading client fields</Button>;
   return <section className="min-w-0 divide-y rounded-xl border bg-card text-card-foreground" aria-label="Save during the call" data-sentry-block>

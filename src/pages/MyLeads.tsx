@@ -1,3 +1,4 @@
+import { clientCallTime, clientCallTimeText } from "@/lib/clientCallTime";
 import { PolicyOrder, comparePolicies, type Order } from "@/components/leads/PolicyOrder";
 import { ClientAge } from "@/components/ClientAge";
 // MyLeads: the leads Sam or Aisha gave you to work (MP-310 wave 3, 2026-10-29).
@@ -40,6 +41,7 @@ import { QueryState } from "@/components/ui/query-state";
 import { LeadFilterSelect, LeadPagination, LeadSearchField } from "@/components/leads/LeadWorklistControls";
 import { useLeadPagination } from "@/hooks/useLeadPagination";
 import { matchesLeadQuery } from "@/lib/leadWorklist";
+import { helpRequestHref } from "@/lib/helpRequest";
 import { compareLeadResponse, leadResponsePriority } from "@/lib/leadResponsePriority";
 import { CarrierFilterBar, LeadAvatar, LeadHeadline, LeadRunScoreboard, PackProgress } from "@/components/leads/LeadCardHeadline";
 import { carrierTone, leadCarrier, policyStanding } from "@/lib/leadCarrier";
@@ -81,6 +83,11 @@ function resultOwedHint(error: unknown): string | null {
   const e = error as { code?: string; hint?: string; message?: string } | null;
   return e?.code === "P0001" && !!e.hint && !!e.message?.startsWith("Log a result for ") ? e.hint : null;
 }
+
+// New numbers stop while the owner reviews an agent's calls (galaxy_operations.limit_new_reveal). Numbers that agent
+// already opened keep working, so this is neither a glitch to retry nor a lead that was taken away.
+const isNewNumbersPaused = (error: unknown): boolean =>
+  !!(error as { message?: string } | null)?.message?.startsWith("New leads are paused for review");
 
 // The contact-hold words live with the result count (src/lib/leadResultProgress.ts), so the list and the strip over
 // it can never disagree about which leads are held.
@@ -296,6 +303,10 @@ export default function MyLeads() {
   // tapped a blocked "Retry number reveal" 200+ times (one agent 43 times in 8 minutes) because the
   // way forward was a 12px link under the button. The page now goes to that lead by itself.
   const [owedResult, setOwedResult] = useState<{ item: string; name: string } | null>(null);
+  // Counts refused taps on a new number while this agent's calls are under review; 0 = not paused as far as we know.
+  // 2026-12-29: one agent tapped locked leads 46 times in an hour while 150+ they could still call sat among them.
+  const [newPaused, setNewPaused] = useState(0);
+  const pausedNotice = useRef<HTMLDivElement | null>(null);
   // Results saved on this page this visit. The strip over the list celebrates a clear only after one of these.
   const [resultSaves, setResultSaves] = useState(0);
   const countResultSave = () => setResultSaves((n) => n + 1);
@@ -317,7 +328,17 @@ export default function MyLeads() {
       void qc.invalidateQueries({ queryKey: ["my-lead-source-history", result.item] });
       void qc.invalidateQueries({ queryKey: ["my-lead-call-evidence", result.item] });
     },
+    onError: (error) => {
+      if (!isNewNumbersPaused(error)) return;
+      setNewPaused((n) => n + 1);
+      setWorkBundle(null);
+      resetFilters();
+      setPage(0);
+    },
   });
+  useEffect(() => {
+    if (newPaused) pausedNotice.current?.scrollIntoView?.({ behavior: "instant", block: "center" });
+  }, [newPaused]);
   // A number or email saved on the card (LeadContactFix). A new number retires the old reveal; in work mode the new
   // number opens straight away so the agent can call it without another tap.
   const contactSaved = (lead: MyLead, result: ContactFixResult, openNow: boolean) => {
@@ -477,6 +498,7 @@ export default function MyLeads() {
 
   const scheduleOutcome = (item: string) => schedule?.item === item && (
     <ScheduleLeadOutcome
+      state={rows.find((r) => r.item_id === item)?.state}
       key={`${item}:${schedule.status}`}
       status={schedule.status}
       pending={set.isPending}
@@ -535,6 +557,7 @@ export default function MyLeads() {
               ? "Log a result on your last lead first. Tap Refresh leads if it is not in your list."
               : "Log a result on your last lead first. Opening it now.")
             : blocked?.code === "23514" ? "Calling unavailable. Refresh My Leads to check availability."
+            : isNewNumbersPaused(failure) ? "New numbers are paused while Sam reviews your calls."
             : blocked?.code === "42501" ? "Lead access changed. Refresh My Leads."
             : timedOut ? "The number lookup timed out. Tap to retry." : "Could not reveal this number. Retry or contact Support Desk."}
         </span>}
@@ -560,8 +583,10 @@ export default function MyLeads() {
   const count = (s: Show) => matchingRows.filter((r) => inView(r, s)).length;
   const matched = matchingRows.filter((r) => inView(r, show));
   // Callable leads first, so a lead whose hours are closed never sits above one that can be called now.
+  // While new numbers are paused, leads this agent already called come before the locked ones.
+  const calledFirst = (a: MyLead, b: MyLead) => newPaused ? Number(a.status === "new") - Number(b.status === "new") : 0;
   const visible = show === "open" || show === "scheduled"
-    ? [...matched].sort((a, b) => Number(callableNow(b)) - Number(callableNow(a)) || compareLeadResponse(a, b, clock)) : matched;
+    ? [...matched].sort((a, b) => Number(callableNow(b)) - Number(callableNow(a)) || calledFirst(a, b) || compareLeadResponse(a, b, clock)) : matched;
   function policyCompare(a: MyLead,b: MyLead) {
     const field = policyOrder === "premium" ? "policy_monthly_premium" : "policy_date";
     const metric = (row: MyLead) => {
@@ -641,7 +666,8 @@ export default function MyLeads() {
   const nextIndex = visible.findIndex((row, index) => index > openIndex && (show !== "open" || leadHasPhone(row)));
   nextInList.current = openIndex >= 0 && nextIndex >= 0 ? visible[nextIndex].item_id : null;
   openRef.current = openId;
-  const actionable = rows.filter((r) => inView(r, "open") && callableNow(r) && leadHasPhone(r)).sort((a, b) => policyCompare(a,b) || compareLeadResponse(a, b, clock));
+  const actionable = rows.filter((r) => inView(r, "open") && callableNow(r) && leadHasPhone(r)).sort((a, b) => calledFirst(a, b) || policyCompare(a,b) || compareLeadResponse(a, b, clock));
+  const calledBefore = actionable.filter((r) => r.status !== "new").length;
   const nextLead = actionable[0];
   const callbacksDue = actionable.filter((r) => leadResponsePriority(r, clock).kind === "overdue").length;
   const missingPlans = actionable.filter((r) => leadResponsePriority(r, clock).kind === "followup_unplanned").length;
@@ -717,6 +743,18 @@ export default function MyLeads() {
       />
       {manualOnly && dialable.length > 0 && <p className="text-sm text-muted-foreground" role="status">Your dialer line is not connected yet. Call your assigned leads using their existing phone call buttons while access is being set up.</p>}
       <LeadStatePrompt />
+      {newPaused > 0 && (
+        <div ref={pausedNotice} role="alert" className="space-y-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm" data-testid="new-numbers-paused">
+          <p className="font-semibold text-foreground">New numbers are paused while Sam reviews your calls.</p>
+          <p className="text-muted-foreground">
+            {calledBefore > 0
+              ? `You can still call leads you already opened. ${calledBefore === 1 ? "The 1 you called before is" : `The ${calledBefore} you called before are`} now first in the list.`
+              : "None of the leads you already called can be called right now."}{" "}
+            If you made a sale that is not posted yet, post it, then message Sam.
+          </p>
+          <Button asChild className="min-h-11"><Link to={helpRequestHref("new-numbers-paused")}>Message Sam</Link></Button>
+        </div>
+      )}
       {q.isSuccess && rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-sm">
           <LeadRunScoreboard worked={myWorked} sold={mySold} toCall={actionable.length} />
@@ -846,7 +884,7 @@ export default function MyLeads() {
                           )}
                           <span className="text-muted-foreground">{leadStatusLabel(l.status)}{l.status_note ? `: ${l.status_note}` : ""}</span>
                           {isOpenLead(l.status) && !heldReason(l) && <span className={cn("text-xs", response.kind === "overdue" ? "font-semibold text-destructive" : "text-muted-foreground")} data-testid="lead-response-state">
-                            {response.label}{response.dueAt ? ` · ${new Date(response.dueAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}
+                            {response.label}{response.dueAt ? ` · ${new Date(response.dueAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}${theirTime(l.state, response.dueAt)}` : ""}
                           </span>}
                           </div>
                         </div>
@@ -909,7 +947,7 @@ export default function MyLeads() {
                             <CallCenterVoiceRecorder key={l.item_id} {...recorderProps(l.item_id)} className="rounded-lg border border-border/60 p-3" />
                           )}
                         </div>
-                        {isOpenLead(l.status) && !heldReason(l) && <LeadFollowUp key={`${l.item_id}:${String(l.attrs?.callback_at ?? "")}:${String(l.attrs?.next_action ?? "")}`} itemId={l.item_id} context={l.attrs} onSaved={countResultSave} />}
+                        {isOpenLead(l.status) && !heldReason(l) && <LeadFollowUp key={`${l.item_id}:${String(l.attrs?.callback_at ?? "")}:${String(l.attrs?.next_action ?? "")}`} itemId={l.item_id} state={l.state} context={l.attrs} onSaved={countResultSave} />}
                         </div>
                         )}
                       </li>
@@ -974,7 +1012,7 @@ export default function MyLeads() {
                     <GlassCard className="p-4">
                       <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Client file</p>
                       {clientFile(cur)}
-                      <LeadFollowUp key={cur.item_id} itemId={cur.item_id} context={cur.attrs} onSaved={countResultSave} />
+                      <LeadFollowUp key={cur.item_id} itemId={cur.item_id} state={cur.state} context={cur.attrs} onSaved={countResultSave} />
                     </GlassCard>
                     <div className="space-y-2">
                       <p className="text-sm font-medium">What happened? <span className="font-normal text-muted-foreground">(required — this is what moves you to the next lead)</span></p>
@@ -1100,7 +1138,19 @@ function LeadDetailGrid({ itemId, context, age }: { age: number | null; itemId: 
   </div>;
 }
 
-function ScheduleLeadOutcome({ status, pending, onCancel, onSave }: {
+/** " (3:00 PM for them)" on a scheduled lead, or nothing when the state is unknown. */
+function theirTime(state: string | null | undefined, at: string | number | Date) {
+  const theirs = clientCallTime(state, new Date(at));
+  return theirs ? ` (${theirs.time} for them)` : "";
+}
+
+function ClientTime({ state, at }: { state?: string | null; at: Date }) {
+  const theirs = clientCallTime(state, at);
+  return theirs && <span className={cn("block text-xs", theirs.ok ? "text-muted-foreground" : "font-semibold text-destructive")} role={theirs.ok ? undefined : "alert"} data-testid="client-call-time">{clientCallTimeText(theirs)}</span>;
+}
+
+function ScheduleLeadOutcome({ state, status, pending, onCancel, onSave }: {
+  state?: string | null;
   status: string;
   pending: boolean;
   onCancel: () => void;
@@ -1115,20 +1165,24 @@ function ScheduleLeadOutcome({ status, pending, onCancel, onSave }: {
         <span>{label} date and time (your local time)</span>
         <Input type="datetime-local" value={when} onChange={(event) => setWhen(event.target.value)} />
       </label>
-      <Button type="button" size="sm" disabled={pending || !(time > Date.now())} onClick={() => onSave(new Date(time).toISOString())}>Save {label.toLowerCase()}</Button>
+      <Button type="button" size="sm" disabled={pending || !(time > Date.now()) || clientCallTime(state, new Date(when))?.ok === false} onClick={() => onSave(new Date(time).toISOString())}>Save {label.toLowerCase()}</Button>
       <Button type="button" size="sm" variant="outline" disabled={pending} onClick={onCancel}>Cancel</Button>
+      <div className="basis-full"><ClientTime state={state} at={new Date(when)} /></div>
     </div>
   );
 }
 
 // onSaved: a follow-up saved with a callback time is a result (the lead becomes a Callback).
-function LeadFollowUp({ itemId, context, onSaved }: { itemId: string; context: Record<string, unknown> | null; onSaved?: () => void }) {
+function LeadFollowUp({ itemId, state, context, onSaved }: { itemId: string; state?: string | null; context: Record<string, unknown> | null; onSaved?: () => void }) {
   const qc = useQueryClient();
-  const [callback, setCallback] = useState(() => {
+  const [saved] = useState(() => {
     if (typeof context?.callback_at !== "string") return "";
     const date = new Date(context.callback_at);
     return Number.isNaN(date.getTime()) ? "" : new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
   });
+  const [callback, setCallback] = useState(saved);
+  // A new time has to be ahead of now and in the client's day. An old one can stay while the next action changes.
+  const badTime = callback !== "" && callback !== saved && (!(new Date(callback).getTime() > Date.now()) || clientCallTime(state, new Date(callback))?.ok === false);
   const [action, setAction] = useState(typeof context?.next_action === "string" ? context.next_action : "");
   const save = useMutation({
     mutationKey: ["my-leads", "save"],
@@ -1148,8 +1202,9 @@ function LeadFollowUp({ itemId, context, onSaved }: { itemId: string; context: R
     <h3 className="text-sm font-medium">Follow-up plan</h3>
     <label className="block text-xs text-muted-foreground">Callback time (your local time)
       <Input type="datetime-local" aria-label="Callback time" value={callback} onChange={(e) => setCallback(e.target.value)} />
+      {callback && <ClientTime state={state} at={new Date(callback)} />}
     </label>
     <Input aria-label="Next action" placeholder="Next action" maxLength={500} value={action} onChange={(e) => setAction(e.target.value)} />
-    <Button type="button" size="sm" variant="outline" disabled={save.isPending} onClick={() => save.mutate()}>Save follow-up</Button>
+    <Button type="button" size="sm" variant="outline" disabled={save.isPending || badTime} onClick={() => save.mutate()}>Save follow-up</Button>
   </section>;
 }

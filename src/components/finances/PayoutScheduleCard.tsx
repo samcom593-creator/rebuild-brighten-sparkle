@@ -1,3 +1,4 @@
+import { businessDateKey } from "@/lib/businessClock";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useInsuraCloud } from "@/hooks/useInsuraCloud";
 import { CalendarClock } from "lucide-react";
@@ -5,7 +6,7 @@ import { CalendarClock } from "lucide-react";
 const fmt = (n: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n || 0);
 
-const isToday = (d: string) => d === new Date().toISOString().slice(0, 10);
+const isToday = (d: string) => d === businessDateKey();
 
 export function PayoutScheduleCard({ agentId }: { agentId?: string | null }) {
   const { payouts } = useInsuraCloud(agentId);
@@ -39,6 +40,7 @@ export function PayoutScheduleCard({ agentId }: { agentId?: string | null }) {
                 <div>
                   <div className="text-sm font-medium">
                     {new Date(p.payout_date).toLocaleDateString(undefined, {
+                      timeZone: "UTC",
                       weekday: "short",
                       month: "short",
                       day: "numeric",

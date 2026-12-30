@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/vitest";
 /**
  * My Leads work list (2026-11-19).
  *

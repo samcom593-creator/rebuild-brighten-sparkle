@@ -1,3 +1,4 @@
+import { businessDateKey } from "@/lib/businessClock";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -126,7 +127,7 @@ export function TeamEngagementPanel({ defaultOpen = false }: {
     const blob = new Blob([toCsv(visible)], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `team-engagement-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `team-engagement-${businessDateKey()}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
   };

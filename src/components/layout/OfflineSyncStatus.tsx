@@ -14,8 +14,10 @@ import { COVERAGE_REVIEW_QUERY_KEY, readCoverageHold } from "@/lib/dealCoverageR
 import {
   IN_PROGRESS_RETRY_MS,
   flushQueue,
+  isFinalRefusal,
   isParked,
   readQueueForUser,
+  removeEntry,
   retryParkedDeals,
   subscribe,
   type QueuedEntry,
@@ -28,10 +30,10 @@ export async function sendQueuedEntry(entry: QueuedEntry): Promise<SendResult> {
   if (entry.kind !== "submit_apex_deal") {
     return { ok: false, error: `Unsupported queued operation: ${entry.kind}`, permanent: true };
   }
-  const { data, error } = await (supabase.rpc as unknown as (
+  const { data, error, status } = await (supabase.rpc as unknown as (
     fn: string,
     args: Record<string, unknown>,
-  ) => Promise<{ data: DealSubmitResponse; error: { message?: string; code?: string } | null }>)(
+  ) => Promise<{ data: DealSubmitResponse; error: { message?: string; code?: string } | null; status?: number }>)(
     "submit_apex_deal",
     entry.args,
   );
@@ -40,7 +42,7 @@ export async function sendQueuedEntry(entry: QueuedEntry): Promise<SendResult> {
   if (error?.code === "55P03") {
     return { ok: false, error: "An earlier attempt for this deal is still running on the server.", retryAfterMs: IN_PROGRESS_RETRY_MS };
   }
-  if (error) return { ok: false, error: error.message || "Server rejected the queued deal." };
+  if (error) return { ok: false, error: error.message || "Server rejected the queued deal.", permanent: isFinalRefusal(error.code, status) };
   const held = readCoverageHold(data);
   if (held) return { ok: false, permanent: true, error: held.status === "review_rejected"
     ? "Coverage review rejected this draft. Open Book of Business to review the decision; no deal was posted."
@@ -72,6 +74,7 @@ export function OfflineSyncStatus() {
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine !== false);
   const [entries, setEntries] = useState<QueuedEntry[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
   const flushingRef = useRef(false);
 
   const refreshEntries = useCallback(() => {
@@ -123,7 +126,8 @@ export function OfflineSyncStatus() {
     };
   }, [flushNow, user?.id]);
 
-  const parked = entries.filter(isParked).length;
+  const parkedDeals = entries.filter(isParked);
+  const parked = parkedDeals.length;
   if (online && entries.length === 0) return null;
 
   return (
@@ -132,7 +136,7 @@ export function OfflineSyncStatus() {
       aria-live="polite"
       className="mb-4 flex flex-col gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between"
     >
-      <div className="flex items-start gap-2.5">
+      <div className="flex min-w-0 items-start gap-2.5">
         {parked > 0 ? (
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
         ) : online ? (
@@ -140,7 +144,7 @@ export function OfflineSyncStatus() {
         ) : (
           <CloudOff className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
         )}
-        <div>
+        <div className="min-w-0">
           <p className="font-semibold text-foreground">
             {parked > 0
               ? `${parked} ${parked === 1 ? "deal needs" : "deals need"} attention`
@@ -149,10 +153,28 @@ export function OfflineSyncStatus() {
                 : `${brand.shortName} is offline`}
           </p>
           <p className="text-xs text-muted-foreground">
-            {parked > 0 ? "Saved deals need review or correction. They have not been posted by this device. Open coverage reviews, then retry only after the issue is resolved." : online
+            {parked > 0 ? "This device could not post the saved deals below. Fix the reason shown and retry, or remove the copy if the deal is already on your book." : online
               ? `The server was busy or the connection dropped. ${brand.shortName} retries saved deals on its own, with a growing pause between tries. Nothing is counted twice.`
               : "Previously opened pages remain available. New deals are stored on this device and sent when internet returns."}
           </p>
+          {parked > 0 && <ul className="mt-2 space-y-2">
+            {parkedDeals.map((entry) => (
+              <li key={entry.id} className="text-xs">
+                <p className="break-words font-medium text-foreground">{entry.label}</p>
+                <p className="break-words text-muted-foreground">{entry.lastError || "No reason was given."}</p>
+                {removing === entry.id ? (
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <span>Remove this copy? The book does not change.</span>
+                    <Button type="button" size="sm" variant="destructive" onClick={() => { removeEntry(entry.id); setRemoving(null); }}>Remove</Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => setRemoving(null)}>Keep</Button>
+                  </div>
+                ) : (
+                  <Button type="button" size="sm" variant="outline" className="mt-1" disabled={syncing}
+                    aria-label={`Remove saved copy of ${entry.label}`} onClick={() => setRemoving(entry.id)}>Remove saved copy</Button>
+                )}
+              </li>
+            ))}
+          </ul>}
         </div>
       </div>
       {parked > 0 && <div className="flex flex-wrap gap-2">

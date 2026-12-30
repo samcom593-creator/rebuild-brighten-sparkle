@@ -1,3 +1,4 @@
+import { businessDateKey } from "@/lib/businessClock";
 // parseXcelReport — parse the daily XCEL Solutions HTML email body into
 // a structured payload our `xcel_pre_licensing_*` tables can ingest.
 //
@@ -105,7 +106,7 @@ function cellsOf(row: HTMLTableRowElement): string[] {
 
 // ─── Main ───────────────────────────────────────────────────────────────────
 export function parseXcelReport(html: string, reportDate?: string): XcelParseResult {
-  const today = reportDate ?? new Date().toISOString().slice(0, 10);
+  const today = reportDate ?? businessDateKey();
 
   // Strip CSS to keep DOMParser happy; preserve text content
   const cleanedHtml = html.replace(/<style[\s\S]*?<\/style>/gi, "");

@@ -1,3 +1,4 @@
+import { businessDateKey } from "@/lib/businessClock";
 import { useCallback, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -232,7 +233,7 @@ export default function DashboardCRM() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `apex-agents-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = `apex-agents-${businessDateKey()}.csv`;
     document.body.appendChild(a); a.click(); a.remove();
     URL.revokeObjectURL(url);
     toast.success(`Downloaded ${exported.length} agents.`);

@@ -82,6 +82,9 @@ function renderPage(path = "/dashboard/my-leads") {
 const rowNames = () => screen.getAllByTestId("lead-row").map((r) => r.textContent?.match(/Lead\d+/)?.[0]);
 const openRows = () => screen.getAllByTestId("lead-row").filter((r) => r.getAttribute("data-open") === "true");
 
+/** A fixed moment as the date picker shows it on this machine's clock. */
+const localInput = (iso: string) => { const d = new Date(iso); return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16); };
+
 describe("My Leads work list", () => {
   beforeEach(() => {
     vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-11-27T18:00:00Z"));
@@ -94,6 +97,39 @@ describe("My Leads work list", () => {
     db.leads = [lead(1), lead(2), lead(3)];
   });
   afterEach(() => vi.restoreAllMocks());
+
+  it("says new numbers are paused, puts leads already called first and offers Sam, not a retry", async () => {
+    db.leads = [lead(1), lead(2), lead(3, { status: "no_answer", attempts: 1, status_at: "2026-11-27T17:00:00Z" })];
+    db.revealError = { code: "42501", message: "New leads are paused for review. Previously opened leads remain available for follow-up." };
+    try {
+      renderPage();
+      await screen.findAllByTestId("lead-row");
+      const lead1 = screen.getAllByTestId("lead-row").find((r) => r.textContent?.includes("Lead1"))!;
+      fireEvent.click(within(lead1).getByTestId("lead-reveal-number"));
+      const notice = await screen.findByTestId("new-numbers-paused");
+      expect(notice).toHaveTextContent("New numbers are paused while Sam reviews your calls.");
+      expect(notice).toHaveTextContent("The 1 you called before is now first in the list.");
+      expect(within(notice).getByRole("link", { name: "Message Sam" })).toHaveAttribute("href", "/dashboard/help?tab=desk&need=new-numbers-paused");
+      expect(rowNames()[0]).toBe("Lead3");
+      expect(openRows()[0]).toHaveTextContent("Lead3");
+      expect(screen.queryByText(/Lead access changed/)).not.toBeInTheDocument();
+      // A lead already opened still opens, and that does not claim the pause is over.
+      db.revealError = null;
+      fireEvent.click(within(screen.getAllByTestId("lead-row")[0]).getByTestId("lead-reveal-number"));
+      expect(await screen.findByTestId("lead-call-link")).toBeInTheDocument();
+      expect(screen.getByTestId("new-numbers-paused")).toBeInTheDocument();
+    } finally { db.revealError = null; }
+  });
+
+  it("a lead that was really taken away still says so", async () => {
+    db.revealError = { code: "42501", message: "This lead is no longer assigned to you." };
+    try {
+      renderPage();
+      fireEvent.click((await screen.findAllByTestId("lead-reveal-number"))[0]);
+      expect(await screen.findByText("Lead access changed. Refresh My Leads.")).toBeInTheDocument();
+      expect(screen.queryByTestId("new-numbers-paused")).not.toBeInTheDocument();
+    } finally { db.revealError = null; }
+  });
 
   it("shows reported policy leverage even outside calling hours without enabling a call", async () => {
     db.leads = [lead(1, { callable_now: false, callable_at: "2026-11-28T15:00:00Z",
@@ -465,6 +501,21 @@ describe("My Leads work list", () => {
     await waitFor(() => expect(rowNames()[0]).toBe("Lead1"));
   });
 
+  it("says what the picked time is for the client and refuses the middle of their night", async () => {
+    db.leads = [lead(1), lead(2, { state: "TX" })];
+    renderPage();
+    await screen.findAllByTestId("lead-row");
+    fireEvent.click(screen.getByRole("button", { name: "Open Lead2 Test" }));
+    fireEvent.click(screen.getByRole("button", { name: "Appointment" }));
+    const picker = screen.getByLabelText("Appointment date and time (your local time)");
+    fireEvent.change(picker, { target: { value: localInput("2026-11-29T07:46:00Z") } }); // 1:46 AM in Texas
+    expect(screen.getByRole("alert")).toHaveTextContent("That is 1:46 AM for them. Check AM or PM.");
+    expect(screen.getByRole("button", { name: "Save appointment" })).toBeDisabled();
+    fireEvent.change(picker, { target: { value: localInput("2026-11-29T19:46:00Z") } });
+    expect(screen.getByTestId("client-call-time")).toHaveTextContent("1:46 PM for them");
+    expect(screen.getByRole("button", { name: "Save appointment" })).toBeEnabled();
+  });
+
   it("schedules a callback before moving to the next lead across a page boundary", async () => {
     db.leads = Array.from({ length: 30 }, (_, i) => lead(i + 1));
     renderPage();
@@ -473,10 +524,10 @@ describe("My Leads work list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Callback" }));
     expect(db.logged).toEqual([]);
     expect(screen.getByRole("button", { name: "Save callback" })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Callback date and time (your local time)"), { target: { value: "2026-11-29T12:00" } });
+    fireEvent.change(screen.getByLabelText("Callback date and time (your local time)"), { target: { value: localInput("2026-11-29T19:00:00Z") } }); // noon in Arizona, whatever clock the test runs on
     fireEvent.click(screen.getByRole("button", { name: "Save callback" }));
     await waitFor(() => expect(db.logged).toEqual([{ item: "item-25", status: "callback" }]));
-    expect(db.leads[24].attrs).toHaveProperty("callback_at", new Date("2026-11-29T12:00").toISOString());
+    expect(db.leads[24].attrs).toHaveProperty("callback_at", "2026-11-29T19:00:00.000Z");
     await waitFor(() => expect(openRows()[0]?.textContent).toContain("Lead26"));
     expect(screen.getByRole("button", { name: "Previous assigned leads page" })).toBeDisabled();
   });

@@ -50,6 +50,8 @@ type Card = {
 
 const REWARD_LIMIT = 500;
 const PLAQUE_LIMIT = 100;
+/** Cards drawn before "Show more". Each plaque is nearly a phone screen tall, so a full history drew a 140,000px page. */
+const PAGE_SIZE = 12;
 type AwardSource = "all" | "reward" | "plaque";
 
 function rewardPremium(value: unknown): string | null {
@@ -82,13 +84,16 @@ export default function MyPlaques() {
   const navigate = useNavigate();
   const selectedSource = new URLSearchParams(location.search).get("source");
   const source: AwardSource = selectedSource === "reward" || selectedSource === "plaque" ? selectedSource : "all";
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const changeSource = (next: AwardSource) => {
+    setVisibleCount(PAGE_SIZE);
     const params = new URLSearchParams(location.search);
     if (next === "all") params.delete("source");
     else params.set("source", next);
     navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true });
   };
   const [scope, setScope] = useState<"mine" | "all">(isAdmin || isManager ? "all" : "mine");
+  const changeScope = (next: "mine" | "all") => { setVisibleCount(PAGE_SIZE); setScope(next); };
   const canViewAll = isAdmin || isManager;
   const effectiveScope = canViewAll ? scope : "mine";
 
@@ -219,8 +224,8 @@ export default function MyPlaques() {
         viewControls={
           canViewAll && (
             <div role="group" aria-label="Award recipients" className="flex gap-1 bg-muted/20 rounded-lg p-1">
-              <Button size="sm" aria-pressed={effectiveScope === "mine"} variant={effectiveScope === "mine" ? "default" : "ghost"} onClick={() => setScope("mine")}>Mine</Button>
-              <Button size="sm" aria-pressed={effectiveScope === "all"} variant={effectiveScope === "all"  ? "default" : "ghost"} onClick={() => setScope("all")}>All agents</Button>
+              <Button size="sm" aria-pressed={effectiveScope === "mine"} variant={effectiveScope === "mine" ? "default" : "ghost"} onClick={() => changeScope("mine")}>Mine</Button>
+              <Button size="sm" aria-pressed={effectiveScope === "all"} variant={effectiveScope === "all"  ? "default" : "ghost"} onClick={() => changeScope("all")}>All agents</Button>
             </div>
           )
         }
@@ -265,7 +270,7 @@ export default function MyPlaques() {
         </GlassCard>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-          {cards.map(c => (
+          {cards.slice(0, visibleCount).map(c => (
             <div key={c.id} className="space-y-2 group">
               {c.imageUrl ? (
                 <PlaqueArt src={c.imageUrl} alt={c.achievement} className="w-full rounded-md shadow-2xl" />
@@ -326,6 +331,11 @@ export default function MyPlaques() {
             </div>
           ))}
         </div>
+      )}
+      {!authLoading && !awards.isError && cards.length > visibleCount && (
+        <Button variant="outline" className="w-full" onClick={() => setVisibleCount(n => n + PAGE_SIZE)}>
+          Show more ({(cards.length - visibleCount).toLocaleString()} left)
+        </Button>
       )}
     </div>
   );

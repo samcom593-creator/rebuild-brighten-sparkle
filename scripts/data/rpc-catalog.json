@@ -12763,6 +12763,14 @@
         "raw": "p_days integer DEFAULT 60"
       }
     ],
+    "my_lead_list": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "my_lead_bundles": [
       {
         "all": [],

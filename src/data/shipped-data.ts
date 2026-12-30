@@ -12,6 +12,11 @@ export interface ShippedItem {
 
 export const SHIPPED: ShippedItem[] = [
   {
+    ts: "2026-12-30",
+    label: "Search and sort the whole lead list while your phone draws 25 cards at a time.",
+    commit: "my-leads-e1",
+  },
+  {
     ts: "2026-12-29",
     label: "Call capture checks cover saving, reconnecting, masked numbers, stages and the sale handoff.",
     commit: "call-mode-checks",

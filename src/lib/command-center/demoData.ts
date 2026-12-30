@@ -17,7 +17,7 @@ export const demoRow: CcRow = {
     accent: "#4f46e5",
     brandingMode: "white_label",
   },
-  modules: ["decisions", "agents", "shipped", "rooms"],
+  modules: ["decisions", "agents", "shipped", "rooms", "media"],
   payload: {
     generated_at: minutesAgo(3),
     counts: { working: 2, waiting_on_you: 1, shipped_today: 2, stuck: 1 },
@@ -49,6 +49,19 @@ export const demoRow: CcRow = {
       { label: "Recruiting", path: "/dashboard/command-center?demo=1" },
       { label: "Training", path: "/dashboard/command-center?demo=1" },
     ],
+    media: {
+      toolbox: [
+        { job: "Find ideas", name: "Question finder", used_for: "Real questions people ask", cost: "Free" },
+        { job: "Cut and edit", name: "Clip cutter", used_for: "Cuts long video into shorts", cost: "Free" },
+        { job: "Cut and edit", name: "Sound library", used_for: "Music and voice for a cut", cost: "Prepaid credits" },
+        { job: "Post and schedule", name: "Post scheduler", used_for: "Queues posts for the week", cost: "Needs your yes" },
+      ],
+      pieces: [
+        { name: "Meet the team", proves: "real people do this work", status: "Ready" },
+        { name: "One question, one answer", proves: "hard questions get straight answers", status: "Waiting" },
+        { name: "The month in numbers", proves: "the work adds up", status: "Not started" },
+      ],
+    },
   },
   updated_at: minutesAgo(3),
   can_answer: true,

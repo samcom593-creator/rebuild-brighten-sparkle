@@ -12,34 +12,9 @@ export interface ShippedItem {
 
 export const SHIPPED: ShippedItem[] = [
   {
-    ts: "2026-12-29",
-    label: "The dialer keeps closed lines readable and stops a start when no calls are ready.",
-    commit: "lead-floor-d6",
-  },
-  {
-    ts: "2026-12-29",
-    label: "Lead Manager loads the agent list faster and the free leads card checks your own eligibility.",
-    commit: "lead-floor-d5",
-  },
-  {
-    ts: "2026-12-29",
-    label: "Both owner logins can open dialer reports and see sales by the Phoenix day they were posted.",
-    commit: "lead-floor-d4",
-  },
-  {
-    ts: "2026-12-29",
-    label: "Private policy reviews put due calls first and leave out numbers on hold.",
-    commit: "lead-floor-d3",
-  },
-  {
-    ts: "2026-12-29",
-    label: "See which lead types are ready to call, recheck availability or open My Leads from the dialer.",
-    commit: "lead-floor-d2",
-  },
-  {
-    ts: "2026-12-29",
-    label: "When a lead needs a result, the reminder keeps client details out of error reports.",
-    commit: "lead-floor-d1",
+    ts: "2026-12-30",
+    label: "Sellers over $3,000 ALP for the month keep every lead in their box.",
+    commit: "keep-leads-over-month-line",
   },
   {
     ts: "2026-12-29",

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 const rpc = vi.fn();
 const auth = { isAdmin: true };
@@ -35,7 +35,7 @@ const SEATS = [
 const answer = (o: Record<string, unknown>) => (fn: string) => Promise.resolve({ data: fn in o ? o[fn] : {}, error: null });
 const LIVE = { dialer_access_board: BOARD, galaxy_seat_board: SEATS, dialer_inactive_board: [] };
 const show = (ui: React.ReactNode) => render(
-  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>{ui}</MemoryRouter></QueryClientProvider>,
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })}><MemoryRouter>{ui}</MemoryRouter></QueryClientProvider>,
 );
 const called = () => rpc.mock.calls.map(([fn]) => fn);
 
@@ -71,6 +71,17 @@ describe("AccessSwitchboard", () => {
     await waitFor(() => expect(rpc).toHaveBeenCalledWith("galaxy_owner_dialer_seat", { p_user_id: "u-zach", p_on: true }));
     expect(called()).not.toContain("dialer_access_set");
     expect(screen.getByLabelText("Dialer seat for Sam")).toBeDisabled();
+  });
+
+  it("shows the leads as hidden after the dialer page's switch turned the person off, as soon as the owner comes back", async () => {
+    show(<AccessSwitchboard />);
+    expect(await screen.findByLabelText("Leads for Danon Turner")).toBeChecked();
+    // The dialer page moved both in one call.
+    rpc.mockImplementation(answer({ ...LIVE, galaxy_seat_board: SEATS.map((s) => (s.user_id === "u-dan" ? { ...s, on: false, leads_paused: true } : s)) }));
+    act(() => { focusManager.setFocused(false); focusManager.setFocused(true); });
+    await waitFor(() => expect(screen.getByLabelText("Leads for Danon Turner")).not.toBeChecked());
+    expect(screen.getByLabelText("Dialer seat for Danon Turner")).not.toBeChecked();
+    act(() => focusManager.setFocused(undefined));
   });
 
   it("switching leads off pauses that person's leads", async () => {

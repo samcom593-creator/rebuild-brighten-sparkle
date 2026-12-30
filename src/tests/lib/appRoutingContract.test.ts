@@ -160,3 +160,18 @@ it("lets the auth SDK own session renewal across all application routes", () => 
   ));
   expect(directRenewals).toEqual([]);
 });
+
+describe("early page code", () => {
+  const app = read("src/App.tsx");
+  const block = app.split("const EARLY_PAGE_CODE")[1].split("\n};")[0];
+
+  it("only names paths that are real routes, and starts My Leads and the Dialer early", () => {
+    const paths = [...block.matchAll(/^ {2}"(\/[^"]+)":/gm)].map((match) => match[1]);
+    expect(paths).toEqual(expect.arrayContaining(["/dashboard", "/dashboard/my-leads", "/dashboard/dialer"]));
+    for (const path of paths) expect(app).toContain(`path="${path}"`);
+  });
+
+  it("waits for a signed-in user before fetching a private page's code", () => {
+    expect(app).toMatch(/if \(user\) loadPageCode\(\)/);
+  });
+});

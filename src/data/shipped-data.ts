@@ -12,6 +12,11 @@ export interface ShippedItem {
 
 export const SHIPPED: ShippedItem[] = [
   {
+    ts: "2026-12-29",
+    label: "Agents can save contact, quote, application and private draft details while calling assigned leads.",
+    commit: "call-mode-capture",
+  },
+  {
     ts: "2026-11-28",
     label: "The production card can explain when a login has no producer profile even when there are no compensation details to display.",
     commit: "mp-gap-walkthrough-unlinked-production",

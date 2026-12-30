@@ -1,3 +1,4 @@
+import { LeadCapture } from "@/components/leads/LeadCapture";
 import { clientBirthDate } from "@/components/ClientAge";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAssignedDialWork } from "@/hooks/useAssignedDialWork";
@@ -1030,6 +1031,9 @@ export function GalaxyCallScreen({ session, agentName, leadsNote = null, onResta
                 {knownChips.length ? <ul>{knownChips.map((c) => <li key={c}>{c}</li>)}</ul> : null}
               </section>
             ) : null}
+            {assignedUser && assignedWork.confirmedItem && (
+              <LeadCapture key={assignedWork.confirmedItem} item={assignedWork.confirmedItem} actor={assignedUser} />
+            )}
             <label className="gcs__notes">
               <span>Call notes</span>
               <textarea value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} maxLength={600} rows={3} placeholder="Add details you learned on this call." />

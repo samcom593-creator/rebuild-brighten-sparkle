@@ -238,7 +238,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const newUserId = newSession?.user?.id ?? null;
 
-    setSession(newSession);
+    // Supabase replays SIGNED_IN each time the tab comes back. The same token means
+    // nothing changed; a new object here would redraw every useAuth consumer.
+    setSession(previous => source === "SIGNED_IN" && previous && newSession
+      && previous.user?.id === newUserId && previous.access_token === newSession.access_token
+      ? previous : newSession);
 
     // Only update user state if the identity actually changed —
     // prevents cascading re-renders across 20+ components on token refresh / tab switch
@@ -320,10 +324,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (authStateVersion === eventVersion) void handleSession(session, mounted, event);
           };
 
-          // Telemetry: capture lifecycle events (excluding noisy refreshes)
+          // Telemetry: capture lifecycle events (excluding noisy refreshes). A tab
+          // return replays SIGNED_IN: it still names the person for later events
+          // (the only thing that does on a saved session), but is not a new sign-in.
           if (event === "SIGNED_IN" || event === "SIGNED_OUT" || event === "PASSWORD_RECOVERY" || event === "USER_UPDATED") {
+            const replayed = event === "SIGNED_IN" && !!session && session.user.id === currentUserIdRef.current;
             setTelemetryUser(session?.user?.id ?? null);
-            track(`auth.${event.toLowerCase()}`, "auth", { hasSession: !!session });
+            if (!replayed) track(`auth.${event.toLowerCase()}`, "auth", { hasSession: !!session });
           }
 
           // Handle password recovery event. Full reload is required — the

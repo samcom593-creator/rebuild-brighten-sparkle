@@ -11881,6 +11881,14 @@
         "raw": "p_state text, p_phone10 text, p_at timestamp with time zone DEFAULT now()"
       }
     ],
+    "lead_chargeback_status": [
+      {
+        "all": [],
+        "required": [],
+        "unnamed": false,
+        "raw": ""
+      }
+    ],
     "lead_closers_leaderboard": [
       {
         "all": [],

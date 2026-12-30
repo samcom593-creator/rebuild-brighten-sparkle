@@ -24,3 +24,28 @@ it("collapses adjustments and refuses a different carrier on a shared number",as
   fireEvent.change(screen.getByLabelText("Sort policies"),{target:{value:"old"}});
   expect(list()).toEqual(["Ethos · A1","Ethos · B2","Ethos · C3"]);
 });
+
+it("says on each card why it can or cannot be dropped",async()=>{
+  const numbers = ["A1","B2","C3","D4","E5","F6","G7"];
+  const words = ["Ready to drop","Cannot drop · No phone on file","Cannot drop · Has a live policy","Cannot drop · Do not call",
+    "Cannot drop · Charged back under 7 days ago","Cannot drop · Already in a pack","Cannot drop · Credited to another agent"];
+  const statuses = ["ready","no_phone","live_policy","dnc","recent","in_pack","other_agent"];
+  const base = {select:vi.fn().mockReturnThis(),order:vi.fn().mockReturnThis()};
+  vi.mocked(supabase.from).mockReturnValueOnce({...base,range:vi.fn().mockResolvedValue({data:numbers.map(policy_number=>({carrier:"Ethos",policy_number,chargeback_on:"2026-10-15",last_seen_on:"2026-10-19"}))})} as never)
+    .mockReturnValueOnce({...base,in:vi.fn().mockResolvedValue({data:[]})} as never);
+  vi.mocked(supabase.rpc).mockResolvedValueOnce({data:numbers.map((policy_number,i)=>({carrier:"Ethos",policy_number,status:statuses[i]})),error:null} as never);
+  render(<QueryClientProvider client={new QueryClient()}><ChargebackCards action={<a href="/dashboard/lead-manager?drop=chargebacks">Drop chargebacks</a>}/></QueryClientProvider>);
+  expect(await screen.findByText("1 of 7 can be dropped now. Each card says why the rest cannot.")).toBeVisible();
+  for (const text of words) expect(screen.getByText(text)).toBeVisible();
+  expect(screen.getByRole("link",{name:"Drop chargebacks"})).toBeVisible();
+});
+
+it("keeps the cards when the drop status fails to load",async()=>{
+  const base = {select:vi.fn().mockReturnThis(),order:vi.fn().mockReturnThis()};
+  vi.mocked(supabase.from).mockReturnValueOnce({...base,range:vi.fn().mockResolvedValue({data:[{carrier:"Ethos",policy_number:"A1",chargeback_on:"2026-10-15",last_seen_on:"2026-10-19"}]})} as never)
+    .mockReturnValueOnce({...base,in:vi.fn().mockResolvedValue({data:[]})} as never);
+  vi.mocked(supabase.rpc).mockResolvedValueOnce({data:null,error:{message:"down"}} as never);
+  render(<QueryClientProvider client={new QueryClient()}><ChargebackCards/></QueryClientProvider>);
+  expect(await screen.findByText(/Drop status unavailable/)).toBeVisible();
+  expect(await screen.findByText("Ethos · A1")).toBeVisible();
+});

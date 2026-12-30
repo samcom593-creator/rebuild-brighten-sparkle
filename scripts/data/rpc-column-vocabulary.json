@@ -21338,6 +21338,81 @@
     "unknown"
    ]
   },
+  "lead_chargeback_status.carrier": {
+   "candidates": [],
+   "body_literals": [
+    "Cancelled",
+    "Declined",
+    "Lapsed",
+    "Withdrawn",
+    "active",
+    "at_risk",
+    "deals",
+    "dnc",
+    "held",
+    "in_pack",
+    "lapsed",
+    "live_policy",
+    "name_mismatch",
+    "no_phone",
+    "not_taken",
+    "other_agent",
+    "ready",
+    "recent",
+    "resold",
+    "review"
+   ]
+  },
+  "lead_chargeback_status.policy_number": {
+   "candidates": [],
+   "body_literals": [
+    "Cancelled",
+    "Declined",
+    "Lapsed",
+    "Withdrawn",
+    "active",
+    "at_risk",
+    "deals",
+    "dnc",
+    "held",
+    "in_pack",
+    "lapsed",
+    "live_policy",
+    "name_mismatch",
+    "no_phone",
+    "not_taken",
+    "other_agent",
+    "ready",
+    "recent",
+    "resold",
+    "review"
+   ]
+  },
+  "lead_chargeback_status.status": {
+   "candidates": [],
+   "body_literals": [
+    "Cancelled",
+    "Declined",
+    "Lapsed",
+    "Withdrawn",
+    "active",
+    "at_risk",
+    "deals",
+    "dnc",
+    "held",
+    "in_pack",
+    "lapsed",
+    "live_policy",
+    "name_mismatch",
+    "no_phone",
+    "not_taken",
+    "other_agent",
+    "ready",
+    "recent",
+    "resold",
+    "review"
+   ]
+  },
   "lead_manager_contact_inventory.city": {
    "candidates": [
     "client_leads.city"

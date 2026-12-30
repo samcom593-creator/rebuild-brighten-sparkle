@@ -3,7 +3,6 @@
   "note": "Identity-keyed, not a count: fixing one site must never buy the right to add another (MP-356/357). Every column feeding these measured 0 scheme-less values in prod on 2026-09-09 — this is prevention, not a live leak.",
   "sites": [
     "src/components/admin/CourseContentViewer.tsx::module.video_url",
-    "src/components/contentwheel/DashboardModule.tsx::o.post_url",
     "src/components/dashboard/AgentOnboardingStepper.tsx::nextStep.action_url",
     "src/components/dashboard/AgentOnboardingStepper.tsx::step.action_url",
     "src/components/next-step/NextStepCandidateCard.tsx::data.next_action_url",

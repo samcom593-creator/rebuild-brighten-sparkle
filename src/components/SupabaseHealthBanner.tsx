@@ -179,7 +179,9 @@ export function SupabaseHealthBanner() {
         .limit(1)
         .abortSignal(ctrl.signal);
       const ms = performance.now() - t0;
-      if (error) {
+      // 42501 is Postgres itself refusing the read, so it is up. An applicant waiting for team access is refused
+      // every time; counting that as an outage told each of them the database was down (2026-12-29).
+      if (error && error.code !== "42501") {
         // MP-430: one failed probe on a shared or throttled link is not an
         // outage. A 6 s abort on Sam's building Wi-Fi was rendering
         // "Postgres data plane unresponsive" across every page. Two

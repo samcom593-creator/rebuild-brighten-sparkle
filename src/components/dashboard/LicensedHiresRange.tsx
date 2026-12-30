@@ -1,3 +1,4 @@
+import { businessDateKey, businessDayStartIso, monthStartKey, shiftDateKey, shiftMonthKey, yearStartKey } from "@/lib/businessClock";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,18 +28,15 @@ const PRESETS: Array<{ key: Exclude<PresetKey, "custom">; label: string }> = [
   { key: "all_time", label: "All time" },
 ];
 
-function startOfMonth(d = new Date()): Date { const x = new Date(d.getFullYear(), d.getMonth(), 1); return x; }
-function startOfQuarter(d = new Date()): Date { const q = Math.floor(d.getMonth()/3); return new Date(d.getFullYear(), q*3, 1); }
-function startOfYear(d = new Date()): Date { return new Date(d.getFullYear(), 0, 1); }
-function isoDate(d: Date): string { return d.toISOString().slice(0,10); }
+function quarterStartKey(key: string): string { return shiftMonthKey(key, -((Number(key.slice(5, 7)) - 1) % 3)); }
 
 function resolveRange(preset: PresetKey, custom: DateRange): DateRange {
-  const now = new Date();
+  const today = businessDateKey();
   switch (preset) {
-    case "this_month":   return { start: isoDate(startOfMonth(now)), end: isoDate(now) };
-    case "last_30d":     return { start: isoDate(new Date(now.getTime()-30*86400000)), end: isoDate(now) };
-    case "this_quarter": return { start: isoDate(startOfQuarter(now)), end: isoDate(now) };
-    case "this_year":    return { start: isoDate(startOfYear(now)), end: isoDate(now) };
+    case "this_month":   return { start: monthStartKey(today), end: today };
+    case "last_30d":     return { start: shiftDateKey(today, -30), end: today };
+    case "this_quarter": return { start: quarterStartKey(today), end: today };
+    case "this_year":    return { start: yearStartKey(today), end: today };
     case "all_time":     return { start: null, end: null };
     case "custom":       return custom;
   }
@@ -73,13 +71,17 @@ export function LicensedHiresRange() {
         .from("applications")
         .select("id", { count: "exact", head: true }).eq("record_type", APPLICATION_RECORD_TYPE)
         .or("licensed_at.not.is.null,license_progress.eq.licensed");
-      if (range.start) q = q.gte("licensed_at", range.start + "T00:00:00Z");
-      if (range.end)   q = q.lte("licensed_at", range.end + "T23:59:59Z");
+      const from = range.start ? businessDayStartIso(range.start) : null;
+      const until = range.end ? businessDayStartIso(shiftDateKey(range.end, 1)) : null;
+      if (from) q = q.gte("licensed_at", from);
+      if (until) q = q.lt("licensed_at", until);
       const { count, error } = await q;
       if (error) {
         // Fallback: if the partial-or filter rejects, retry the simpler version.
-        const fb = supabase.from("applications").select("id", { count: "exact", head: true }).eq("record_type", APPLICATION_RECORD_TYPE).not("licensed_at", "is", null);
-        const r = await (range.start ? fb.gte("licensed_at", range.start + "T00:00:00Z") : fb);
+        let fb = supabase.from("applications").select("id", { count: "exact", head: true }).eq("record_type", APPLICATION_RECORD_TYPE).not("licensed_at", "is", null);
+        if (from) fb = fb.gte("licensed_at", from);
+        if (until) fb = fb.lt("licensed_at", until);
+        const r = await fb;
         if (r.error) throw r.error;
         return r.count ?? 0;
       }

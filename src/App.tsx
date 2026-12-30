@@ -308,7 +308,6 @@ const MyStrikes = lazy(() => import("./pages/MyStrikes"));
 // v9 Wave A complaint #19: ChargesAudit no longer mounted; route redirects.
 // const ChargesAudit = lazy(() => import("./pages/ChargesAudit"));
 const SocialMediaCenter = lazy(() => import("./pages/admin/SocialMediaCenter"));
-const BrandCommand = lazy(() => import("./pages/admin/BrandCommand"));
 const PerformanceBot = lazy(() => import("./pages/admin/PerformanceBot"));
 const TelegramBot = lazy(() => import("./pages/admin/TelegramBot"));
 // v9 Wave A complaint #20: ConductCommandCenter no longer mounted; route redirects.
@@ -330,8 +329,6 @@ const CommandCenter = lazy(() => import("./pages/command-center/CommandCenterPag
 const ReadyModeIntegration = lazy(() => import("./pages/ReadyModeIntegration"));
 const DialerCommands = lazy(() => import("./pages/DialerCommands"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
-const ContentWheel = lazy(() => import("./pages/ContentWheel"));
-const ContentCommand = lazy(() => import("./pages/admin/ContentCommand"));
 const OldApplicants = lazy(() => import("./pages/OldApplicants"));
 
 // queryClient now lives in src/shared/api/queryClient.ts (smart retry + global error logging)
@@ -426,21 +423,29 @@ function DialerLineHost() {
   );
 }
 
+/**
+ * Pages agents open directly all day. Their code starts loading as soon as the session is known, instead of
+ * after the shell, the role check and the access gate have each finished. This loads code only, never client data.
+ */
+const EARLY_PAGE_CODE: Record<string, () => Promise<unknown>> = {
+  "/dashboard": loadDashboard,
+  "/dashboard/production": loadMyDeals,
+  "/dashboard/dialer": () => import("./pages/GalaxyDialer"),
+  "/dashboard/my-leads": () =>
+    Promise.all([import("./components/leads/LeadAccessGate"), import("./pages/MyLeads")]),
+};
+
 function QueryShell() {
   const { pathname } = useLocation();
   const { user } = useAuth();
-  const dashboardHome = pathname === "/dashboard" || pathname === "/dashboard/";
-  const policyBook = pathname === "/dashboard/production" || pathname === "/dashboard/production/";
+  const loadPageCode = EARLY_PAGE_CODE[pathname.replace(/\/$/, "")];
   useEffect(() => {
-    if (!dashboardHome && !policyBook) return;
+    if (!loadPageCode) return;
     // Fetch the requested workspace alongside its providers. Its route still controls access.
     // empty-catch-allow:dashboard-prefetch — route rendering handles any chunk failure.
     loadAuthenticatedShell().catch(() => {});
-    if (user) {
-      const loadPage = policyBook ? loadMyDeals : loadDashboard;
-      loadPage().catch(() => {}); // empty-catch-allow:dashboard-prefetch
-    }
-  }, [dashboardHome, policyBook, user]);
+    if (user) loadPageCode().catch(() => {}); // empty-catch-allow:dashboard-prefetch
+  }, [loadPageCode, user]);
   return (
     <LazyQueryRoot>
       {/* The dialer line below must outlive everything else here: unmounting it hangs up the call. A page that
@@ -949,10 +954,10 @@ const App = () => (
                            <Route path="/dashboard/integrations" element={<ProtectedRoute requireAdmin><IntegrationsSettings /></ProtectedRoute>} />
                            <Route path="/dashboard/my-team" element={<LegacyWorkspaceRedirect to="/dashboard/team" />} />
                            <Route path="/dashboard/my-deals" element={<LegacyWorkspaceRedirect to="/dashboard/production" />} />
-                           {/* ContentWheel — personal-brand + recruiting Content OS (admin-only). */}
-                           <Route path="/admin/contentwheel" element={<ProtectedRoute requireAdmin><ContentWheel /></ProtectedRoute>} />
-                           {/* Content Command — unified draft queue + approval command center */}
-                           <Route path="/dashboard/admin/content-command" element={<ProtectedRoute requireAdmin><ContentCommand /></ProtectedRoute>} />
+                           {/* Owner content pages retired 2026-12-28; redirects keep old bookmarks working. */}
+                           <Route path="/admin/contentwheel" element={<LegacyWorkspaceRedirect to="/dashboard" />} />
+                           <Route path="/dashboard/admin/content-command" element={<LegacyWorkspaceRedirect to="/dashboard" />} />
+                           <Route path="/dashboard/admin/brand-command" element={<LegacyWorkspaceRedirect to="/dashboard" />} />
                            {/* Conduct: admin issues strikes; agents view their own record. */}
                            <Route path="/dashboard/strikes" element={<ProtectedRoute requireAdmin><AdminStrikes /></ProtectedRoute>} />
                            <Route path="/dashboard/my-strikes" element={<ProtectedRoute><MyStrikes /></ProtectedRoute>} />
@@ -992,10 +997,8 @@ const App = () => (
                            <Route path="/dashboard/readymode" element={<ProtectedRoute requireAdmin><ReadyModeIntegration /></ProtectedRoute>} />
                            <Route path="/dashboard/dialer-commands" element={<ProtectedRoute requireAdmin><SamOnlyRoute><DialerCommands /></SamOnlyRoute></ProtectedRoute>} />
                            {/* Social Media Bot — APEX content engine dashboard */}
-                           {/* Brand Command (MP-BRAND-ENGINE): weekly scorecard, funnel, accounts. Admin only. */}
                            {/* Performance bot (MP-PERF-BOT): goal pace, lead yield, downline gaps, policy-number queue. Admin only. */}
                            <Route path="/dashboard/admin/performance-bot" element={<ProtectedRoute requireAdmin><PerformanceBot /></ProtectedRoute>} />
-                           <Route path="/dashboard/admin/brand-command" element={<ProtectedRoute requireAdmin><BrandCommand /></ProtectedRoute>} />
                            <Route path="/dashboard/admin/social-media-bot" element={<ProtectedRoute requireAdmin><SamOnlyRoute><SocialMediaCenter /></SamOnlyRoute></ProtectedRoute>} />
                            {/* Telegram Bot — APEX pre-hire + onboarding operating layer */}
                            <Route path="/dashboard/admin/telegram-bot" element={<ProtectedRoute requireAdmin><TelegramBot /></ProtectedRoute>} />

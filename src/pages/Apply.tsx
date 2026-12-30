@@ -1,5 +1,6 @@
 import { GalaxyLogo } from "@/components/layout/GalaxyLogo";
 import { useState, useEffect, useRef, useCallback, lazy, Suspense, type ComponentProps } from "react";
+import { EmailReadback } from "@/components/apply/EmailReadback";
 import { EmailTypoHint } from "@/components/ui/email-typo-hint";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { usePageTitle } from "@/hooks/usePageTitle";
@@ -1679,6 +1680,14 @@ export default function Apply() {
                         </div>
                       </div>
                     </div>
+                  )}
+
+                  {currentStep > 1 && currentStep === activeSteps.length && (
+                    <EmailReadback
+                      value={watch("email") ?? ""}
+                      error={errors.email?.message}
+                      onChange={(next) => pickValue("email", next, { shouldValidate: true, shouldDirty: true })}
+                    />
                   )}
 
                   {/* Navigation Buttons */}

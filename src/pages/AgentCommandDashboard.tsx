@@ -45,6 +45,8 @@ import { incomePace, weekChange } from "@/lib/productionCoach";
 import { resolveAgentIdentity } from "@/lib/agentIdentity";
 import { useRolePreview } from "@/hooks/useRolePreview";
 import { useBusinessToday } from "@/hooks/useBusinessToday";
+import { businessDateKey, monthStartKey, shiftDateKey } from "@/lib/businessClock";
+import { dailyTotals, loadAgencyDeals, loadMergedAgents, lowProducers, mixBy, mondayOf, priorRange, sumPremium, weekOverWeek } from "@/lib/agencyProduction";
 import { useAgentMomentum } from "@/hooks/useAgentMomentum";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { PageHeader } from "@/components/ui/page-header";
@@ -79,7 +81,7 @@ import { UnlicensedPathCard } from "@/components/dashboard/UnlicensedPathCard";
 import { SalesTrainingGuidance } from "@/components/dashboard/SalesTrainingGuidance";
 // v26 audit fix: AgentLinkBookTruthCard + CarrierBreakdownCard + BookTrendCard
 // imports removed. They lived in the deleted whole-book footer. KPIs now
-// truth-sourced from agentlink_deals_snapshot, so the redundant footer was
+// truth-sourced from v_production_unified, so the redundant footer was
 // just visual debt.
 import { DEAL_TRUTH_STATUS_FILTER, dealTruthWindowOr, getDealTruthTimestamp } from "@/lib/dealTruth";
 import { APPLICATION_RECORD_TYPE } from "@/shared/api/applicationRecordType";
@@ -1002,6 +1004,8 @@ function AgencyCommandView() {
     () => getAgencyPeriodBounds(period, customStart, customEnd),
     [period, customStart, customEnd],
   );
+  const periodFrom = format(new Date(periodBounds.startIso), "yyyy-MM-dd");
+  const periodTo = format(new Date(periodBounds.endIso), "yyyy-MM-dd");
 
   // ── CEO rollup ────────────────────────────────────────────────────────
   const ceo = useQuery({
@@ -1194,30 +1198,16 @@ function AgencyCommandView() {
     };
   }, [periodDeals.data]);
 
-  // v26 audit fix: was querying LEGACY deals table while the headline KPI
-  // uses agentlink_deals_snapshot. The delta % was dividing snapshot-truth
-  // current AP by legacy-stale prior AP — wrong baseline. Now both sides
-  // read from agentlink_deals_snapshot via effective_date.
+  // Same view as the headline above, for the stretch of equal length just before it.
   const priorPeriodDeals = useQuery({
-    queryKey: ["agency-prior-period-deals-truth", periodBounds.startIso, periodBounds.endIso],
+    queryKey: ["agency-prior-period-deals-truth", periodFrom, periodTo],
     refetchInterval: 300_000,
     staleTime: 115_000,
-    queryFn: async () => {
-      const start = new Date(periodBounds.startIso);
-      const end = new Date(periodBounds.endIso);
-      const lengthMs = Math.max(86_400_000, end.getTime() - start.getTime());
-      const priorStart = new Date(start.getTime() - lengthMs);
-      const priorEnd = new Date(start.getTime());
-      const { data, error } = await supabase
-        .from("agentlink_deals_snapshot")
-        .select("annual_premium")
-        .gte("effective_date", priorStart.toISOString().slice(0, 10))
-        .lt("effective_date", priorEnd.toISOString().slice(0, 10));
-      if (error) throw error;
-      return (data ?? []).reduce((sum: number, row: any) => sum + Number(row.annual_premium ?? 0), 0);
+    queryFn: async ({ signal }) => {
+      const prior = priorRange(periodFrom, periodTo);
+      return sumPremium(await loadAgencyDeals(prior.from, prior.to, signal));
     },
   });
-
   const periodTrendPct = priorPeriodDeals.data && priorPeriodDeals.data > 0
     ? ((periodSummary.totalAp - priorPeriodDeals.data) / priorPeriodDeals.data) * 100
     : null;
@@ -1278,39 +1268,10 @@ function AgencyCommandView() {
   });
 
   // ── 30-day production trend (real daily AP + deals) ──────────────────
-  // v26 audit fix: was querying LEGACY deals table. Headline KPI uses
-  // agentlink_deals_snapshot · the chart should match. Now reads truth.
+  // Same view as the headline, one point per day.
   const trend = useQuery({
-    queryKey: ["agency-trend-truth", periodBounds.startIso, periodBounds.endIso],
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("agentlink_deals_snapshot")
-        .select("effective_date, annual_premium")
-        .gte("effective_date", periodBounds.startIso.slice(0, 10))
-        .lte("effective_date", periodBounds.endIso.slice(0, 10))
-        .order("effective_date", { ascending: true });
-      if (error) throw error;
-      // Bucket days between start and end (cap at 90)
-      const startMs = new Date(periodBounds.startIso).getTime();
-      const endMs = new Date(periodBounds.endIso).getTime();
-      const totalDays = Math.min(90, Math.ceil((endMs - startMs) / 86_400_000));
-      const map = new Map<string, { deals: number; ap: number }>();
-      for (let i = 0; i < totalDays; i++) {
-        const k = new Date(startMs + i * 86_400_000).toISOString().slice(0, 10);
-        map.set(k, { deals: 0, ap: 0 });
-      }
-      // v26 audit fix: agentlink_deals_snapshot uses effective_date directly
-      for (const d of (data ?? []) as Array<{ effective_date: string | null; annual_premium: number | string }>) {
-        if (!d.effective_date) continue;
-        const k = d.effective_date.slice(0, 10);
-        const bucket = map.get(k);
-        if (bucket) {
-          bucket.deals += 1;
-          bucket.ap += Number(d.annual_premium ?? 0);
-        }
-      }
-      return Array.from(map.entries()).map(([day, v]) => ({ day, deals: v.deals, ap: v.ap }));
-    },
+    queryKey: ["agency-trend-truth", periodFrom, periodTo],
+    queryFn: async ({ signal }) => dailyTotals(await loadAgencyDeals(periodFrom, periodTo, signal), periodFrom, periodTo),
   });
 
   // ── Tighter active-agent + licensed-hire counts + PLE pipeline ───────
@@ -1489,100 +1450,17 @@ function AgencyCommandView() {
     queryKey: ["agency-carrier-mix-mtd"],
     refetchInterval: 300_000,
     staleTime: 4 * 60_000,
-    queryFn: async () => {
-      const tzNow = new Date();
-      const monthStart = new Date(tzNow.getFullYear(), tzNow.getMonth(), 1)
-        .toISOString().slice(0, 10);
-      const today = new Date(tzNow.getFullYear(), tzNow.getMonth(), tzNow.getDate())
-        .toISOString().slice(0, 10);
-      const { data: dealRows, error } = await supabase
-        .from("agentlink_deals_snapshot")
-        .select("carrier_id, annual_premium")
-        .gte("effective_date", monthStart)
-        .lte("effective_date", today);
-      if (error) throw error;
-      const rows = (dealRows ?? []) as Array<{ carrier_id: number | null; annual_premium: number | string | null }>;
-      const carrierIds = Array.from(new Set(rows.map((r) => r.carrier_id).filter((v): v is number => v != null)));
-      const nameById = new Map<number, string>();
-      if (carrierIds.length > 0) {
-        const { data: carriers } = await supabase
-          .from("agentlink_carriers")
-          .select("id, name")
-          .in("id", carrierIds);
-        for (const c of (carriers ?? []) as Array<{ id: number; name: string | null }>) {
-          nameById.set(c.id, c.name ?? `Carrier #${c.id}`);
-        }
-      }
-      const byCarrier = new Map<string, { name: string; ap: number; deals: number }>();
-      let totalAp = 0;
-      for (const row of rows) {
-        const ap = Number(row.annual_premium ?? 0);
-        totalAp += ap;
-        const name = row.carrier_id != null ? (nameById.get(row.carrier_id) ?? "Unmapped") : "Unmapped";
-        const cur = byCarrier.get(name) ?? { name, ap: 0, deals: 0 };
-        byCarrier.set(name, { name, ap: cur.ap + ap, deals: cur.deals + 1 });
-      }
-      const sorted = Array.from(byCarrier.values()).sort((a, b) => b.ap - a.ap);
-      const top = sorted.slice(0, 6);
-      const otherAp = sorted.slice(6).reduce((s, r) => s + r.ap, 0);
-      const otherDeals = sorted.slice(6).reduce((s, r) => s + r.deals, 0);
+    queryFn: async ({ signal }) => {
+      const today = businessDateKey();
+      const sorted = mixBy(await loadAgencyDeals(monthStartKey(today), today, signal), "carrier");
+      const rest = sorted.slice(6);
       return {
-        carriers: top,
-        otherAp,
-        otherDeals,
-        totalAp,
-        carrierCount: byCarrier.size,
+        carriers: sorted.slice(0, 6),
+        otherAp: rest.reduce((sum, row) => sum + row.ap, 0),
+        otherDeals: rest.reduce((sum, row) => sum + row.deals, 0),
+        totalAp: sorted.reduce((sum, row) => sum + row.ap, 0),
+        carrierCount: sorted.length,
       };
-    },
-  });
-
-  // PANEL 2 · TOP MOVERS · this week vs last week (WoW production growth)
-  const topMovers = useQuery({
-    queryKey: ["agency-top-movers-wow"],
-    refetchInterval: 300_000,
-    staleTime: 55_000,
-    queryFn: async () => {
-      const now = new Date();
-      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString().slice(0, 10);
-      const weekAgo = new Date(now.getTime() - 7 * 86_400_000).toISOString().slice(0, 10);
-      const twoWeeksAgo = new Date(now.getTime() - 14 * 86_400_000).toISOString().slice(0, 10);
-      const { data, error } = await supabase
-        .from("agentlink_deals_snapshot")
-        .select("user_id, annual_premium, effective_date")
-        .gte("effective_date", twoWeeksAgo)
-        .lte("effective_date", today);
-      if (error) throw error;
-      const rows = (data ?? []) as Array<{ user_id: number | null; annual_premium: number | string | null; effective_date: string | null }>;
-      const byUser = new Map<number, { thisWk: number; lastWk: number }>();
-      for (const r of rows) {
-        if (r.user_id == null || !r.effective_date) continue;
-        const cur = byUser.get(r.user_id) ?? { thisWk: 0, lastWk: 0 };
-        const ap = Number(r.annual_premium ?? 0);
-        if (r.effective_date >= weekAgo) cur.thisWk += ap; else cur.lastWk += ap;
-        byUser.set(r.user_id, cur);
-      }
-      const userIds = Array.from(byUser.keys());
-      if (userIds.length === 0) return [] as Array<{ agentId: string; name: string; code: string | null; thisWk: number; lastWk: number; delta: number; pct: number | null }>;
-      const { data: agents } = await supabase
-        .from("agents")
-        .select("id, al_user_id, display_name, agent_code")
-        .in("al_user_id", userIds);
-      const agentByAl = new Map<number, { id: string; display_name: string | null; agent_code: string | null }>();
-      for (const a of (agents ?? []) as Array<{ id: string; al_user_id: number | null; display_name: string | null; agent_code: string | null }>) {
-        if (a.al_user_id != null) agentByAl.set(a.al_user_id, a);
-      }
-      const movers = Array.from(byUser.entries())
-        .map(([uid, v]) => {
-          const a = agentByAl.get(uid);
-          if (!a?.display_name) return null;
-          const delta = v.thisWk - v.lastWk;
-          const pct = v.lastWk > 0 ? (delta / v.lastWk) * 100 : (v.thisWk > 0 ? null : 0);
-          return { agentId: a.id, name: a.display_name, code: a.agent_code, thisWk: v.thisWk, lastWk: v.lastWk, delta, pct };
-        })
-        .filter((r): r is { agentId: string; name: string; code: string | null; thisWk: number; lastWk: number; delta: number; pct: number | null } => r !== null)
-        .sort((a, b) => b.delta - a.delta)
-        .slice(0, 5);
-      return movers;
     },
   });
 
@@ -1691,37 +1569,6 @@ function AgencyCommandView() {
     },
   });
 
-  // PANEL 6 · MONEY FLOW · commission_ledger this month
-  const moneyFlow = useQuery({
-    queryKey: ["agency-money-flow-mtd"],
-    refetchInterval: 300_000,
-    staleTime: 4 * 60_000,
-    queryFn: async () => {
-      const tzNow = new Date();
-      const monthStart = new Date(tzNow.getFullYear(), tzNow.getMonth(), 1).toISOString();
-      const { data, error } = await supabase
-        .from("commission_ledger")
-        .select("amount, status, expected_paid_date, actual_paid_date")
-        .gte("created_at", monthStart);
-      if (error) throw error;
-      const rows = (data ?? []) as Array<{
-        amount: number | string | null;
-        status: string | null;
-        expected_paid_date: string | null;
-        actual_paid_date: string | null;
-      }>;
-      let pending = 0, paid = 0, voided = 0, total = 0;
-      for (const r of rows) {
-        const amt = Number(r.amount ?? 0);
-        total += amt;
-        const s = (r.status ?? "").toLowerCase();
-        if (s === "paid") paid += amt;
-        else if (s === "voided" || s === "void") voided += amt;
-        else pending += amt;
-      }
-      return { total, pending, paid, voided, count: rows.length };
-    },
-  });
 
   // ── MP-255 · Agency Command executive rebuild ─────────────────────────
   // Additional queries for the ExecutiveKpiStrip / TodayPriorityGrid /
@@ -3046,7 +2893,7 @@ function AgencyCommandView() {
         <div className="space-y-4 p-4 pt-0">
       <div className="grid gap-4 lg:grid-cols-2">
         {/* PANEL 1 · CARRIER MIX (emerald) ────────────────────────── */}
-        <CarrierMixPanel data={carrierMix.data} loading={carrierMix.isLoading} />
+        <CarrierMixPanel data={carrierMix.data} loading={carrierMix.isLoading} failed={carrierMix.isError} />
 
         {/* PANEL 3 · CONVERSION FUNNEL 90d (rose) ──────────────────── */}
         <ConversionFunnelPanel data={funnel.data} loading={funnel.isLoading} />
@@ -3072,7 +2919,6 @@ function AgencyCommandView() {
           7. Commission Projection MTD (annual_premium × FY%)
           8. 12-Week Hire Pace (real agents.created_at data)
       */}
-      <ExtendedParityPanels />
         </div>
       </details>
 
@@ -3416,9 +3262,14 @@ const TITLE_CASE = (s: string): string =>
   s.replace(/\b\w/g, (c) => c.toUpperCase()).replace(/-/g, " ");
 
 // PANEL 1 · CARRIER MIX MTD
-function CarrierMixPanel({ data, loading }: {
+function AgencyDealsError() {
+  return <p role="alert" className="text-12 text-rose-300">Sales did not load. This is not a zero; it retries in a few minutes.</p>;
+}
+
+function CarrierMixPanel({ data, loading, failed }: {
   data: { carriers: Array<{ name: string; ap: number; deals: number }>; otherAp: number; otherDeals: number; totalAp: number; carrierCount: number } | undefined;
   loading: boolean;
+  failed: boolean;
 }) {
   const palette = ["#d9a41a", "#06b6d4", "#3b82f6", "#a78bfa", "#f59e0b", "#fb7185", "#94a3b8"];
   const chartData = useMemo(() => {
@@ -3458,6 +3309,8 @@ function CarrierMixPanel({ data, loading }: {
 
         {loading ? (
           <Skeleton className="h-40 w-full bg-muted/60" />
+        ) : failed && !data ? (
+          <AgencyDealsError />
         ) : !data || chartData.length === 0 ? (
           <div className="py-6 text-center">
             <p className="text-[26px] font-black text-white/90">First deal opens the board</p>
@@ -3515,76 +3368,6 @@ function CarrierMixPanel({ data, loading }: {
               )}
             </div>
           </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// PANEL 2 · TOP MOVERS WoW
-function TopMoversPanel({ data, loading }: {
-  data: Array<{ agentId: string; name: string; code: string | null; thisWk: number; lastWk: number; delta: number; pct: number | null }>;
-  loading: boolean;
-}) {
-  return (
-    <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-      <div className="relative p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
-            </span>
-            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-rose-300">TOP MOVERS · WoW</p>
-          </div>
-          <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-rose-400/40 bg-rose-400/10 text-rose-200">
-            Week vs prior week
-          </Badge>
-        </div>
-
-        {loading ? (
-          <div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-9 w-full bg-muted/60" />)}</div>
-        ) : data.length === 0 ? (
-          <div className="py-6 text-center">
-            <p className="text-[26px] font-black text-white/90">Momentum starts Monday</p>
-            <p className="text-[12px] text-white/50 mt-1">No production deltas to surface yet this week.</p>
-          </div>
-        ) : (
-          <ol className="space-y-1.5">
-            {data.map((m, i) => {
-              const initials = m.name.split(" ").filter(Boolean).slice(0, 2).map((s) => s[0]).join("").toUpperCase();
-              const pctClass = m.delta > 0 ? "text-emerald-300 bg-emerald-500/15 border-emerald-400/30"
-                : m.delta < 0 ? "text-rose-300 bg-rose-500/15 border-rose-400/30"
-                : "text-white/60 bg-muted/60 border-white/10";
-              const pctText = m.pct == null ? "NEW" : `${m.delta >= 0 ? "+" : ""}${m.pct.toFixed(0)}%`;
-              return (
-                <li key={m.agentId} className="flex items-center justify-between gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="text-[11px] w-4 text-white/40 tabular-nums">{i + 1}</span>
-                    <span className="h-7 w-7 rounded-full bg-rose-500/20 border border-rose-400/30 grid place-items-center text-[11px] font-bold text-rose-200 shrink-0">
-                      {initials || "—"}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-semibold text-white truncate">{m.name}</p>
-                      <p className="text-[11px] text-white/45 tabular-nums">
-                        {fmtUsd(m.lastWk, true)} → <span className="text-white/85">{fmtUsd(m.thisWk, true)}</span>
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <span className="text-[12px] font-bold text-white tabular-nums">
-                      {m.delta >= 0 ? "+" : ""}{fmtUsd(m.delta, true)}
-                    </span>
-                    <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded border tabular-nums ${pctClass}`}>
-                      {pctText}
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
         )}
       </div>
     </div>
@@ -3817,79 +3600,6 @@ function SourceRoiPanel({ data, loading }: {
   );
 }
 
-// PANEL 6 · MONEY FLOW (commission_ledger MTD)
-function MoneyFlowPanel({ data, loading }: {
-  data: { total: number; pending: number; paid: number; voided: number; count: number } | undefined;
-  loading: boolean;
-}) {
-  return (
-    <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="absolute -top-24 -right-24 h-72 w-72 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-80 w-80 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-      <div className="relative p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-            </span>
-            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-emerald-300">MONEY FLOW · MTD</p>
-          </div>
-          {data && (
-            <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-emerald-400/40 bg-emerald-400/10 text-emerald-200">
-              {fmtNum(data.count)} ledger rows
-            </Badge>
-          )}
-        </div>
-
-        {loading ? (
-          <div className="grid grid-cols-3 gap-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} /* stable-key-allow:skeleton */ className="h-16 bg-muted/60" />)}</div>
-        ) : !data || data.count === 0 ? (
-          <div className="py-6 text-center">
-            <p className="text-[26px] font-black text-white/90">Wire the ledger, watch it flow</p>
-            <p className="text-[12px] text-white/50 mt-1">commission_ledger is unpopulated for this month.</p>
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-3 gap-3">
-              <div>
-                <p className="text-[11px] uppercase tracking-widest text-white/45 mb-1.5">Pending</p>
-                <p className="text-[26px] sm:text-[32px] leading-none font-black tabular-nums text-rose-300">
-                  {fmtUsd(data.pending, true)}
-                </p>
-                <p className="text-[11px] text-white/50 mt-1">Awaiting carrier pay</p>
-              </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-widest text-white/45 mb-1.5">Paid</p>
-                <p className="text-[26px] sm:text-[32px] leading-none font-black tabular-nums text-emerald-300">
-                  {fmtUsd(data.paid, true)}
-                </p>
-                <p className="text-[11px] text-white/50 mt-1">Cash in hand</p>
-              </div>
-              <div>
-                <p className="text-[11px] uppercase tracking-widest text-white/45 mb-1.5">Voided</p>
-                <p className="text-[26px] sm:text-[32px] leading-none font-black tabular-nums text-rose-300">
-                  {fmtUsd(data.voided, true)}
-                </p>
-                <p className="text-[11px] text-white/50 mt-1">Charged back</p>
-              </div>
-            </div>
-            <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[12px]">
-              <span className="text-white/55">Total written MTD</span>
-              <span className="text-white font-bold tabular-nums">{fmtUsd(data.total)}</span>
-            </div>
-            {data.count < 20 && (
-              <p className="text-[11px] text-rose-300/80 mt-2 flex items-center gap-1">
-                <AlertTriangle className="h-3 w-3" /> Ledger thin ({data.count} rows) — pipeline reconciliation needed.
-              </p>
-            )}
-          </>
-        )}
-      </div>
-    </div>
-  );
-}
-
 interface StatRowCardProps { icon: React.ElementType; label: string; value: string; color: string; onClick?: () => void; }
 function PipelineStat({
   label,
@@ -3971,7 +3681,6 @@ function DashboardPulseGroup() {
     <div className="grid gap-3 lg:grid-cols-2">
       <WeekOverWeekPanel />
       <HirePace12WPanel />
-      <StateProductionPanel />
     </div>
   );
 }
@@ -3981,30 +3690,10 @@ function ProductMixPanel() {
   const mix = useQuery({
     queryKey: ["dashboard-product-mix"],
     refetchInterval: 300_000,
-    queryFn: async () => {
-      const now = new Date();
-      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
-      const today = now.toISOString().slice(0, 10);
-      const { data } = await supabase
-        .from("agentlink_deals_snapshot" as never)
-        .select("product_sold, annual_premium")
-        .gte("effective_date", monthStart)
-        .lte("effective_date", today);
-      const rows = (data ?? []) as Array<{ product_sold: string | null; annual_premium: number | string | null }>;
-      const totals = new Map<string, { count: number; ap: number }>();
-      for (const r of rows) {
-        const key = (r.product_sold ?? "—").trim();
-        const existing = totals.get(key) ?? { count: 0, ap: 0 };
-        existing.count += 1;
-        existing.ap += Number(r.annual_premium ?? 0);
-        totals.set(key, existing);
-      }
-      const list = Array.from(totals.entries())
-        .map(([product, v]) => ({ product, count: v.count, ap: v.ap }))
-        .sort((a, b) => b.ap - a.ap)
-        .slice(0, 8);
-      const totalAp = list.reduce((s, x) => s + x.ap, 0);
-      return { list, totalAp };
+    queryFn: async ({ signal }) => {
+      const today = businessDateKey();
+      const all = mixBy(await loadAgencyDeals(monthStartKey(today), today, signal), "product");
+      return { list: all.slice(0, 8), totalAp: all.reduce((sum, row) => sum + row.ap, 0) };
     },
   });
 
@@ -4032,6 +3721,8 @@ function ProductMixPanel() {
         </div>
         {mix.isLoading ? (
           <div className="space-y-2">{Array.from({length:6}).map((_,i)=><Skeleton key={i} /* stable-key-allow:skeleton */ className="h-8 bg-white/[0.04]" />)}</div>
+        ) : mix.isError && !data ? (
+          <AgencyDealsError />
         ) : !data || data.list.length === 0 ? (
           <p className="text-12 text-white/60 italic">First deal opens the board.</p>
         ) : (
@@ -4040,11 +3731,11 @@ function ProductMixPanel() {
               const pct = max > 0 ? (r.ap / max) * 100 : 0;
               const totalPct = data.totalAp > 0 ? (r.ap / data.totalAp) * 100 : 0;
               return (
-                <div key={r.product} className="space-y-0.5">
+                <div key={r.name} className="space-y-0.5">
                   <div className="flex items-center justify-between text-[12px]">
-                    <span className="font-medium truncate flex-1 text-white/85">{r.product}</span>
+                    <span className="font-medium truncate flex-1 text-white/85">{r.name}</span>
                     <span className="tabular-nums font-bold text-emerald-300 shrink-0 ml-2">{fmtUsd(r.ap, true)}</span>
-                    <span className="tabular-nums text-white/40 shrink-0 ml-2 w-12 text-right">{r.count} · {totalPct.toFixed(0)}%</span>
+                    <span className="tabular-nums text-white/40 shrink-0 ml-2 w-12 text-right">{r.deals} · {totalPct.toFixed(0)}%</span>
                   </div>
                   <div className="relative h-1.5 rounded-full bg-white/[0.04] overflow-hidden">
                     <div className="h-full bg-emerald-400/70" style={{ width: `${pct}%` }} />
@@ -4064,41 +3755,9 @@ function WeekOverWeekPanel() {
   const wow = useQuery({
     queryKey: ["dashboard-wow"],
     refetchInterval: 300_000,
-    queryFn: async () => {
-      const today = new Date();
-      const start = new Date(today);
-      start.setDate(start.getDate() - 13);
-      const startStr = start.toISOString().slice(0, 10);
-      const todayStr = today.toISOString().slice(0, 10);
-      const { data } = await supabase
-        .from("agentlink_deals_snapshot" as never)
-        .select("effective_date, annual_premium")
-        .gte("effective_date", startStr)
-        .lte("effective_date", todayStr);
-      const rows = (data ?? []) as Array<{ effective_date: string | null; annual_premium: number | string | null }>;
-      const buckets = new Map<string, number>();
-      for (let i = 0; i < 14; i++) {
-        const d = new Date(start); d.setDate(start.getDate() + i);
-        buckets.set(d.toISOString().slice(0, 10), 0);
-      }
-      for (const r of rows) {
-        if (!r.effective_date) continue;
-        const k = r.effective_date.slice(0, 10);
-        buckets.set(k, (buckets.get(k) ?? 0) + Number(r.annual_premium ?? 0));
-      }
-      const sorted = Array.from(buckets.entries()).sort((a, b) => a[0].localeCompare(b[0]));
-      const chart: Array<{ idx: number; weekday: string; thisWeek: number | null; lastWeek: number | null; dayLabel: string }> = [];
-      for (let i = 0; i < 7; i++) {
-        const lastWeek = sorted[i]?.[1] ?? 0;
-        const thisWeek = sorted[i + 7]?.[1] ?? 0;
-        const weekDate = new Date(sorted[i + 7]?.[0] ?? new Date());
-        const weekday = weekDate.toLocaleDateString("en-US", { weekday: "short" });
-        chart.push({ idx: i, weekday, lastWeek, thisWeek, dayLabel: weekday });
-      }
-      const thisWeekTotal = chart.reduce((s, x) => s + (x.thisWeek ?? 0), 0);
-      const lastWeekTotal = chart.reduce((s, x) => s + (x.lastWeek ?? 0), 0);
-      const deltaPct = lastWeekTotal > 0 ? ((thisWeekTotal - lastWeekTotal) / lastWeekTotal) * 100 : 0;
-      return { chart, thisWeekTotal, lastWeekTotal, deltaPct };
+    queryFn: async ({ signal }) => {
+      const today = businessDateKey();
+      return weekOverWeek(await loadAgencyDeals(shiftDateKey(today, -13), today, signal), today);
     },
   });
 
@@ -4125,12 +3784,12 @@ function WeekOverWeekPanel() {
         </div>
         <div className="grid grid-cols-2 gap-3 mb-4">
           <div className="p-3 rounded-xl bg-emerald-500/[0.08] border border-emerald-500/20">
-            <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">THIS WEEK</p>
-            <p className="text-[24px] leading-none font-black tabular-nums text-emerald-300">{fmtUsd(d?.thisWeekTotal ?? 0, true)}</p>
+            <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">LAST 7 DAYS</p>
+            <p className="text-[24px] leading-none font-black tabular-nums text-emerald-300">{d ? fmtUsd(d.thisWeekTotal, true) : "—"}</p>
           </div>
           <div className="p-3 rounded-xl bg-white/[0.04] border border-white/[0.06]">
-            <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">LAST WEEK</p>
-            <p className="text-[24px] leading-none font-black tabular-nums text-white">{fmtUsd(d?.lastWeekTotal ?? 0, true)}</p>
+            <p className="text-[11px] uppercase tracking-widest text-white/40 mb-1">7 DAYS BEFORE</p>
+            <p className="text-[24px] leading-none font-black tabular-nums text-white">{d ? fmtUsd(d.lastWeekTotal, true) : "—"}</p>
           </div>
         </div>
         {wow.isLoading ? (
@@ -4149,14 +3808,14 @@ function WeekOverWeekPanel() {
               <YAxis fontSize={13} stroke="rgba(255,255,255,0.4)" tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`} />
               <Tooltip
                 contentStyle={{ background: "hsl(220 40% 8%)", border: "1px solid hsl(var(--primary) / 0.4)", borderRadius: 12, color: "#fff", fontSize: 13 }}
-                formatter={(v: number, name: string) => [fmtUsd(v), name === "thisWeek" ? "This week" : "Last week"]}
+                formatter={(v: number, name: string) => [fmtUsd(v), name === "thisWeek" ? "Last 7 days" : "7 days before"]}
               />
               <Area type="monotone" dataKey="thisWeek" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#wowThisWk)" />
               <Area type="monotone" dataKey="lastWeek" stroke="rgba(255,255,255,0.4)" strokeWidth={1.5} strokeDasharray="4 4" fill="none" />
             </AreaChart>
           </ResponsiveContainer>
         ) : (
-          <p className="text-12 text-white/60 italic">Momentum starts Monday.</p>
+          <AgencyDealsError />
         )}
       </div>
     </div>
@@ -4298,238 +3957,6 @@ function RecruiterContactSlaPanel() {
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────
-// EXTENDED PARITY PANELS · 2026-06-15 · v6.5
-// Sam: "push all four" — unblocked the deferred data items with joins:
-//   5. State Production (deal user_id → agents → applications.state)
-//   6. Time-of-Day Production Heat (snapshot_at hour in Phoenix tz)
-//   7. Commission Projection MTD (annual_premium × FY%)
-//   8. 12-Week Hire Pace (real agents.created_at data)
-// ─────────────────────────────────────────────────────────────────────
-
-function ExtendedParityPanels() {
-  // 2026-06-16 Sam directive: "remove the whole [time-of-day] dashboard.
-  // I don't know what purpose it serves nor does it actually even fucking work."
-  // TimeOfDayProductionPanel hidden from the rendered tree. Component still
-  // exists in this file for archeology but no longer mounts.
-  return null;
-}
-
-// ── PANEL · STATE PRODUCTION (emerald) ─────────────────────────────
-// Unblock: deal.user_id → agents.al_user_id → applications (joined on
-// recruiter_id or assigned_agent_id) → applications.state.
-// Reveals: WI 912 / TX 157 / FL 129 / CA 76 in last 30d (real data).
-function StateProductionPanel() {
-  const stateMix = useQuery({
-    queryKey: ["state-production-mix"],
-    refetchInterval: 300_000,
-    queryFn: async () => {
-      // Pull last-30-day deals + their al_user_id
-      const cutoff = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
-      const [dealsRes, agentsRes, appsRes] = await Promise.all([
-        supabase.from("agentlink_deals_snapshot" as never)
-          .select("user_id, annual_premium, effective_date")
-          .gte("effective_date", cutoff),
-        supabase.from("agents" as never).select("id, al_user_id"),
-        supabase.from("applications" as never)
-          .select("assigned_agent_id, recruiter_id, state")
-          .not("state", "is", null),
-      ]);
-
-      const deals = (dealsRes.data ?? []) as Array<{ user_id: number | null; annual_premium: number | string | null }>;
-      const agents = (agentsRes.data ?? []) as Array<{ id: string; al_user_id: number | null }>;
-      const apps = (appsRes.data ?? []) as Array<{ assigned_agent_id: string | null; recruiter_id: string | null; state: string | null }>;
-
-      // agentId → state map (prefer assigned_agent_id, fallback recruiter_id)
-      const agentIdToState = new Map<string, string>();
-      for (const a of apps) {
-        const k = a.assigned_agent_id ?? a.recruiter_id;
-        if (k && a.state && !agentIdToState.has(k)) agentIdToState.set(k, a.state);
-      }
-
-      // al_user_id → state map
-      const alUidToState = new Map<number, string>();
-      for (const ag of agents) {
-        if (ag.al_user_id == null) continue;
-        const st = agentIdToState.get(ag.id);
-        if (st) alUidToState.set(ag.al_user_id, st);
-      }
-
-      // Aggregate
-      const buckets = new Map<string, { deals: number; ap: number }>();
-      for (const d of deals) {
-        if (d.user_id == null) continue;
-        const state = alUidToState.get(d.user_id);
-        if (!state) continue;
-        const b = buckets.get(state) ?? { deals: 0, ap: 0 };
-        b.deals += 1;
-        b.ap += Number(d.annual_premium ?? 0);
-        buckets.set(state, b);
-      }
-
-      const list = Array.from(buckets.entries())
-        .map(([state, v]) => ({ state, deals: v.deals, ap: v.ap }))
-        .sort((a, b) => b.ap - a.ap)
-        .slice(0, 10);
-      const totalAp = list.reduce((s, x) => s + x.ap, 0);
-      return { list, totalAp };
-    },
-  });
-
-  const d = stateMix.data;
-  const max = d?.list[0]?.ap ?? 0;
-
-  return (
-    <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-rose-500/10 blur-3xl pointer-events-none" />
-      <div className="relative p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-            </span>
-            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-emerald-300">STATE PRODUCTION · 30d</p>
-          </div>
-          {d && (
-            <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-emerald-400/40 bg-emerald-400/10 text-emerald-200">
-              {fmtUsd(d.totalAp, true)} · {d.list.length} states
-            </Badge>
-          )}
-        </div>
-        {stateMix.isLoading ? (
-          <div className="space-y-2">{Array.from({length:6}).map((_,i)=><Skeleton key={i} /* stable-key-allow:skeleton */ className="h-7 bg-white/[0.04]" />)}</div>
-        ) : !d || d.list.length === 0 ? (
-          <p className="text-12 text-white/60 italic">Production map unlocks on first state-attributed deal.</p>
-        ) : (
-          <div className="space-y-2">
-            {d.list.map((r) => {
-              const pct = max > 0 ? (r.ap / max) * 100 : 0;
-              const totalPct = d.totalAp > 0 ? (r.ap / d.totalAp) * 100 : 0;
-              return (
-                <div key={r.state} className="space-y-0.5">
-                  <div className="flex items-center justify-between text-[12px]">
-                    <span className="font-bold tabular-nums text-white/85 w-8">{r.state}</span>
-                    <span className="tabular-nums font-bold text-emerald-300 ml-auto">{fmtUsd(r.ap, true)}</span>
-                    <span className="tabular-nums text-white/40 ml-2 w-16 text-right">{r.deals} · {totalPct.toFixed(0)}%</span>
-                  </div>
-                  <div className="relative h-1.5 rounded-full bg-white/[0.04] overflow-hidden">
-                    <div className="h-full bg-emerald-400/70" style={{ width: `${pct}%` }} />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ── PANEL · TIME-OF-DAY PRODUCTION HEAT (amber) ─────────────────────
-// Unblock: snapshot_at is TIMESTAMPTZ → derive hour-of-day in Phoenix tz.
-// 7 weekday rows × 6 time bins (Early/Morn/Mid/Aft/Eve/Night).
-function TimeOfDayProductionPanel() {
-  const heat = useQuery({
-    queryKey: ["time-of-day-production"],
-    refetchInterval: 300_000,
-    queryFn: async () => {
-      const cutoff = new Date(Date.now() - 30 * 86400000).toISOString();
-      const { data } = await supabase
-        .from("agentlink_deals_snapshot" as never)
-        .select("snapshot_at, annual_premium")
-        .gte("snapshot_at", cutoff);
-      const rows = (data ?? []) as Array<{ snapshot_at: string; annual_premium: number | string | null }>;
-      // Bin: dow (Mon=0..Sun=6) × time bin (0-5)
-      const binLabel = ["00-04", "04-08", "08-12", "12-16", "16-20", "20-24"];
-      const dayLabel = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-      const grid: number[][] = Array.from({length:7}, () => Array(6).fill(0));
-      let maxCount = 0;
-      let peakDay = 0, peakBin = 0;
-      let totalDeals = 0;
-      for (const r of rows) {
-        const d = new Date(r.snapshot_at);
-        // Phoenix is UTC-7 (no DST)
-        const phx = new Date(d.getTime() - 7 * 3600 * 1000);
-        // dayOfWeek: 0=Sun → shift to Mon=0
-        const dow = (phx.getUTCDay() + 6) % 7;
-        const bin = Math.min(5, Math.floor(phx.getUTCHours() / 4));
-        grid[dow][bin] += 1;
-        totalDeals += 1;
-        if (grid[dow][bin] > maxCount) {
-          maxCount = grid[dow][bin];
-          peakDay = dow;
-          peakBin = bin;
-        }
-      }
-      return { grid, binLabel, dayLabel, maxCount, totalDeals, peakLabel: `${dayLabel[peakDay]} ${binLabel[peakBin]}` };
-    },
-  });
-
-  const h = heat.data;
-
-  return (
-    <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-sm">
-      <div className="absolute -top-24 -right-24 h-64 w-64 rounded-full bg-rose-500/15 blur-3xl pointer-events-none" />
-      <div className="absolute -bottom-32 -left-24 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl pointer-events-none" />
-      <div className="relative p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75 animate-ping" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-rose-500" />
-            </span>
-            <p className="text-[12px] uppercase tracking-[0.32em] font-bold text-rose-300">TIME-OF-DAY HEAT · 30d</p>
-          </div>
-          {h && h.totalDeals > 0 && (
-            <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-rose-400/40 bg-rose-400/10 text-rose-200">
-              peak: {h.peakLabel}
-            </Badge>
-          )}
-        </div>
-        {heat.isLoading ? (
-          <Skeleton className="h-40 w-full bg-white/[0.04]" />
-        ) : !h || h.totalDeals === 0 ? (
-          <p className="text-12 text-white/60 italic">First deal heats the grid.</p>
-        ) : (
-          <div className="space-y-1.5">
-            <div className="grid grid-cols-7 gap-0.5 text-[10px] uppercase text-white/40 mb-1">
-              <span></span>
-              {h.binLabel.map((b) => <span key={b} className="text-center tabular-nums">{b}</span>)}
-            </div>
-            {h.grid.map((row, dow) => (
-              <div key={dow} className="grid grid-cols-7 gap-0.5 items-center">
-                <span className="text-[11px] uppercase text-white/40 font-bold">{h.dayLabel[dow]}</span>
-                {row.map((count, bin) => {
-                  const intensity = h.maxCount > 0 ? count / h.maxCount : 0;
-                  return (
-                    <div
-                      key={bin}
-                      className="h-6 rounded flex items-center justify-center text-[11px] font-bold tabular-nums transition-colors"
-                      style={{
-                        backgroundColor: count === 0
-                          ? "rgba(255,255,255,0.02)"
-                          : `hsl(45 85% 55% / ${0.15 + intensity * 0.65})`,
-                        // palette-allow:heatmap-intensity-legibility — dark text on gold at high intensity, cream on low intensity for WCAG contrast
-                        color: intensity > 0.6 ? "#0f0a06" : "#fef3c7",
-                      }}
-                      title={`${h.dayLabel[dow]} ${h.binLabel[bin]} · ${count} deals`}
-                    >
-                      {count > 0 ? count : ""}
-                    </div>
-                  );
-                })}
-              </div>
-            ))}
-            <p className="text-[11px] text-white/40 mt-2 tabular-nums">{h.totalDeals} deal posts · derived from snapshot_at hour-of-day</p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 // ── PANEL · 12-WEEK HIRE PACE (amber) ───────────────────────────────
 // Unblock: applications.licensed_at only has 2 rows. USE agents.created_at
 // as the canonical hire-date proxy — each agent row IS a hire.
@@ -4544,25 +3971,16 @@ function HirePace12WPanel() {
         .select("created_at")
         .gte("created_at", cutoff);
       const rows = (data ?? []) as Array<{ created_at: string }>;
-      // Bucket by week start (Monday)
-      const now = new Date();
+      // Bucket by week start (Monday), both sides on the business day
+      const thisMonday = mondayOf(businessDateKey());
       const buckets = new Map<string, number>();
-      for (let i = 11; i >= 0; i--) {
-        const d = new Date(now); d.setDate(now.getDate() - i * 7);
-        const dow = d.getDay() === 0 ? 6 : d.getDay() - 1;
-        d.setDate(d.getDate() - dow);
-        const k = d.toISOString().slice(0, 10);
-        buckets.set(k, 0);
-      }
+      for (let i = 11; i >= 0; i--) buckets.set(shiftDateKey(thisMonday, -7 * i), 0);
       for (const r of rows) {
-        const d = new Date(r.created_at);
-        const dow = d.getDay() === 0 ? 6 : d.getDay() - 1;
-        const monday = new Date(d); monday.setDate(d.getDate() - dow);
-        const k = monday.toISOString().slice(0, 10);
+        const k = mondayOf(businessDateKey(Date.parse(r.created_at)));
         if (buckets.has(k)) buckets.set(k, (buckets.get(k) ?? 0) + 1);
       }
       const list = Array.from(buckets.entries())
-        .map(([week, count]) => ({ week, count, label: new Date(week).toLocaleDateString("en-US", { month: "short", day: "numeric" }) }))
+        .map(([week, count]) => ({ week, count, label: new Date(`${week}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) }))
         .sort((a, b) => a.week.localeCompare(b.week));
       const total = list.reduce((s, x) => s + x.count, 0);
       const avg = list.length > 0 ? total / list.length : 0;
@@ -4795,45 +4213,10 @@ function LowProducersPanel() {
   const low = useQuery({
     queryKey: ["low-producers-7d"],
     refetchInterval: 300_000,
-    queryFn: async () => {
-      const cutoff = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
-      const { data: dealRows } = await supabase
-        .from("agentlink_deals_snapshot" as never)
-        .select("user_id, annual_premium")
-        .gte("effective_date", cutoff);
-      const rows = (dealRows ?? []) as Array<{ user_id: number | null; annual_premium: number | string | null }>;
-      // Bucket by user_id (al_user_id)
-      const byUid = new Map<number, { deals: number; ap: number }>();
-      for (const r of rows) {
-        if (r.user_id == null) continue;
-        const b = byUid.get(r.user_id) ?? { deals: 0, ap: 0 };
-        b.deals += 1;
-        b.ap += Number(r.annual_premium ?? 0);
-        byUid.set(r.user_id, b);
-      }
-      // Filter under $5K, get agent names
-      const uids = Array.from(byUid.entries()).filter(([_, v]) => v.ap < 5000 && v.ap > 0).map(([k]) => k);
-      if (uids.length === 0) return { list: [], total: 0 };
-      const { data: agents } = await supabase
-        .from("agents" as never)
-        .select("al_user_id, display_name, agent_code")
-        .in("al_user_id", uids);
-      const agentMap = new Map<number, { name: string; code: string | null }>();
-      for (const a of (agents ?? []) as Array<{ al_user_id: number; display_name: string | null; agent_code: string | null }>) {
-        agentMap.set(a.al_user_id, { name: a.display_name ?? "—", code: a.agent_code });
-      }
-      const list = uids.map((uid) => {
-        const b = byUid.get(uid)!;
-        const a = agentMap.get(uid);
-        return {
-          uid,
-          name: a?.name ?? `User #${uid}`,
-          code: a?.code ?? "—",
-          deals: b.deals,
-          ap: b.ap,
-        };
-      }).sort((a, b) => a.ap - b.ap);
-      return { list, total: list.length };
+    queryFn: async ({ signal }) => {
+      const today = businessDateKey();
+      const deals = await loadAgencyDeals(shiftDateKey(today, -6), today, signal);
+      return lowProducers(deals, await loadMergedAgents(deals));
     },
   });
 
@@ -4854,16 +4237,20 @@ function LowProducersPanel() {
           </div>
           {d && (
             <Badge variant="outline" className="text-[11px] uppercase tracking-widest border-rose-400/40 bg-rose-400/10 text-rose-200">
-              {d.total} agents · soft
+              {d.list.length} of {d.producers} who sold
             </Badge>
           )}
         </div>
 
         {low.isLoading ? (
           <div className="space-y-2">{Array.from({length:3}).map((_,i)=><Skeleton key={i} /* stable-key-allow:skeleton */ className="h-12 bg-white/[0.04]" />)}</div>
-        ) : !d || d.total === 0 ? (
+        ) : low.isError && !d ? (
+          <AgencyDealsError />
+        ) : !d || d.producers === 0 ? (
+          <p className="py-6 text-center text-13 text-white/60">No sales posted in the last 7 days.</p>
+        ) : d.list.length === 0 ? (
           <div className="py-6 text-center">
-            <p className="text-15 font-bold text-emerald-300 mb-1">Every producer cleared $5K this week.</p>
+            <p className="text-15 font-bold text-emerald-300 mb-1">Everyone who sold cleared $5K in the last 7 days.</p>
             <p className="text-11 text-white/40">Hold the Standard. Average is the disease.</p>
           </div>
         ) : (
@@ -4871,11 +4258,11 @@ function LowProducersPanel() {
             {d.list.map((a) => {
               const pct = (a.ap / 5000) * 100;
               return (
-                <div key={a.uid} className="p-3 rounded-xl bg-rose-500/[0.10] border border-rose-500/30 hover:border-rose-400/50 transition-colors">
+                <div key={a.agentId} className="p-3 rounded-xl bg-rose-500/[0.10] border border-rose-500/30 hover:border-rose-400/50 transition-colors">
                   <div className="flex items-center justify-between mb-2">
                     <div className="min-w-0 flex-1">
                       <p className="text-13 font-bold truncate text-white">{a.name}</p>
-                      <p className="text-[11px] text-white/40 tabular-nums">{a.code} · {a.deals} deal{a.deals !== 1 ? "s" : ""}</p>
+                      <p className="text-[11px] text-white/40 tabular-nums">{a.deals} deal{a.deals !== 1 ? "s" : ""}</p>
                     </div>
                     <div className="text-right shrink-0 tabular-nums">
                       <p className="text-[20px] leading-none font-black text-rose-300">{fmtUsd(a.ap, true)}</p>

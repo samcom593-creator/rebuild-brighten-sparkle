@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-12-29",
+    label: "Private policy reviews put due calls first and leave out numbers on hold.",
+    commit: "lead-floor-d3",
+  },
+  {
+    ts: "2026-12-29",
     label: "See which lead types are ready to call, recheck availability or open My Leads from the dialer.",
     commit: "lead-floor-d2",
   },

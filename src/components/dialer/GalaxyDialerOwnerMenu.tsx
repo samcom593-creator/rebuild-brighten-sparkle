@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { LEAD_GRADES, LEAD_TYPES, LEAD_TYPE_CODES, POLICYHOLDER_OPTION, STATE_CODES, expandOptions, optionLabel, poolLeads, type PoolCounts, byActivityToday, campaignLabel, campaignStanding, campaignStates, countAge, formatCallClock, LIVE_LABEL, liveFloor, liveNeedsLook, noRealLeads, parseCampaign, seatDay, seatNow, talkToday, type DialerFloor, type FloorCampaign, type FloorSeat, type UnseatedDialerAgent } from "@/lib/galaxyDialer";
 import { OWNER_DUES_KEY, ownerDuesText, type OwnerDues } from "@/lib/galaxyDialerDues";
+import { GALAXY_SEATS_KEY } from "@/components/leads/galaxySeats";
 import { GalaxyDialerOwnerDues } from "@/components/dialer/GalaxyDialerDues";
 import { DIALER_SESSION_KEY, MY_DIALER_LEADS_KEY, OWNER_DIALER_FLOOR_KEY, loadOwnerDialerFloor } from "@/lib/galaxyDialerQueries";
 import { VeteransPickupReport } from "@/components/dialer/VeteransPickupReport";
@@ -220,11 +221,13 @@ export function GalaxyDialerOwnerMenu() {
     void cache.invalidateQueries({ queryKey: DIALER_SESSION_KEY });
     void cache.invalidateQueries({ queryKey: MY_DIALER_LEADS_KEY });
   };
+  // Sam 12-28: the seat switch moves that person's leads too, so Lead Manager must not show the old state.
+  const leadsMoved = () => { for (const queryKey of [GALAXY_SEATS_KEY, ["access-switchboard"], ["lead-holders"]]) void cache.invalidateQueries({ queryKey }); };
   const floor = useQuery({ queryKey: KEY, queryFn: loadOwnerDialerFloor, refetchInterval: 30_000, staleTime: 10_000, retry: 1 });
   const move = useMutation({
     mutationFn: (seat: { user: string; on: boolean }) => call("galaxy_owner_dialer_seat", { p_user_id: seat.user, p_on: seat.on }),
     onMutate: () => cache.cancelQueries({ queryKey: KEY }),
-    onSuccess: (data) => { cache.setQueryData(KEY, data); void cache.invalidateQueries({ queryKey: OWNER_DUES_KEY }); mySeatChanged(); },
+    onSuccess: (data) => { cache.setQueryData(KEY, data); void cache.invalidateQueries({ queryKey: OWNER_DUES_KEY }); mySeatChanged(); leadsMoved(); },
   });
   const flip = useMutation({
     mutationFn: (c: { id: string; on: boolean }) => call("galaxy_owner_dialer_campaign", { p_id: c.id, p_on: c.on }),
@@ -427,6 +430,7 @@ export function GalaxyDialerOwnerMenu() {
         {pick.isError ? <p role="alert" className="gdm__note">Those states did not save: {pick.error.message}</p> : null}
         <p className="gdm__note">
           Switch a seat on and the dialer opens for that agent the moment one of their states has leads. They get an email with the steps then.
+          The same switch turns their leads on or off in Lead Manager.
           Switching a seat back on clears a no-sale stop and covers an unpaid week.
           {waiting > 0 ? ` ${waiting} ${waiting === 1 ? "seat is" : "seats are"} on and waiting for leads.` : ""}
         </p>

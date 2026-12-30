@@ -25,6 +25,7 @@ export function useGalaxySeats() {
       return Array.isArray(data) ? (data as GalaxySeat[]) : [];
     },
     staleTime: 10_000,
+    refetchOnWindowFocus: "always", // the dialer page's switch moves this too
     retry: false,
     refetchInterval: (query) => (query.state.status === "error" && !query.state.data ? false : 30_000),
   });

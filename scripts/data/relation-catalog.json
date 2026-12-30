@@ -502,6 +502,7 @@
     "public.outbox_events",
     "public.outreach_queue",
     "public.outreach_templates",
+    "public.owner_bulk_senders",
     "public.owner_priority_items",
     "public.owner_sms_outbox",
     "public.owner_subscriptions",

@@ -1,6 +1,6 @@
 import type { ElementType } from "react";
 import { resolveBrand } from "@/config/brand";
-import {
+import { MailX,
   Activity,
   Instagram,
   BarChart3,
@@ -287,10 +287,10 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       { label: "Money Inbox", href: "/dashboard/money-inbox", icon: MessageSquareDollar, adminOnly: true, samOnly: true },
       { label: "Launch Board", href: "/dashboard/launch-board", icon: Megaphone, adminOnly: true, samOnly: true }, // camera library: Sam only
       { label: "Accounts", href: "/dashboard/accounts", icon: IdCard, adminOnly: true },
-      { label: "Brand Command", href: "/dashboard/admin/brand-command", icon: Crown, adminOnly: true },
       // Two-carrier daily pull (MP-CARRIER-DAILY): Ethos + Chubb book, chargebacks, and the
       // policies in a carrier portal the site has not recorded. Owner-only (carrier_command() is is_owner()).
       { label: "Carrier Command", href: "/dashboard/carrier-command", icon: ShieldCheck, adminOnly: true, samOnly: true },
+      { label: "AI Command Center", href: "/dashboard/command-center", icon: Activity, adminOnly: true, samOnly: true },
       // Agency-wide financial analytics remain admin-only; personal finances live under My Business.
       { label: "Reports", href: "/dashboard/analytics", icon: BarChart3, adminOnly: true },
       // One front door. The review is the working view; the older pages (requests, operations, Ethos, Aflac sends,
@@ -298,6 +298,7 @@ export const AGENT_CLOUD_PRIMARY_NAV: AgentCloudNavEntry[] = [
       { label: "Master onboarding", href: "/dashboard/onboarding-master", icon: ListChecks, adminOnly: true },
       { label: "Contracting", href: "/dashboard/contracting", icon: FileSearch, adminOnly: true },
       { label: "Import", href: "/dashboard/import", icon: Import, adminOnly: true },
+      { label: "Unsubscribe", href: "/dashboard/unsubscribe", icon: MailX, adminOnly: true, samOnly: true },
       // MP-WIB-ADMIN-NAV-ORPHANS: two requireAdmin owner surfaces were live routes with
       // ZERO path in the desktop sidebar or Cmd+K — reachable only by typing the URL.
       // Agent Duplicates is the identity-merge surface apex-doctor Check #14 mails Sam

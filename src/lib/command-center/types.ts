@@ -42,6 +42,21 @@ export interface CcRoom {
   path: string;
 }
 
+/** One tool the workforce can use, under the job it does. The cost is a few plain words. */
+export interface CcTool {
+  job: string;
+  name: string;
+  used_for: string;
+  cost: string;
+}
+
+/** One format the workforce can make: what it proves and where it stands. */
+export interface CcPiece {
+  name: string;
+  proves: string;
+  status: string;
+}
+
 /** Keys in `modules` decide which sections the screen renders. */
 export const CC_MODULES = ["decisions", "agents", "shipped", "rooms", "media"] as const;
 export type CcModule = (typeof CC_MODULES)[number];
@@ -60,7 +75,7 @@ export interface CcPayload {
   agents: CcAgent[];
   shipped: CcShipped[];
   rooms: CcRoom[];
-  media?: { toolbox: unknown[]; pieces: unknown[] };
+  media?: { toolbox: CcTool[]; pieces: CcPiece[] };
 }
 
 /** The brand block stored on the row; passed to resolveBrand() and read into --cc-accent. */

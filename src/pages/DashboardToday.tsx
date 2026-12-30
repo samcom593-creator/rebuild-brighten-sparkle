@@ -329,11 +329,11 @@ export default function DashboardToday() {
           onRetry={() => void content.refetch()}
           asOf={content.dataUpdatedAt}
           title="No ready content"
-          body={<Link to="/dashboard/admin/content-command" className="underline underline-offset-4">Open Content Command to stage one piece.</Link>}
+          body={<Link to="/dashboard/admin/social-media-bot" className="underline underline-offset-4">Open Social Media Center to review drafts.</Link>}
         >
           {content.data && (
             <ActionCard
-              href="/dashboard/admin/content-command"
+              href="/dashboard/admin/social-media-bot"
               title={content.data.title || content.data.hook || "Publish next approved piece"}
               detail={`${content.data.platform ?? "platform"} · ${content.data.status}`}
             />
@@ -354,7 +354,7 @@ export default function DashboardToday() {
             {blockers.data?.map((blocker) => (
               <ActionCard
                 key={blocker.id}
-                href="/dashboard/admin/content-command"
+                href="/dashboard/admin/social-media-bot"
                 title={blocker.title || blocker.description || "Open blocker"}
                 detail={`${blocker.severity ?? "open"}${Number(blocker.dollar_impact ?? 0) ? ` · ${money(blocker.dollar_impact)} impact` : ""}`}
               />

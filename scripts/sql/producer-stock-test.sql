@@ -16,6 +16,14 @@ returns boolean language sql as $$
   select p_user='811fc5f4-05f4-446e-a916-445ce7fd051f' and exists(
     select from public.lead_bundle_grants where bundle_id=p_bundle and user_id='71826bba-5577-4810-a226-1f6f2ad5288a' and revoked_at is null)
 $$;
+-- Supply the #613 monthly protection contract in this isolated routing fixture.
+create table fixture_month_kept(user_id uuid primary key);
+create function galaxy_operations.lead_box_kept_users() returns setof uuid language sql stable as $$
+  select user_id from public.fixture_month_kept
+$$;
+create function galaxy_operations.lead_box_kept(uuid) returns boolean language sql stable as $$
+  select $1 in (select galaxy_operations.lead_box_kept_users())
+$$;
 create index fixture_pack on lead_bundle_items(bundle_id);
 create index fixture_pool on mat_lead_pool(phone10);
 create index fixture_rid on mat_lead_pool(rid);
@@ -23,8 +31,8 @@ create index fixture_phone on lead_bundle_items(phone10);
 create index fixture_sale on deals(agent_id);
 create index fixture_states on mat_lead_pool(source,tier,upper(btrim(state)),lead_age_days,phone10);
 
-\ir ../../supabase/migrations/20261230111630_producer_stock.sql
-\ir ../../supabase/migrations/20261230111630_producer_stock.sql
+\ir ../../supabase/migrations/20261230114501_producer_stock.sql
+\ir ../../supabase/migrations/20261230114501_producer_stock.sql
 
 -- Keep prior cases out of the scheduler and give the fixtures a clean pool.
 update agents set is_inactive=true;
@@ -89,6 +97,12 @@ begin
     (phone10 like '6000004%' or state<>'GA' or galaxy_operations.premium_item(lead_id,phone10,attrs)));
   assert (select stock=3000 from galaxy_operations.lead_routing(true) where agent_id=seller.id);
   assert (select stock between 1 and 25 from galaxy_operations.lead_routing(true) where agent_id=older.id);
+  -- A normal pack outside the two-day window can still be protected by #613.
+  insert into fixture_month_kept values(older.user_id);
+  insert into galaxy_operations.website_lead_inactivity values(older.user_id,now()-interval '1 minute');
+  assert not galaxy_operations.stock_protected(older.user_id);
+  assert galaxy_operations.reclaim_inactive_website_leads()=0;
+  assert exists(select from lead_bundle_grants where user_id=older.user_id and revoked_at is null);
   begin
     insert into lead_bundle_grants(bundle_id,user_id) values(pack,older.user_id);
     raise exception 'shared live stock';

@@ -1,4 +1,4 @@
--- After #603. The worker owns allocation. Reads and owner switches never fill a pack.
+-- After #603, #607 and #613. The worker owns allocation. Reads and owner switches never fill a pack.
 insert into public.system_settings(key,value) values
   ('stock_floor','3000'),('stock_deal_days','2'),('stock_rotation_days','7')
 on conflict (key) do nothing;
@@ -302,7 +302,8 @@ declare candidate record; pack record; returned integer; retained integer; chang
 begin
   if not pg_try_advisory_xact_lock(hashtextextended('fn_grant_morning_leads',7))
     or not pg_try_advisory_xact_lock(hashtextextended('fn_grant_starter_packs',7)) then return 0; end if;
-  for candidate in select user_id from galaxy_operations.website_lead_inactivity where reclaim_at<=now() order by user_id
+  for candidate in select user_id from galaxy_operations.website_lead_inactivity where reclaim_at<=now()
+    and user_id not in (select k from galaxy_operations.lead_box_kept_users() k) order by user_id
   loop
     begin
       if not pg_try_advisory_xact_lock(hashtextextended(candidate.user_id::text,4831)) then continue; end if;

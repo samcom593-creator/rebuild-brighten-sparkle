@@ -1,4 +1,4 @@
-import { isSamEmail } from "@/lib/samOnly";
+import { isDialerOwner } from "@/lib/samOnly";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -91,7 +91,7 @@ export default function GalaxyDialerEngineHost() {
   const on = view === "line";
   // The office normally chooses its own lines. Honor the owner's explicit Hawaii
   // sequence only while this exact assignment is active and only when a pool empties.
-  const ownerOrder = isAdmin && isSamEmail(user?.email) && data?.ok &&
+  const ownerOrder = isDialerOwner(user?.id, isAdmin) && data?.ok &&
     data.campaigns.join(",") === OWNER_HI_ORDER.join(",") ? OWNER_HI_ORDER : undefined;
   const posOnly = useDialerEngine(s => s.posOnly);
   useQuietLineMover(run, on && !!user && !posOnly ? line : null, !posOnly, ownerOrder);

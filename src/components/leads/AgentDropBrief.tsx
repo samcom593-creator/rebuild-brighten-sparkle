@@ -5,8 +5,9 @@
 // shows every state they take as a chip (tap to add it to this pack or leave it out), the packs last dropped to
 // them (one tap sends the same again) and how many leads they are still holding. Nothing here is typed.
 //
-// The licence file is shown for reference only. It is often out of date, which is why the list of states an
-// agent takes is kept on its own and is the owner's to edit.
+// "Can write" is the licence file plus the states of clients the agent wrote in the last year (Sam, 2026-12-29:
+// licensed sellers only get states they can write). It does not stop a drop; a state outside it shows dashed, and
+// a licensed agent's learned usual states keep only these. The list of states an agent takes is the owner's to edit.
 import { useState } from "react";
 import { Check, Pencil, Plus, RotateCcw, Star, X } from "lucide-react";
 
@@ -143,7 +144,7 @@ export function AgentDropBrief({
             </Button>
           ) : (
             <Button key={code} type="button" size="sm" variant={on ? "default" : "outline"} aria-pressed={on} disabled={disabled}
-              title={`${stateLabel(code)}${usual ? ", a usual state" : ""}${notOnLicence ? ", not on the license file" : ""}`}
+              title={`${stateLabel(code)}${usual ? ", a usual state" : ""}${notOnLicence ? ", not a state they can write" : ""}`}
               className={cn("h-11 rounded-full", notOnLicence && !on && "border-dashed")}
               onClick={() => toggle(code)}>
               {usual && <Star className="mr-1 h-3 w-3 fill-current" aria-hidden="true" />}
@@ -189,8 +190,8 @@ export function AgentDropBrief({
       <p className="text-xs text-muted-foreground">
         <Star className="mr-0.5 inline h-3 w-3 fill-current align-[-1px]" aria-hidden="true" /> Usual states are picked for you.{" "}
         {memory.saved ? "This list is saved." : "This list is learned from your past drops until you save one."}{" "}
-        License file: {memory.licensed.length ? memory.licensed.join(", ") : "none on record"}.
-        {offLicence && " A dashed state is not on the license file."}
+        Can write: {memory.licensed.length ? memory.licensed.join(", ") : "none on record"}.
+        {offLicence && " A dashed state is not on their license or written business."}
       </p>
 
       {!editing && memory.recipes.length > 0 && (

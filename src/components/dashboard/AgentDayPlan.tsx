@@ -85,7 +85,7 @@ export function AgentDayPlan({ waiting, pos, refresh, refreshing }: { waiting: L
           <p role="status" className={targetBeat || firstDealBeat ? "apex-pop mt-3 inline-flex min-h-8 items-center rounded-full border border-red-500/40 bg-red-600/10 px-3 text-[13px] font-bold text-red-800 dark:border-amber-300/40 dark:bg-amber-300/10 dark:text-amber-200" : "sr-only"}>
             {targetBeat ? "Today's premium target is hit." : firstDealBeat ? "First deal of the day is on the board." : ""}
           </p>
-        </div> : <p role="status" className="text-sm text-foreground/90">{feed.isPending ? "Checking today’s goals…" : <>Goals unavailable. <button type="button" className="underline" onClick={() => void feed.refetch()}>Retry goals</button></>}</p>}
+        </div> : <p role="status" className={`text-sm text-foreground/90 ${feed.isPending ? "min-h-24" : ""}`}>{feed.isPending ? "Checking today’s goals…" : <>Goals unavailable. <button type="button" className="underline" onClick={() => void feed.refetch()}>Retry goals</button></>}</p>}
       </div>
     </section>
   );

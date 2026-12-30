@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useBusinessToday } from "@/hooks/useBusinessToday";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { looseSupabase } from "@/lib/looseSupabase";
@@ -10,12 +11,12 @@ import { callStage, stages } from "@/lib/callStages";
 
 const measures = ["calls","reached","quoted","sold"] as const;
 
-export function CallRun({ actor, clock, next, current }: {actor?:string; clock:number; next?:string; current?:string}) {
+export function CallRun({ actor, next, current }: {actor?:string; next?:string; current?:string}) {
   const qc = useQueryClient();
   useEffect(()=>{
     if (actor && current !== undefined) callBookmark(actor,current);
   },[actor,current]);
-  const day = new Date(clock).toLocaleDateString("en-CA",{timeZone:"America/Phoenix"});
+  const day = useBusinessToday();
   const today = useQuery({
     queryKey:["lead-call-today",actor,day], enabled:!!actor,
     queryFn:async () => {

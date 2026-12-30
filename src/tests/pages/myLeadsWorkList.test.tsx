@@ -640,4 +640,37 @@ describe("My Leads work list", () => {
     // celebrate() draws nothing under reduced motion; its chime follows the separate sound toggle.
     expect(fx.celebrated).toEqual(["booked"]);
   });
+  it("windows 3,000 rows and counts the last page before search, policy sort or stage selection", async () => {
+    db.leads = Array.from({length:3000},(_,i)=>lead(i+1,{attrs:{
+      call_stage:i===2999 ? "quoted" : "new", policy_monthly_premium:i+1,
+      policy_carrier:i===2999 ? "Example Life" : "Demo Life",
+    }}));
+    renderPage();
+    await screen.findAllByTestId("lead-row");
+    expect(rowNames()).toHaveLength(25);
+    expect(screen.getByRole("button",{name:"Quoted (1)"})).toBeEnabled();
+    expect(screen.getByRole("button",{name:"Submitted (0)"})).toBeDisabled();
+    expect(screen.getByRole("button",{name:"Callbacks due (0)"})).toBeDisabled();
+    fireEvent.click(screen.getByRole("button",{name:"Next assigned leads page"}));
+    expect(rowNames()[0]).toBe("Lead26");
+    fireEvent.change(screen.getByLabelText("Sort policies"),{target:{value:"premium"}});
+    expect(rowNames()[0]).toBe("Lead3000");
+    fireEvent.click(screen.getByRole("button",{name:"Quoted (1)"}));
+    expect(rowNames()).toEqual(["Lead3000"]);
+    expect(screen.getByRole("button",{name:"Demo Life 0"})).toBeDisabled();
+    fireEvent.click(screen.getByRole("button",{name:"Reset filters"}));
+    fireEvent.change(screen.getByTestId("lead-search"),{target:{value:"Lead3000"}});
+    expect(rowNames()).toEqual(["Lead3000"]);
+  });
+
+  it("opens just the first due phone from the header, and makes the second tap a call",async()=>{
+    db.leads=[lead(1),lead(2,{status:"callback",attrs:{callback_at:"2026-11-26T11:00:00Z"}}),lead(3,{callable_now:false})];
+    renderPage();
+    fireEvent.click(await screen.findByRole("button",{name:/^(Call leads|Resume calls) \(2\)/}));
+    const work=await screen.findByTestId("call-workspace");
+    expect(within(work).getByRole("heading",{level:2})).toHaveTextContent("Lead2");
+    expect(await within(work).findByTestId("work-mode-call-link")).toHaveAttribute("href",expect.stringContaining("6025550103"));
+    expect(db.logged).toHaveLength(0);
+  });
+
 });

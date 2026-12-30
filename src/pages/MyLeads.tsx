@@ -1,5 +1,6 @@
 import { CallNotes } from "@/components/leads/CallNotes";
 import { useCallNotes, useCallSync } from "@/hooks/useCallNotes";
+import { businessDateKey } from "@/lib/businessClock";
 import { callBookmark, callingOrder, withinHours } from "@/lib/callingOrder";
 import { celebrate, prefersReducedMotion } from "@/lib/celebrate";
 import { CallRun, CallContext } from "@/components/leads/CallRun";
@@ -105,9 +106,10 @@ function opensLabel(iso: string | null | undefined): string {
   if (Number.isNaN(d.getTime())) return "tomorrow morning";
   const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
   const today = new Date();
-  const tomorrow = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
-  if (d.toDateString() === today.toDateString()) return `today at ${time}`;
-  if (d.toDateString() === tomorrow.toDateString()) return `tomorrow at ${time}`;
+  const day = (date:Date) => businessDateKey(date.getTime());
+  const tomorrow = new Date(today.getTime()+86400000);
+  if (day(d) === day(today)) return `today at ${time}`;
+  if (day(d) === day(tomorrow)) return `tomorrow at ${time}`;
   return `${d.toLocaleDateString("en-US", { weekday: "long" })} at ${time}`;
 }
 function earliestOpening(list: Array<Pick<MyLead, "callable_at">>): string | null {
@@ -338,17 +340,17 @@ export default function MyLeads() {
   const reveal = useMutation({
     mutationKey: ["my-leads", "reveal"],
     meta: { silent: true },
-    mutationFn: async (item: Pick<MyLead, "item_id" | "granted_at">) => {
+    mutationFn: async (item: Pick<MyLead, "item_id" | "granted_at"> & {startingRun?:boolean}) => {
       const { data, error } = await looseSupabase.rpc<{ phone: string }>("my_lead_reveal_phone", { p_item: item.item_id });
       if (error) throw error;
       if (!data || !phoneHref(data.phone)) throw new Error("Phone unavailable.");
-      return { item: item.item_id, phone: data.phone, grantAt: item.granted_at };
+      return { item: item.item_id, phone: data.phone, grantAt: item.granted_at, startingRun:item.startingRun };
     },
     onSuccess: (result) => {
       setOwedResult(null);
       setRevealed(result);
       setDetailOpen(new Set([result.item]));
-      if (!workBundle) void qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY });
+      if (!workBundle && !result.startingRun) void qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: ["my-lead-detail", result.item] });
       void qc.invalidateQueries({ queryKey: ["my-lead-source-history", result.item] });
       void qc.invalidateQueries({ queryKey: ["my-lead-call-evidence", result.item] });
@@ -676,12 +678,14 @@ export default function MyLeads() {
   const count = choices.view.get;
   const resume = userId && !workBundle ? callBookmark(userId) : "";
   const candidates = useMemo(()=>callingOrder(dialable,clock,resume),[dialable,clock,resume]);
-  const startCalls = (more=false) => {
+  const startCalls = (more=false, outsideFilters=false) => {
     if (!userId || reveal.isPending || set.isPending) return;
-    const remaining = callingOrder(more ? candidates.filter(r=>!completed.has(r.item_id) && !workLeadIds.has(r.item_id)) : candidates,Date.now(),resume);
+    const pool = outsideFilters ? actionable : candidates;
+    const remaining = callingOrder(more ? pool.filter(r=>!completed.has(r.item_id) && !workLeadIds.has(r.item_id)) : pool,Date.now(),resume);
     const batch = remaining.slice(0,25);
     const first = batch[0];
     if (!first) { void q.refetch(); return; }
+    if (outsideFilters) resetFilters();
     if (!more) setCompleted(new Set());
     setBatchStart(more ? completed.size : 0);
     setRunSold(0);
@@ -689,7 +693,7 @@ export default function MyLeads() {
     setWorkBundle("*");
     setActiveId(first.item_id);
     setRevealed(null);
-    reveal.mutate(first);
+    reveal.mutate({item_id:first.item_id,granted_at:first.granted_at,startingRun:true});
   };
   const startAssignedQueue = () => {
     if (!userId) return;
@@ -1090,13 +1094,15 @@ export default function MyLeads() {
           .filter(row=>row.item_id!==saving && !completed.has(row.item_id) && inView(row,"open")
             && withinHours(row,clock) && leadHasPhone(row))
           .sort((a,b)=>(order.get(a.item_id) ?? 0)-(order.get(b.item_id) ?? 0));
-        const waiting = pack.filter((r) => r.status === "new" && !heldReason(r) && !callableNow(r));
+        const waiting = pack.filter((r) => isOpenLead(r.status) && !completed.has(r.item_id) && !heldReason(r) && !callableNow(r));
         const held = pack.filter((r) => !!heldReason(r));
         const cur = queue[0] ?? null;
         const workedN = pack.filter((r) => r.status !== "new").length;
         const worked = batch ? completed.size-batchStart : workedN;
         const soldN = batch ? runSold : pack.filter((r) => r.status === "sold").length;
-        const more = candidates.some(row=>!completed.has(row.item_id) && !workLeadIds.has(row.item_id));
+        const remaining = (row:MyLead) => !completed.has(row.item_id) && !workLeadIds.has(row.item_id);
+        const more = candidates.some(remaining);
+        const other = !more && actionable.some(remaining);
 
         return (
           <div className="fixed inset-0 z-50 !mt-0 flex min-w-0 flex-col bg-background text-foreground" data-testid="call-workspace">
@@ -1114,7 +1120,7 @@ export default function MyLeads() {
             <div className="h-1 w-full bg-muted"><div className="h-1 bg-primary motion-safe:transition-all" style={{ width: `${pack.length ? Math.round((worked / pack.length) * 100) : 0}%` }} /></div>
             <div key={cur?.item_id ?? "complete"} className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pb-32 [&:has(input:focus)]:pb-[35dvh] [&:has(textarea:focus)]:pb-[35dvh]">
               <div className="mx-auto w-full max-w-4xl space-y-2 p-3 pb-8 sm:p-5">
-                <CallRun actor={captureReady ? userId : undefined} clock={clock} next={queue[1]?.item_id} current={cur?.item_id ?? (saving ? undefined : "")}/>
+                <CallRun actor={captureReady ? userId : undefined} next={queue[1]?.item_id} current={cur?.item_id ?? (saving ? undefined : "")}/>
                 {message && <p role="status" className="text-sm">{message}</p>}
                 {set.isPending && !message && <p role="status" className="text-sm text-muted-foreground">{set.isPaused ? "Will save when you are back online" : "Saving result…"}</p>}
                 {cur ? (
@@ -1122,7 +1128,8 @@ export default function MyLeads() {
 
                     <div className="min-w-0 space-y-1 rounded-xl border bg-card px-3 py-2 text-card-foreground">
                       <h2 className="break-words text-2xl font-semibold leading-tight">
-                        {[cur.first_name, cur.last_name].filter(Boolean).join(" ") || "Name not on file"}
+                        {[preview?.item === cur.item_id ? preview.data.first_name || cur.first_name : cur.first_name,
+                          preview?.item === cur.item_id ? preview.data.last_name || cur.last_name : cur.last_name].filter(Boolean).join(" ") || "Name not on file"}
                         <span className="ml-2 inline-flex items-center gap-2">
                               <strong className="rounded-md bg-muted px-2 text-base tabular-nums">Age {cur.age ?? "unknown"}</strong> {cur.state}
                             </span>
@@ -1159,7 +1166,13 @@ export default function MyLeads() {
                       {dialControl(cur, true)}
                       <CallScriptSheet clientFirstName={cur.first_name} veteran={isVeteranLead(cur)} size="sm" className="h-12 px-2" />
                     </div>
-                      <p className="text-sm font-medium">Tap a result to open the next lead</p>
+                          <Input
+                            value={notes[cur.item_id] ?? ""}
+                            onChange={(e) => editNote(cur.item_id,e.target.value)}
+                            placeholder="Add a note with this result" className="h-11 text-base"
+                            maxLength={300}
+                            aria-label="Note"
+                          />
                       {scheduleOutcome(cur.item_id)}
                       <ResultHotkeys count={HOTKEY_RESULTS.length} disabled={!!sale || set.isPending || schedule?.item === cur.item_id}
                         onPick={(index) => logOutcome(cur.item_id, HOTKEY_RESULTS[index].key)} />
@@ -1182,15 +1195,8 @@ export default function MyLeads() {
                         ))}
                       </div>
                       <details className="rounded-xl border">
-                        <summary className="min-h-11 cursor-pointer p-3 text-sm font-medium">Result note, recording and pipeline</summary>
+                        <summary className="min-h-11 cursor-pointer p-3 text-sm font-medium">Recording and pipeline</summary>
                         <div className="space-y-2 p-3">
-                          <Input
-                            value={notes[cur.item_id] ?? ""}
-                            onChange={(e) => editNote(cur.item_id,e.target.value)}
-                            placeholder="Note (saved with your result)"
-                            maxLength={300}
-                            aria-label="Note"
-                          />
                           <div className="flex flex-wrap items-center gap-2">
                             <Button type="button" size="sm" variant={recordingFor === cur.item_id ? "default" : "outline"} onClick={() => setRecordingFor((c) => (c === cur.item_id ? null : cur.item_id))}>
                               <Mic className="mr-1 h-3.5 w-3.5" />{recordingFor === cur.item_id ? "Close recorder" : "Record the call"}
@@ -1224,7 +1230,9 @@ export default function MyLeads() {
                       <>
                         <h2 className="text-xl font-semibold">Run complete</h2>
                         <p className="text-sm text-muted-foreground">{worked} {worked === 1 ? "result" : "results"} saved · {soldN} sold</p>
-                        {more && <Button type="button" className="min-h-12" onClick={()=>startCalls(true)}>Keep calling</Button>}
+                        {(more || other) && <Button type="button" className="min-h-12" onClick={()=>startCalls(true,other)}>
+                          {other ? "Keep calling outside this filter" : "Keep calling"}
+                        </Button>}
                       </>
                     )}
                     <Button type="button" onClick={closeRun}>Back to my leads</Button>

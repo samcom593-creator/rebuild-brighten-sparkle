@@ -225,6 +225,24 @@ describe("coverage review queue", () => {
     expect(state.removeQueued).not.toHaveBeenCalled();
   });
 
+  it("folds reviews that wait on someone else, keeps the viewer's own open, and shows all on request", async () => {
+    const other = (n: number) => ({ ...row, id: `cccccccc-cccc-4ccc-8ccc-${String(n).padStart(12, "0")}`, client_name: `Waiting ${n}`, status: "submitted" as const, deal_id: dealId, payload_current: false });
+    const mine = { ...row, status: "approved" as const, can_resume: true };
+    let reviews: DealCoverageReview[] = [other(1), other(2), mine, other(3)];
+    state.rpc.mockImplementation(async () => ({ data: { ...queue(), reviews }, error: null }));
+    mount();
+    await loaded();
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(screen.queryByText("Nothing here needs you.")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Show 3 waiting on a reviewer or finished" }));
+    expect(screen.getAllByRole("article")).toHaveLength(4);
+    cleanup();
+    reviews = [other(1), other(2), other(3)];
+    mount();
+    expect(await screen.findByText("Nothing here needs you.")).toBeInTheDocument();
+    expect(screen.queryByRole("article")).not.toBeInTheDocument();
+  });
+
   it("refuses a queue response from another account", async () => {
     state.rpc.mockResolvedValue({ data: { ...queue(), viewer_user_id: manager }, error: null });
     mount();

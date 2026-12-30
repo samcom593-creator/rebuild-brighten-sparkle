@@ -12835,6 +12835,20 @@
         "raw": "p_item uuid, p_field text"
       }
     ],
+    "my_lead_stage": [
+      {
+        "all": [
+          "p_item",
+          "p_stage"
+        ],
+        "required": [
+          "p_item",
+          "p_stage"
+        ],
+        "unnamed": false,
+        "raw": "p_item uuid, p_stage text"
+      }
+    ],
     "my_lead_detail": [
       {
         "all": [

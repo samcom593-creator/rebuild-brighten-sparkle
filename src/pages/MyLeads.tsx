@@ -1,3 +1,4 @@
+import { callStage, stages, stageKeys, type CallStage } from "@/lib/callStages";
 import { LeadCapture } from "@/components/leads/LeadCapture";
 import { captureQueue } from "@/lib/leadCapture";
 import { PolicyOrder, comparePolicies, type Order } from "@/components/leads/PolicyOrder";
@@ -280,6 +281,7 @@ export default function MyLeads() {
     (seat.data?.ok === true && seat.data.fresh && Array.isArray(seat.data.campaigns) && !seat.data.campaigns.some(c => c.on)));
   const qc = useQueryClient();
   const q = useQuery({ queryKey: MY_LEADS_QUERY_KEY, queryFn: fetchMine, staleTime: 30_000, refetchOnWindowFocus: true });
+  const [stage,setStage] = useState<CallStage | null>(null);
   const [show, setShow] = useState<Show>("open");
   const [notes, setNotes] = useState<Record<string, string>>({});
   // the one lead whose recorder is open, and per-lead saved recording paths
@@ -488,10 +490,26 @@ export default function MyLeads() {
     />
   );
 
+  const changeStage = useMutation({
+    mutationFn: async ({item, next}: {item:string; next:CallStage}) => {
+      const {data,error} = await looseSupabase.rpc<boolean>("my_lead_stage",{p_item:item,p_stage:next});
+      if (error || data !== true) throw new Error("Stage not confirmed");
+    },
+    onSuccess: () => { void qc.invalidateQueries({queryKey:MY_LEADS_QUERY_KEY}); },
+    onError: () => toast.error("Stage not saved. Check your connection and try again."),
+  });
+
   function capture(lead: MyLead) {
     const unlocked = lead.attrs?.contact_locked === false || (revealed?.item === lead.item_id && revealed.grantAt === lead.granted_at);
     if (!userId || !unlocked || heldReason(lead)) return null;
-    return <LeadCapture key={lead.item_id} item={lead.item_id} actor={userId} />;
+    return <div className="space-y-2">
+      <div role="group" aria-label="Set lead stage" className="flex flex-wrap gap-1">
+        {stageKeys.slice(0,5).map(next => <Button type="button" key={next} size="sm"
+          variant={callStage(lead) === next ? "secondary" : "ghost"} aria-pressed={callStage(lead) === next}
+          disabled={changeStage.isPending} onClick={() => changeStage.mutate({item:lead.item_id,next})}>{stages[next]}</Button>)}
+      </div>
+      <LeadCapture key={lead.item_id} item={lead.item_id} actor={userId} />
+    </div>;
   }
 
   function clientFile(lead: MyLead) {
@@ -567,7 +585,7 @@ export default function MyLeads() {
       && matchesLeadQuery(search, [row.first_name, row.last_name, row.email, row.state, row.bundle_name, source], []);
   });
   const count = (s: Show) => matchingRows.filter((r) => inView(r, s)).length;
-  const matched = matchingRows.filter((r) => inView(r, show));
+  const matched = matchingRows.filter((r) => stage ? callStage(r) === stage : inView(r, show));
   // Callable leads first, so a lead whose hours are closed never sits above one that can be called now.
   const visible = show === "open" || show === "scheduled"
     ? [...matched].sort((a, b) => Number(callableNow(b)) - Number(callableNow(a)) || compareLeadResponse(a, b, clock)) : matched;
@@ -597,7 +615,7 @@ export default function MyLeads() {
     }
     navigate(DIALER_PATH);
   };
-  const pagination = useLeadPagination(visible, JSON.stringify([policyOrder,chargebacks,show, search, stateFilter, bundleFilter, carrierFilter, posOnly, posSourceFilter, posPolicyAge, posDepartedOnly]));
+  const pagination = useLeadPagination(visible, JSON.stringify([stage,policyOrder,chargebacks,show, search, stateFilter, bundleFilter, carrierFilter, posOnly, posSourceFilter, posPolicyAge, posDepartedOnly]));
   const { pageSize, setPage } = pagination;
   const openId = activeId === "" ? null : pagination.items.some((r) => r.item_id === activeId) ? activeId : pagination.items[0]?.item_id ?? null;
   // Result taps can advance across a page boundary. Search/filter/page changes explicitly reset the active row.
@@ -620,8 +638,8 @@ export default function MyLeads() {
   }, [focusLeadId, owedResult, q.isFetching, openId, pagination.page, pagination.items]);
   const states = [...new Set(rows.map((r) => r.state).filter((state): state is string => !!state))].sort();
   const bundles = [...new Map(rows.map((r) => [r.bundle_id, r.bundle_name])).entries()];
-  const filtersActive = !!(policyOrder || chargebacks || search.trim() || stateFilter || bundleFilter || carrierFilter || posOnly || show !== "open");
-  const resetFilters = () => { setChargebacks(false); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter(""); setCarrierFilter(""); setPosOnly(false); setShow("open"); setActiveId(null); };
+  const filtersActive = !!(stage || policyOrder || chargebacks || search.trim() || stateFilter || bundleFilter || carrierFilter || posOnly || show !== "open");
+  const resetFilters = () => { setStage(null); setChargebacks(false); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter(""); setCarrierFilter(""); setPosOnly(false); setShow("open"); setActiveId(null); };
   const owedHint = reveal.isError ? resultOwedHint(reveal.error) : null;
   const owedRow = owedHint ? rows.find(row => row.item_id === owedHint) : undefined;
   const owedMissing = !!owedHint && !owedRow;
@@ -638,7 +656,7 @@ export default function MyLeads() {
     setChargebacks(false); setPolicyOrder(""); setSearch(""); setStateFilter(""); setBundleFilter(""); setCarrierFilter("");
     setSearchParams(params => { const next = new URLSearchParams(params); next.delete("category"); return next; }, { replace: true });
     setPosSourceFilter(""); setPosPolicyAge(""); setPosDepartedOnly(false);
-    setShow("all");
+    setStage(null); setShow("all");
     setActiveId(owedRow.item_id);
     setFocusLeadId(owedRow.item_id);
     setOwedResult({ item: owedRow.item_id, name: owedRow.first_name?.trim() || "this lead" });
@@ -790,10 +808,17 @@ export default function MyLeads() {
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-2" role="group" aria-label="Lead work status">
-                {SHOW.filter((s) => s.key !== "bad" || show === "bad" || count("bad") > 0).map((s) => <Button key={s.key} type="button" className="h-11 rounded-full" variant={show === s.key ? "default" : "outline"}
-                  aria-pressed={show === s.key} data-testid={`show-${s.key}`} onClick={() => { setShow(s.key); setActiveId(null); }}>{s.label} ({count(s.key)})</Button>)}
+                {SHOW.filter((s) => s.key !== "bad" || show === "bad" || count("bad") > 0).map((s) => <Button key={s.key} type="button" className="h-11 rounded-full" variant={!stage && show === s.key ? "default" : "outline"}
+                  aria-pressed={!stage && show === s.key} data-testid={`show-${s.key}`} onClick={() => { setStage(null); setShow(s.key); setActiveId(null); }}>{s.label} ({count(s.key)})</Button>)}
               </div>
               {filtersActive && <Button type="button" variant="ghost" className="h-11" onClick={resetFilters}>Reset filters</Button>}
+            </div>
+            <div role="group" aria-label="Filter by stage" className="flex flex-wrap gap-1">
+              {stageKeys.map(key => <Button key={key} type="button" size="sm" className="h-10 rounded-full"
+                aria-pressed={key === stage} variant={key === stage ? "default" : "outline"}
+                onClick={() => { setStage(key === stage ? null : key); setActiveId(null); }}>
+                {stages[key]} ({matchingRows.filter(row => callStage(row) === key).length})
+              </Button>)}
             </div>
             <p className="text-sm text-muted-foreground" role="status">{visible.length.toLocaleString()} matching lead{visible.length === 1 ? "" : "s"} · {rows.length.toLocaleString()} assigned</p>
           </section>
@@ -853,7 +878,8 @@ export default function MyLeads() {
                               {heldReason(l) || (canDial(l.status) && !hoursOpen ? `Calling hours closed, opens ${opensLabel(l.callable_at)}` : "Phone unavailable")}
                             </span>
                           )}
-                          <span className="text-muted-foreground">{leadStatusLabel(l.status)}{l.status_note ? `: ${l.status_note}` : ""}</span>
+                          <Badge variant="secondary">{stages[callStage(l)]}</Badge>
+                          <span className="text-muted-foreground">{["new","sold","not_interested","bad_number"].includes(l.status) ? "" : leadStatusLabel(l.status)}{l.status_note ? `: ${l.status_note}` : ""}</span>
                           {isOpenLead(l.status) && !heldReason(l) && <span className={cn("text-xs", response.kind === "overdue" ? "font-semibold text-destructive" : "text-muted-foreground")} data-testid="lead-response-state">
                             {response.label}{response.dueAt ? ` · ${new Date(response.dueAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : ""}
                           </span>}

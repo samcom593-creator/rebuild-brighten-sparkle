@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-12-29",
+    label: "Filter assigned leads by stage and move from quote to application without changing the result shortcuts.",
+    commit: "call-mode-stages",
+  },
+  {
+    ts: "2026-12-29",
     label: "Agents can save contact, quote, application and private draft details while calling assigned leads.",
     commit: "call-mode-capture",
   },

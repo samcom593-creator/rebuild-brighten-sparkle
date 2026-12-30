@@ -13,6 +13,11 @@ export interface ShippedItem {
 export const SHIPPED: ShippedItem[] = [
   {
     ts: "2026-12-29",
+    label: "Lead Manager loads the agent list faster and the free leads card checks your own eligibility.",
+    commit: "lead-floor-d5",
+  },
+  {
+    ts: "2026-12-29",
     label: "Both owner logins can open dialer reports and see sales by the Phoenix day they were posted.",
     commit: "lead-floor-d4",
   },

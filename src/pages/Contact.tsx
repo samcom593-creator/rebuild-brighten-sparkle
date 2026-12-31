@@ -9,7 +9,7 @@ export default function Contact() {
 
   return (
     <div className="min-h-screen bg-white dark:bg-[#0A0A0A] px-4 py-16 text-foreground">
-      <div className="mx-auto max-w-4xl space-y-8">
+      <main className="mx-auto max-w-4xl space-y-8">
         <div className="space-y-3 text-center">
           <p className="text-xs font-semibold uppercase tracking-[0.3em] text-primary">Galaxy Financial</p>
           <h1 className="text-4xl font-bold md:text-5xl">Contact Galaxy</h1>
@@ -80,7 +80,7 @@ export default function Contact() {
             </div>
           </div>
         </GlassCard>
-      </div>
+      </main>
     </div>
   );
 }

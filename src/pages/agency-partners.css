@@ -1,6 +1,7 @@
 /* /agency: black ground, Galaxy red brand, green money, no gold, no grey panels. */
 .ap-root {
   --ap-red: hsl(356 92% 60%);
+  --ap-red-fill: hsl(356 88% 46%); /* behind white text; --ap-red is 3.7:1 there, 4.5 is the floor */
   --ap-green: #22e07a;
   --ap-line: rgba(255, 60, 80, 0.35);
   background: #050505;
@@ -20,7 +21,8 @@
 }
 
 .ap-btn {
-  display: inline-block; background: var(--ap-red); color: #fff; font-weight: 800;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--ap-red-fill); color: #fff; font-weight: 800;
   padding: 16px 28px; border-radius: 10px; border: 0; cursor: pointer; text-align: center;
   box-shadow: 0 0 0 0 rgba(255, 60, 80, 0.6);
   animation: ap-pulse 2.2s ease-out infinite;
@@ -77,7 +79,7 @@
 .ap-step { text-align: center; padding: 18px; }
 .ap-step-n {
   display: inline-grid; place-items: center; width: 52px; height: 52px; border-radius: 50%;
-  background: var(--ap-red); font-weight: 900; font-size: 22px;
+  background: var(--ap-red-fill); font-weight: 900; font-size: 22px;
 }
 .ap-step h3 { font-size: 20px; font-weight: 800; margin: 12px 0 6px; }
 .ap-step p { color: rgba(255,255,255,0.78); }
@@ -102,7 +104,7 @@
 .ap-needs button {
   background: #000; color: #fff; border: 1px solid var(--ap-line); border-radius: 999px; padding: 8px 14px; cursor: pointer;
 }
-.ap-needs button.on { background: var(--ap-red); border-color: var(--ap-red); font-weight: 700; }
+.ap-needs button.on { background: var(--ap-red-fill); border-color: var(--ap-red); font-weight: 700; }
 .ap-problem { color: #ff6b5a; margin-top: 14px; font-weight: 700; }
 .ap-submit { width: 100%; margin-top: 20px; font-size: 18px; }
 .ap-fine { font-size: 12px; color: rgba(255,255,255,0.6); margin-top: 12px; line-height: 1.5; }

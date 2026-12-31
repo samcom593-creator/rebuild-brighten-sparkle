@@ -33,6 +33,11 @@ vi.mock("@/lib/chunkRecovery", async (original) => ({
   recoverFromChunkError: vi.fn().mockResolvedValue(true),
 }));
 
+const { insert } = vi.hoisted(() => ({ insert: vi.fn().mockResolvedValue({ error: null }) }));
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: { auth: { getUser: async () => ({ data: { user: null } }) }, from: () => ({ insert }) },
+}));
+
 function Safe({ text = "safe content" }: { text?: string }) {
   return <div>{text}</div>;
 }
@@ -113,7 +118,7 @@ describe("ComponentErrorBoundary — a failing section", () => {
     </ErrorBoundary>
   );
 
-  beforeEach(() => { vi.useFakeTimers(); vi.mocked(recoverFromChunkError).mockClear(); });
+  beforeEach(() => { vi.useFakeTimers(); vi.mocked(recoverFromChunkError).mockClear(); insert.mockClear(); });
   afterEach(() => { vi.useRealTimers(); fail.error = null; });
 
   it("is contained, then offers Retry after two tries", () => {
@@ -141,8 +146,32 @@ describe("ComponentErrorBoundary — a failing section", () => {
     fail.error = new TypeError("Failed to fetch dynamically imported module: https://x.test/assets/MyTasks.js");
     render(page("/a"));
     expect(recoverFromChunkError).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("This page was updated. Reload to open it.")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Loading the latest version");
+    expect(screen.getByRole("button", { name: "Reload now" })).toBeInTheDocument();
+    expect(screen.queryByText(/This page was updated/)).not.toBeInTheDocument();
     expect(screen.getByText("rest of the app")).toBeInTheDocument();
+  });
+
+  it("asks the person to reload when this tab already reloaded and the page still fails", () => {
+    window.sessionStorage.setItem("apex.chunk-recovery.started-at", String(Date.now()));
+    fail.error = new TypeError("Failed to fetch dynamically imported module: https://x.test/assets/MyTasks.js");
+    render(page("/a"));
+    window.sessionStorage.removeItem("apex.chunk-recovery.started-at");
+    expect(screen.getByText("This page was updated. Reload to open it.")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("logs whether the tab fixed itself or left the person stuck", async () => {
+    vi.useRealTimers();
+    fail.error = new TypeError("Failed to fetch dynamically imported module: https://x.test/assets/MyTasks.js");
+    render(page("/a"));
+    await vi.waitFor(() => expect(insert).toHaveBeenCalledTimes(1));
+    expect(insert.mock.calls[0][0].error_message).toMatch(/^\[chunk-recovering\] Failed to fetch/);
+    window.sessionStorage.setItem("apex.chunk-recovery.started-at", String(Date.now()));
+    render(page("/b"));
+    await vi.waitFor(() => expect(insert).toHaveBeenCalledTimes(2));
+    window.sessionStorage.removeItem("apex.chunk-recovery.started-at");
+    expect(insert.mock.calls[1][0].error_message).toMatch(/^\[chunk-crash\] Failed to fetch/);
   });
 
   it("says to finish first while a call or save holds the reload", () => {

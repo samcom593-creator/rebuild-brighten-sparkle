@@ -1,13 +1,14 @@
 import { BookOpen, Headphones, MessageCircleQuestion, Star } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
-import { LICENSED_FIRST_TAPS, ONBOARDING_VIDEO, UNLICENSED_FIRST_TAPS } from "@/lib/onboardingMedia";
+import {
+  CALL_REVIEW_FILM, CLOSER_ROUTINE_FILM, FIELD_GUIDE, GALAXY_DIALER_FILM, LICENSED_FIRST_TAPS, ONBOARDING_VIDEO,
+  PIPELINE_DEALS_FILM, QUOTING_ETHOS_FILM, SCRIPT_MASTERY_FILM, UNLICENSED_FIRST_TAPS,
+} from "@/lib/onboardingMedia";
 
-// Sam 2026-12-09: "redo the resources portion... a bunch of videos they can utilize. Don't
-// worry about how to use the dialer because we're going to switch dialers here soon."
-// Video first, no dialer how-to. Every file here is already hosted; nothing loads until played.
+// Sam 2026-12-09: video first. The dialer lessons were held back until the new dialer was in place; since
+// 2026-12-30 they teach Galaxy Dialer. Every file here is already hosted; nothing loads until played.
 const STORAGE = "https://xrzweoneiieddzxogewk.supabase.co/storage/v1/object/public";
-const FILMS = "/media/agent-training/2026-12-02";
 
 export interface ResourceVideo {
   title: string;
@@ -39,26 +40,22 @@ export const RESOURCE_VIDEO_SECTIONS: { title: string; blurb: string; videos: Re
     ],
   },
   {
-    title: "Team briefings",
-    blurb: "The agency meeting, on demand.",
+    title: "Dial",
+    blurb: "Galaxy Dialer, your first shift and reviewing your calls.",
     videos: [
-      { title: "Agency meeting: December 9", description: "The full Wednesday briefing: where the team stands and what the week is about.", durationLabel: "5:14",
-        src: `${STORAGE}/training-videos/team-briefings/2026-12-09/agency-meeting.mp4`,
-        poster: `${STORAGE}/training-videos/team-briefings/2026-12-09/agency-meeting.jpg` },
+      { ...GALAXY_DIALER_FILM, description: "Check your microphone, pick a lead type, start dialing and save the right result." },
+      { ...FIELD_GUIDE },
+      { ...CALL_REVIEW_FILM, description: "Find your recording, hear one thing to fix and try it again." },
     ],
   },
   {
     title: "Sell",
     blurb: "Script, routine, quoting and getting the deal posted.",
     videos: [
-      { title: "Script Mastery: first seconds to close", description: "The script from the opening line to the close.", durationLabel: "2:38",
-        src: `${FILMS}/script-mastery.mp4`, poster: `${FILMS}/script-mastery.jpg`, captions: "/captions/galaxy-script-mastery.en.vtt" },
-      { title: "Closer Operating System", description: "The daily routine top producers run.", durationLabel: "1:32",
-        src: `${FILMS}/closer-routine.mp4`, poster: `${FILMS}/closer-routine.jpg`, captions: "/captions/galaxy-closer-routine.en.vtt" },
-      { title: "Quoting and applying through Ethos", description: "From quote to a submitted application.", durationLabel: "1:02",
-        src: `${FILMS}/quoting-ethos.mp4?v=20261203`, poster: `${FILMS}/quoting-ethos.jpg?v=20261203`, captions: "/captions/galaxy-quoting-ethos.en.vtt" },
-      { title: "Pipeline: client to posted deal", description: "Add the client, post the deal, get paid.", durationLabel: "1:17",
-        src: `${FILMS}/pipeline-deals.mp4`, poster: `${FILMS}/pipeline-deals.jpg`, captions: "/captions/galaxy-pipeline-deals.en.vtt" },
+      { ...SCRIPT_MASTERY_FILM, description: "The script from the opening line to the close." },
+      { ...CLOSER_ROUTINE_FILM, description: "The daily routine top producers run." },
+      { ...QUOTING_ETHOS_FILM, description: "From quote to a submitted application." },
+      { ...PIPELINE_DEALS_FILM, description: "Add the client and post the deal with the right details." },
     ],
   },
 ];

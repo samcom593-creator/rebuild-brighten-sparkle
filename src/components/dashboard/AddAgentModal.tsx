@@ -228,7 +228,7 @@ export function AddAgentModal({ onAgentAdded, trigger, inviteOnly = false }: Add
       "1. Open your private OneLink and complete your profile, NPN, and contracting intake: " + pathLink,
       "2. Set up or enter your " + BRAND.shortName + " portal: https://galaxyfinancial.org/login",
       "3. Open Slack after accepting the workspace invite sent to your hiring email.",
-      "4. Watch your onboarding video (5 minutes): " + ONBOARDING_VIDEO.pageUrl,
+      "4. Watch your onboarding video: " + ONBOARDING_VIDEO.pageUrl,
       "5. Complete the onboarding training shown in your portal.",
     ];
     const unlicensedSteps = [

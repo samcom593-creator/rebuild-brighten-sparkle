@@ -30,7 +30,7 @@ describe("LicensingProofStep", () => {
     await waitFor(() => expect(rpc).toHaveBeenCalled());
     const items = screen.getAllByRole("listitem");
     expect(items).toHaveLength(3);
-    expect(items[0].textContent).toMatch(/Watch the 5-min licensing video/);
+    expect(items[0].textContent).toMatch(/Watch the licensing video/);
     expect(items[1].textContent).toMatch(/Get the pre-licensing course/);
     expect(items[2].textContent).toMatch(/Upload your receipt/);
     expect(screen.getByTestId("ask-us-first").textContent).toMatch(/Not ready to buy\? Ask us first/);
@@ -47,7 +47,7 @@ describe("LicensingProofStep", () => {
   it("opens the video in a new tab so the upload stays on screen", async () => {
     render(<LicensingProofStep applicationId={APP} videoHref="/get-licensed#licensing-video" />);
     await waitFor(() => expect(rpc).toHaveBeenCalled());
-    const video = screen.getByRole("link", { name: /Watch the 5-min licensing video/i });
+    const video = screen.getByRole("link", { name: /Watch the licensing video/i });
     expect(video.getAttribute("target")).toBe("_blank");
   });
 

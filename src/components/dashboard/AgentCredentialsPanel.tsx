@@ -35,7 +35,7 @@ interface ServiceMeta {
 }
 
 const SERVICES: ServiceMeta[] = [
-  { key: "readymode",   label: "ReadyMode dialer",     hint: "Username + password the agent uses to log into ReadyMode." },
+  { key: "readymode",   label: "Old dialer (closed)",  hint: "Kept for the record. Galaxy Dialer needs no separate login." },
   { key: "xcel",        label: "Xcel pre-licensing",   hint: "Xcel student account if Sam paid for the course." },
   { key: "other",       label: "Other",                hint: "Anything else (Discord recovery, etc.)." },
 ];

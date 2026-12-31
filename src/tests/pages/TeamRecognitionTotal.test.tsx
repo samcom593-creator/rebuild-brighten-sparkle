@@ -140,3 +140,25 @@ it("labels a producer with nobody under them as their own production", async () 
   expect(screen.getByRole("heading", {name:"Your production"})).toBeVisible();
   expect(screen.queryByText(/Galaxy team|Your team/)).toBeNull();
 });
+it("holds the chart's place while the days load, unseen, then swaps in the real chart", async () => {
+  let answer: (v: unknown) => void = () => {};
+  mock.rpc.mockImplementation((name) => name === "galaxy_team_daily"
+    ? new Promise(resolve => { answer = resolve; })
+    : Promise.resolve({data:{amount:12000.16,deals:2},error:null}));
+  mount(true, true);
+  expect(await screen.findByText(TEAM)).toBeVisible();
+  const space = screen.getByTestId("team-chart-space");
+  expect(space).toHaveClass("invisible");
+  expect(space).toHaveAttribute("aria-hidden", "true");
+  expect(space.querySelector(".money-chart__frame")).not.toBeNull();
+  await act(async () => { answer({data:[{day:"2026-12-01",ap:1200,deals:1}],error:null}); });
+  expect(await screen.findByRole("figure", {name:"Team posted premium by day"})).toBeVisible();
+  expect(screen.queryByTestId("team-chart-space")).toBeNull();
+});
+it("does not leave an empty chart space when the days fail to load", async () => {
+  mock.rpc.mockImplementation(async (name) => name === "galaxy_team_daily"
+    ? {data:null,error:{message:"no"}} : {data:{amount:12000.16,deals:2},error:null});
+  mount(true, true);
+  expect(await screen.findByText(/The daily chart could not load/)).toBeVisible();
+  expect(screen.queryByTestId("team-chart-space")).toBeNull();
+});

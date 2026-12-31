@@ -33,7 +33,7 @@ function CallRecord({ call, rawAccess, onCategory, pending, readOnly }: {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-sm font-semibold">{call.outcome || "Call recorded"}</p>
-          <p className="text-xs text-muted-foreground">{callDate(call.happened_at)} · {call.source === "readymode" ? "ReadyMode" : "Saved transcript"}{call.duration_seconds !== null ? ` · ${Math.floor(call.duration_seconds / 60)}m ${Math.floor(call.duration_seconds % 60)}s` : ""}</p>
+          <p className="text-xs text-muted-foreground">{callDate(call.happened_at)} · {call.source === "readymode" ? "Dialer call" : "Saved transcript"}{call.duration_seconds !== null ? ` · ${Math.floor(call.duration_seconds / 60)}m ${Math.floor(call.duration_seconds % 60)}s` : ""}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Label htmlFor={categoryId} className="sr-only">Category for {call.outcome || "recorded call"}</Label>

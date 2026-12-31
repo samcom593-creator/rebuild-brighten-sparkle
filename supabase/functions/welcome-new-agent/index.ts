@@ -152,7 +152,7 @@ const handler = async (req: Request): Promise<Response> => {
       ${isLicensed ? `
       <div class="step" style="border-left-color:#D4AF37;">
         <h3 style="color:#D4AF37;"><span class="step-number" style="background:#D4AF37;color:#111;">2</span> Watch Your Onboarding Video</h3>
-        <p>Five minutes. Where to sign in, when to show up, your first week and where the training lives.</p>
+        <p>Where to sign in, when to show up, your first week and where the training lives.</p>
         <a href="${ONBOARDING_VIDEO_LINK}" class="button" style="background:#D4AF37;color:#111 !important;">Watch The Video →</a>
       </div>
       <div class="step">

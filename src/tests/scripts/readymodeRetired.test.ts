@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -15,6 +15,14 @@ const AGENT_FACING = [
   "src/pages/ResourcesLicensing.tsx",
   "src/pages/CourseCatalog.tsx",
   "src/lib/onboardingMedia.ts",
+  "src/lib/vslMedia.ts",
+  "src/lib/licensingMedia.ts",
+  "src/lib/resourceAnswers.ts",
+  "src/pages/Vsl.tsx",
+  "src/pages/Resources.tsx",
+  "src/pages/CallCenter.tsx",
+  "src/components/training/VideoLibraryTab.tsx",
+  "src/components/dashboard/ProducerWorkspaceCard.tsx",
   "src/components/dashboard/AgentOnboardingStepper.tsx",
   "supabase/functions/send-agent-onboarding-email/index.ts",
   "supabase/functions/welcome-new-agent/index.ts",
@@ -27,6 +35,13 @@ const withoutComments = (source: string) =>
 describe("ReadyMode stays retired for agents", () => {
   it.each(AGENT_FACING)("%s never names ReadyMode", (file) => {
     expect(withoutComments(readFileSync(file, "utf8"))).not.toMatch(/ready ?mode/i);
+  });
+
+  // 2026-12-30: a new hire still believed we used ReadyMode because the recruiting film and two lessons said so.
+  it("no film's spoken words name the old dialer or its screens", () => {
+    for (const file of readdirSync("public/captions").filter((name) => name.endsWith(".vtt"))) {
+      expect(readFileSync(`public/captions/${file}`, "utf8"), file).not.toMatch(/ready ?mode|background dialing|on break\b|move to ready/i);
+    }
   });
 
   it("links to the closed ReadyMode site from owner-only pages at most", () => {

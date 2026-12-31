@@ -44,7 +44,7 @@ describe("ApplicationConfirmationV2 reads the status snapshot from the query res
     renderPage();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Jordan, your application is");
     expect(screen.getAllByText("Book your hire call").length).toBeGreaterThan(0);
-    expect(screen.queryByText(/Watch the 5-min licensing video/)).toBeNull();
+    expect(screen.queryByText(/Watch the licensing video/)).toBeNull();
     await screen.findByRole("button", { name: "Try portal access again" });
   });
 
@@ -52,13 +52,13 @@ describe("ApplicationConfirmationV2 reads the status snapshot from the query res
     status.isLoading = true;
     renderPage();
     expect(screen.getByRole("status").textContent).toContain("Loading your next step");
-    expect(screen.queryByText(/Watch the 5-min licensing video/)).toBeNull();
+    expect(screen.queryByText(/Watch the licensing video/)).toBeNull();
   });
 
   it("the unlicensed video step identifies the applicant by application id and opens in a new tab", async () => {
     status.data = { first_name: "Jordan", license_status: "unlicensed" };
     renderPage();
-    const cta = screen.getByRole("link", { name: /Watch the 5-min licensing video/ });
+    const cta = screen.getByRole("link", { name: /Watch the licensing video/ });
     expect(cta.getAttribute("target")).toBe("_blank");
     expect(cta.getAttribute("href")).toBe("/get-licensed?applicationId=app-test-1#licensing-video");
     await act(async () => { await invoke.mock.results[0].value; });
@@ -75,7 +75,7 @@ describe("ApplicationConfirmationV2 reads the status snapshot from the query res
     status.isError = true;
     renderPage();
     expect(screen.getByRole("alert")).toHaveTextContent("couldn't confirm your saved next step");
-    expect(screen.queryByText(/Watch the 5-min licensing video/)).toBeNull();
+    expect(screen.queryByText(/Watch the licensing video/)).toBeNull();
     expect(screen.queryByText("Application received.")).toBeNull();
     expect(invoke).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Try application status again" }));
@@ -86,7 +86,7 @@ describe("ApplicationConfirmationV2 reads the status snapshot from the query res
     renderPage({ applicationId: null });
     expect(screen.getByRole("link", { name: "Open the application" })).toHaveAttribute("href", "/apply");
     expect(screen.queryByRole("button", { name: "Try application status again" })).toBeNull();
-    expect(screen.queryByText(/Watch the 5-min licensing video/)).toBeNull();
+    expect(screen.queryByText(/Watch the licensing video/)).toBeNull();
     expect(invoke).not.toHaveBeenCalled();
   });
 
@@ -94,7 +94,7 @@ describe("ApplicationConfirmationV2 reads the status snapshot from the query res
     status.data = { first_name: "Jordan", license_status: "licensed" };
     renderPage({ forceLicenseStatus: "unlicensed" });
     expect(screen.getAllByText("Book your hire call").length).toBeGreaterThan(0);
-    expect(screen.queryByText(/Watch the 5-min licensing video/)).toBeNull();
+    expect(screen.queryByText(/Watch the licensing video/)).toBeNull();
     await screen.findByRole("button", { name: "Try portal access again" });
   });
 

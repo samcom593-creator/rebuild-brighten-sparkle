@@ -96,7 +96,7 @@ export function ProducerWorkspaceCard({ agentId }: { agentId?: string | null }) 
         ) : (
           <p className="mt-2 text-sm text-muted-foreground">Required calls are unavailable because provider sale dispositions are not linked to posted policies. {d.activity.completed_today} completed provider calls are recorded today.</p>
         )}
-        <p className="mt-2 text-xs text-muted-foreground">Last {d.activity.sample_days} completed days: {d.activity.sample_calls} ReadyMode calls, {d.activity.sample_sold_calls} sale dispositions. Recorded sale-disposition rate: {pace.saleDispositionRate === null ? "unavailable" : `${pace.saleDispositionRate}%`}. This measures recorded call outcomes, not policy conversion or placement.</p>
+        <p className="mt-2 text-xs text-muted-foreground">Last {d.activity.sample_days} completed days: {d.activity.sample_calls} dialer calls, {d.activity.sample_sold_calls} sale dispositions. Recorded sale-disposition rate: {pace.saleDispositionRate === null ? "unavailable" : `${pace.saleDispositionRate}%`}. This measures recorded call outcomes, not policy conversion or placement.</p>
         <p className="mt-1 text-xs text-muted-foreground">The policy-size estimate uses {d.activity.sample_policies} posted policies from that period. Dial taps, manual notes and sale dispositions do not add production.</p>
         <Button asChild className="mt-3"><Link to="/dashboard/agent-pipeline">Work my clients</Link></Button>
       </div>

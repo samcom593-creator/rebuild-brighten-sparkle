@@ -196,7 +196,7 @@ function buildPhases(data: GuideData): Phase[] {
       label: "Watch your onboarding video",
       detail: call.booked
         ? when ? `Your onboarding call is booked for ${when}.` : "Your onboarding call is booked."
-        : "Five minutes: where to sign in, when to show up, your first week and where the training lives.",
+        : "Where to sign in, when to show up, your first week and where the training lives.",
       href: ONBOARDING_VIDEO.path, cta: "Watch now",
       done: call.booked || hasWatchedOnboardingVideo(),
     });

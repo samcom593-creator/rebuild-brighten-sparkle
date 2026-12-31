@@ -288,7 +288,7 @@ export default function SoldCalls() {
       <PageHeader
         eyebrow="My Business"
         title="Sold Calls"
-        subtitle="Every ReadyMode sale and every caller who balked."
+        subtitle="Every sale on the dialer and every caller who balked."
         accent="amber"
       />
 
@@ -550,7 +550,7 @@ function SoldCallCard({ row, extra, secret, secretLoading, secretFailed = false,
         <div className="mt-3 space-y-2 text-sm text-muted-foreground">
           <p>
             {row.packet_status === "no_recording"
-              ? "ReadyMode has no recording for this sale, so there is no packet. Call the client to collect the application details."
+              ? "The dialer has no recording for this sale, so there is no packet. Call the client to collect the application details."
               : row.packet_status === "short_call"
                 ? `This call lasted ${mmss(row.duration_seconds ?? row.rec_seconds) || "a few seconds"}, too short to hold an application, so no packet can be built from it.`
                 : "The recording is pulled and the sale packet is being written. It shows here when it is done."}

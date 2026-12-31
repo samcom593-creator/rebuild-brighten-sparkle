@@ -244,7 +244,7 @@ describe("Easy Resells", () => {
     fireEvent.click(screen.getByRole("button", { name: "How the order works" }));
     const legend = screen.getByText(/The people with the most evidence come first/).parentElement as HTMLElement;
     expect(legend).toHaveTextContent("Gave SSN and bank on a call: 40");
-    expect(legend).toHaveTextContent("Sold on a ReadyMode call: 30");
+    expect(legend).toHaveTextContent("Sold on a dialer call: 30");
     // Every kind the list can hold, in tier order (easy_resells() tiers 1-7).
     expect(legend).toHaveTextContent(
       "Equal scores keep the usual order: ready to finish, bought but never booked, lapsing, dropped, Vantage clients, agent left, warm calls",

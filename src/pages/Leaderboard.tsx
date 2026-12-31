@@ -1,5 +1,5 @@
 import { TeamRecognitionTotal } from "@/components/leaderboard/TeamRecognitionTotal";
-import { OwnerReportedPendingDeals } from "@/components/leaderboard/OwnerReportedPendingDeals";
+import { OwnerReportedPendingDeals, useOwnerReportedPendingDeals } from "@/components/leaderboard/OwnerReportedPendingDeals";
 import { ProductionMilestone } from "@/components/dashboard/ProductionMilestone";
 /**
  * Leaderboard (/dashboard/leaderboard, OVERHAUL-leaderboards 2026-10-29).
@@ -84,6 +84,9 @@ import {
 import "@/styles/growth-leaderboard.css";
 
 type BoardKind = "sales" | "agency" | RecruitingKind;
+
+/** While a board loads it keeps a screen of room, so the referral card under it starts below the fold and is not seen jumping. */
+const loadingRoom = (query: { isPending: boolean }) => (query.isPending ? "min-h-screen" : undefined);
 
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -327,6 +330,7 @@ function SalesBoard({ window, customRange, when }: { window: BoardWindow; custom
   const [pendingKey, setPendingKey] = useState<string | null>(null);
   const { todayKey } = query;
   const board = query.data ?? null;
+  useOwnerReportedPendingDeals(query.range?.start, query.range?.end, !board);
 
   useProductionRealtime(() => {
     void query.refetch();
@@ -350,7 +354,7 @@ function SalesBoard({ window, customRange, when }: { window: BoardWindow; custom
   };
 
   return (
-    <QueryState {...describeQuery(query)} label="the leaderboard" onRetry={() => void query.refetch()} asOf={query.dataUpdatedAt}>
+    <QueryState {...describeQuery(query)} label="the leaderboard" className={loadingRoom(query)} onRetry={() => void query.refetch()} asOf={query.dataUpdatedAt}>
       {board ? <SalesBoardBody board={board} window={window} when={when} todayKey={todayKey} pendingKey={pendingKey} onCheer={onCheer} /> : null}
     </QueryState>
   );
@@ -485,6 +489,7 @@ function AgencyGrowthBoardView({ window, when, customInstants }: { window: Board
     <QueryState
       {...describeQuery({ ...query, isEmpty: query.data ? query.data.length === 0 : undefined })}
       label="the agency growth board"
+      className={loadingRoom(query)}
       onRetry={() => void query.refetch()}
       asOf={query.dataUpdatedAt}
       title={`No agency growth recorded ${when}`}
@@ -530,6 +535,7 @@ function RecruitingBoardView({ kind, window, when, customInstants }: { kind: Rec
     <QueryState
       {...describeQuery({ ...query, isEmpty: query.data ? query.data.rows.length === 0 : undefined })}
       label={kind === "referrals" ? "the recruiting referral board" : "the reps board"}
+      className={loadingRoom(query)}
       onRetry={() => void query.refetch()}
       asOf={query.dataUpdatedAt}
       title={kind === "referrals" ? `No recruiting referrals applied ${when}` : `No recruits ${when}`}

@@ -159,7 +159,7 @@ export function DialerLeadsList() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Every number the dialer has called, one row each, from the full ReadyMode call log. Tap a number to call it; do not call numbers are never linked.
+        Every number the dialer has called, one row each, from the full call log. Tap a number to call it; do not call numbers are never linked.
       </p>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Which dialer leads to show">
         {SEGMENTS.map((s) => (

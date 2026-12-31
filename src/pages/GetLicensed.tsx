@@ -319,7 +319,6 @@ export default function GetLicensed() {
               </div>
               <div className="mb-3 flex flex-wrap gap-2">
                 <Badge variant="outline" className="border-primary/35 text-primary">Watch first</Badge>
-                <Badge variant="outline" className="border-border/50 text-muted-foreground">2026 process</Badge>
                 <Badge variant="outline" className="border-border/50 text-muted-foreground">
                   <Clock className="mr-1 h-3 w-3" />
                   {LICENSING_VIDEO.durationLabel}

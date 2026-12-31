@@ -1,5 +1,5 @@
 {
   "ts": "2026-12-31",
-  "label": "The Privacy and Terms pages show the day their wording last changed, and job listings show the day they were first posted.",
+  "label": "The Privacy and Terms pages show the day their wording last changed.",
   "commit": "real-page-dates"
 }

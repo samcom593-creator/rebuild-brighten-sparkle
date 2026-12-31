@@ -83,6 +83,20 @@ export function stopText(reason: string | null | undefined): string {
   }
 }
 
+/**
+ * A seat stopped for a day with no sale stays off after the next sale while this week's dues are open: the seat rule
+ * then holds it as unpaid but keeps the old reason. streak 0 = no dialing day since the last sale, so they sold.
+ */
+export function soldButUnpaid(d: { off_reason?: string | null; streak?: number; free_reason?: string | null; paid?: DuesPaid }): boolean {
+  return d.off_reason === "no_sale_yesterday" && d.streak === 0 && !d.free_reason
+    && (d.paid === "none" || d.paid === "claimed" || d.paid === "rejected");
+}
+
+/** Why this agent's seat is off, in one or two sentences. */
+export function seatOffText(d: MyDialerDues): string {
+  return soldButUnpaid(d) ? "Your sale counted. It comes back on when Sam confirms this week's payment." : stopText(d.off_reason);
+}
+
 /** Cash App link with the amount filled in, or null while no $cashtag is set. */
 export function cashAppLink(tag: string | null | undefined, cents: number | undefined): string | null {
   const clean = (tag ?? "").trim().replace(/^\$/, "");
@@ -109,6 +123,7 @@ export const needsPayment = (d: MyDialerDues) => !d.free_reason && (d.paid === "
 
 /** Owner's one-line read of a seat's dues. */
 export function ownerDuesText(s: OwnerDuesSeat): { text: string; tone: "live" | "off" | "flag" } {
+  if (!s.on && soldButUnpaid(s)) return { text: `Off: sold since, ${s.paid === "claimed" ? "says paid, verify to turn on" : "dues not paid"}`, tone: "flag" };
   if (!s.on && s.off_reason) return { text: `Off: ${stopText(s.off_reason).replace("your", "their")}`, tone: "flag" };
   if (s.free_reason === "permanent") return { text: "Permanent seat", tone: "live" };
   if (s.free_reason === "new") return { text: `Free to ${plainDate(s.free_until)} · ${s.streak} dialing ${s.streak === 1 ? "day" : "days"} since a sale`, tone: "live" };

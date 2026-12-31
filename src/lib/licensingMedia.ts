@@ -9,7 +9,7 @@ const TRAINING_MEDIA_BASE =
 export const LICENSING_VIDEO = {
   title: "How to Get Your Life Insurance License",
   description:
-    "The complete 2026 process: state requirements, pre-licensing, exam, fingerprints, application, and license verification.",
+    "The complete process: state requirements, pre-licensing, exam, fingerprints, application, and license verification.",
   src: `${TRAINING_MEDIA_BASE}/how-to-get-your-life-insurance-license.mp4`,
   backupSrc: "/media/agent-training/2026-12-03/licensing-roadmap.mp4",
   captions: "/captions/licensing-roadmap.en.vtt",

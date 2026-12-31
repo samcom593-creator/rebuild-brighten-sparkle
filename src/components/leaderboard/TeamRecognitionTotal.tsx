@@ -60,6 +60,8 @@ export function TeamRecognitionTotal({ start, end, privateView = false, breakdow
   });
   useProductionRealtime(() => { if (user) { void query.refetch(); if (board) void daily.refetch(); } });
   const points = daily.data ? teamChartPoints(daily.data, chartWindow) : [];
+  // While the days load, an unseen chart of the same dates holds the chart's place, so nothing under it jumps.
+  const waitingPoints = board && daily.isPending ? teamChartPoints([], chartWindow) : [];
   const words = recognitionWords(query.data?.scope);
   const title = words.title;
   if (board) {
@@ -77,6 +79,7 @@ export function TeamRecognitionTotal({ start, end, privateView = false, breakdow
           <span className="flex flex-wrap items-center justify-end gap-2">
             {privateView && <span className="money-chip">Private view · only you see this</span>}
             {best && best.bar > 0 && <span className="money-chip money-chip--gold">Best {best.label} · {shortMoney(best.bar)}</span>}
+            {waitingPoints.length > 1 && <span className="money-chip invisible" aria-hidden>Best {waitingPoints[0].label} · $10.0k</span>}
           </span>
         </div>
         <div className="money-board__hero">
@@ -92,6 +95,9 @@ export function TeamRecognitionTotal({ start, end, privateView = false, breakdow
           ? <p className="money-panel__empty">The daily chart could not load. <button type="button" className="font-bold underline" onClick={() => void daily.refetch()}>Retry</button></p>
           : points.length > 1 && <GoldTrendChart points={points} format={shortMoney} barLabel={words.bars} lineLabel={points.length > 62 ? "4-week average" : "7-day average"}
               up={recent >= earlier} ariaLabel={words.chart} />}
+        {waitingPoints.length > 1 && <div className="invisible" aria-hidden data-testid="team-chart-space">
+          <GoldTrendChart points={waitingPoints} format={() => "$10.0k"} barLabel={words.bars} lineLabel={waitingPoints.length > 62 ? "4-week average" : "7-day average"} ariaLabel="" />
+        </div>}
         {aside}
         {onToggle && <div className="mt-3 flex flex-wrap gap-2">
           <Button type="button" size="sm" variant="outline" aria-pressed={breakdownOpen} onClick={onToggle}>{breakdownOpen ? "Hide breakdown" : "Show breakdown"}</Button>

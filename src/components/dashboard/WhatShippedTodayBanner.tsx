@@ -3,36 +3,18 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Sparkles, ChevronDown, ChevronUp, CheckCircle2, Rocket, Loader2 } from "lucide-react";
 import type { ShippedItem } from "@/data/shipped-data";
 
-// intentionally-orphan: maintained SHIPPED receipts surface — scripts/check-metric-truth.mjs
-// reads its `const SHIPPED_TOTAL` ratchet (enforces it equals the shipped-data entry count),
-// so this file is kept live-tooled. It was unmounted from /dashboard in edc2fc5f ("retire
-// duplicate panels, mirror Agent Cloud"); re-mount it here (lazy) to show the banner again.
+// intentionally-orphan: maintained receipts panel, unmounted from /dashboard in edc2fc5f.
+// Vite counts both sources at build time. The prose still loads only on expansion.
+const SHIPPED_TOTAL = __SHIPPED_TOTAL__;
 
-/**
- * WhatShippedTodayBanner — pinned to the top of /dashboard so Sam sees
- * explicit proof of what changed.
- *
- * 2026-07-25: the SHIPPED array had grown to 261 entries / 722 KB of prose,
- * which made this component the single largest chunk on the site (710 KB) and
- * rendered every entry on load with a staggered animation — the last item was
- * delayed i*0.03 = 7.8s. On a dashboard that is supposed to feel instant.
- * The data now lives in ./shipped-data and is dynamically imported only when
- * the panel is opened, so the dashboard ships none of it.
- */
-
-// Counted at split time from shipped-data.ts. Kept as a plain number so the
-// header can render without pulling in the payload — importing the array to
-// call .length would undo the 710 KB chunk split this file exists to preserve.
-const SHIPPED_TOTAL = 842;
-
-/* Retain the #607 patch context for its squash. Remove this historical
-   block when the automatic count lands with #608.
-// check-metric-truth.mjs now recounts shipped-data.ts at commit time and fails
-// if this number disagrees. Do not hand-bump it past the real count again;
+/* Compatibility for queued branches that bump the old number. Their bumps
+   must merge without affecting the count. Remove this block once they land.
+   Legacy patch context (obsolete):
 // the guard prints the value to use.
 const SHIPPED_TOTAL = 841;
 
 */
+
 // Newest entries render first; the rest stay behind an explicit action so a
 // long history can never slow the first paint again.
 const INITIAL_VISIBLE = 15;
@@ -120,7 +102,7 @@ export function WhatShippedTodayBanner() {
                 <ul className="space-y-2">
                   {visible.map((item, i) => (
                     <motion.li
-                      key={item.commit ?? `${item.ts}-${i}`}
+                      key={JSON.stringify([item.commit, item.ts, item.label])}
                       initial={{ opacity: 0, x: -6 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: Math.min(i * 0.03, MAX_STAGGER_S) }}

@@ -6,12 +6,12 @@ import { formatMoney } from "@/lib/leaderboardBoard";
 
 type PendingPost = { post_id: string; producer_name: string; reported_ap: number; reported_on: string };
 
-/** Published owner reports are intentionally separate from ranks, totals and pay. */
-export function OwnerReportedPendingDeals({ start, end }: { start: string; end: string }) {
+/** The page calls this beside the board read (enabled until the board draws), so the block is there from the first draw. */
+export function useOwnerReportedPendingDeals(start: string | undefined, end: string | undefined, enabled = true) {
   const { user } = useAuth();
-  const query = useQuery({
+  return useQuery({
     queryKey: ["leaderboard", "owner-reported-pending", user?.id, start, end],
-    enabled: !!user?.id,
+    enabled: enabled && !!user?.id && !!start && !!end,
     staleTime: 15_000,
     refetchInterval: 30_000,
     queryFn: async (): Promise<PendingPost[]> => {
@@ -26,6 +26,11 @@ export function OwnerReportedPendingDeals({ start, end }: { start: string; end: 
       });
     },
   });
+}
+
+/** Published owner reports are intentionally separate from ranks, totals and pay. */
+export function OwnerReportedPendingDeals({ start, end }: { start: string; end: string }) {
+  const query = useOwnerReportedPendingDeals(start, end);
   if (!query.data?.length) return null;
   return (
     <section aria-label="Owner-reported pending deals" className="rounded-xl border border-tone-gold/35 bg-card px-4 py-3">

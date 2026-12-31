@@ -34,6 +34,26 @@ create index fixture_states on mat_lead_pool(source,tier,upper(btrim(state)),lea
 \ir ../../supabase/migrations/20261230114501_producer_stock.sql
 \ir ../../supabase/migrations/20261230114501_producer_stock.sql
 
+-- Same statement trigger as production. The test book has distinct phones
+-- so neither the held-phone list nor the DNC filter can hide a regression.
+alter table client_leads add column phone_e164 text, add column policy_number text,
+  add column first_name text, add column last_name text;
+create index fixture_source_phone on client_leads(phone_digits);
+create table policy_repost_holds(phone10 text,policy_key text,dob date,name_key text);
+create view policy_repost_entries as select * from policy_repost_holds;
+create function public.repost_policy_key(text) returns text immutable language sql as
+  $$select nullif(lower(regexp_replace($1,'[^A-Za-z0-9]','','g')),'')$$;
+create function public.consumer_phone10(text) returns text immutable language sql as
+  $$select right($1,10)$$;
+create function public.fn_carrier_name_key(text) returns text immutable language sql as
+  $$select nullif(lower(btrim($1)),'')$$;
+\ir ../../supabase/migrations/20261204030500_lead_assignment_policy_guard.sql
+create trigger fixture_refill_guard after insert on lead_bundle_items
+  referencing new table as new_items for each statement execute function public.guard_lead_book_assignment();
+
+\ir ../../supabase/migrations/20261231011501_skip_protected_refill_candidates.sql
+\ir ../../supabase/migrations/20261231011501_skip_protected_refill_candidates.sql
+
 -- Keep prior cases out of the scheduler and give the fixtures a clean pool.
 update agents set is_inactive=true;
 update mat_lead_pool set dnc=true;
@@ -210,4 +230,93 @@ begin
   assert galaxy_operations.stock_tick()=500;
   assert (select count(*)=400 from lead_bundle_items where bundle_id=pack and state='TX');
   assert (select count(*)=400 from lead_bundle_items where bundle_id=pack and state='DC');
+end $$;
+
+-- One protected policy, one protected person and one phone-linked identity.
+-- A clean seller must still get all 500, including the next available numbers.
+do $$
+declare
+  seller agents;
+  pack uuid;
+  n integer;
+  policy_id uuid:=gen_random_uuid();
+  person_id uuid:=gen_random_uuid();
+begin
+  update agents set is_inactive=true;
+  update mat_lead_pool set dnc=true;
+  insert into agents(display_name) values('Protected refill') returning * into seller;
+  insert into auth.users values(seller.user_id,now());
+  insert into deals(agent_id) values(seller.id);
+  insert into policy_repost_holds values
+    ('6205559901',public.repost_policy_key('QA-101042'),null,null),
+    ('6205559902',null,date '1960-06-08',public.fn_carrier_name_key('Fixture Example')),
+    ('6205559903',public.repost_policy_key('QA-303046'),null,null);
+  insert into client_leads(id,phone_digits,policy_number,dob) values
+    (policy_id,'6205550001','QA101042',null),
+    (person_id,'6205550002',null,date '1960-06-08'),
+    (gen_random_uuid(),'6205550003','QA303046',null);
+  insert into mat_lead_pool(phone10,state,lead_id,first_name,last_name,lead_age_days,flags)
+    select (6205550000+k)::text,'WI',case k when 1 then policy_id when 2 then person_id end,
+           'Fixture','Example',k,case k when 4 then '{"policy_number":"QA101042"}'::jsonb
+             when 5 then '{"replaced_phone10":"6205550003"}'::jsonb else '{}'::jsonb end
+    from generate_series(1,505) k;
+  n:=galaxy_operations.stock_tick();
+  assert n=500,format('one held identity stopped the refill: %s delivered',n);
+  select bundle_id into strict pack from galaxy_operations.stock_control
+    where agent_id=seller.id and not blocked and added=500;
+  assert (select count(*)=500 and min(phone10)='6205550006' and max(phone10)='6205550505'
+          from lead_bundle_items where bundle_id=pack);
+  assert not exists(select from lead_bundle_items where phone10 between '6205550001' and '6205550005');
+end $$;
+
+-- The licensed morning blend inserts directly, before the ordinary top-off.
+-- Leave only one safe lead. The earlier fixture_live_protection trigger also
+-- rejects a number that neither the snapshot nor the identity lookup knows.
+create or replace function galaxy_operations.refill_book_protections()
+returns table(held text[],released text[],sold uuid[],book_snapshot pg_snapshot)
+language sql as $$select '{}'::text[],'{}'::text[],'{}'::uuid[],pg_current_snapshot()$$;
+do $$
+declare seller agents; n int;
+begin
+  insert into agents(display_name) values('Morning refill') returning * into seller;
+  insert into auth.users values(seller.user_id,now());
+  update mat_lead_pool set dnc=false,state='WI' where phone10='5550007400';
+  insert into mat_lead_pool(phone10,state,lead_age_days) values('6205550600','WI',6);
+  select leads_added into strict n from public.fn_grant_morning_leads(false,1,seller.id);
+  assert n=1;
+  assert exists(select from lead_bundle_items i join lead_bundle_grants g using(bundle_id)
+    where g.user_id=seller.user_id and i.phone10='6205550600' and i.attrs @> '{"morning_batch":true}');
+  assert not exists(select from lead_bundle_items where phone10='5550007400'
+    or phone10 between '6205550001' and '6205550005');
+  assert not has_function_privilege('authenticated',
+    'galaxy_operations.insert_refill_batch(uuid,jsonb[],boolean,boolean)','execute');
+  assert not has_function_privilege('anon',
+    'galaxy_operations.insert_refill_batch(uuid,jsonb[],boolean,boolean)','execute');
+end $$;
+
+-- With a one-lead deficit the first two pages can both be protected.
+-- Continue to a third candidate, and don't turn a refusal into a seller hold.
+do $$
+declare seller agents; pack uuid; n integer;
+begin
+  select * into strict seller from agents where display_name='Protected refill';
+  select bundle_id into strict pack from galaxy_operations.stock_control where agent_id=seller.id;
+  insert into mat_lead_pool(phone10,state,lead_age_days) values('6205550700','WI',7);
+  n:=galaxy_operations.fill_standard_pack(pack,seller.user_id,1);
+  assert n=1;
+  assert exists(select from lead_bundle_items where bundle_id=pack and phone10='6205550700');
+end $$;
+
+-- Fail closed for other 23514 errors. Only the assignment guard's exact
+-- protected-client refusal is recoverable.
+alter table lead_bundle_items add constraint fixture_other_check check (phone10 <> '6205550999') not valid;
+do $$
+declare violated text;
+begin
+  perform galaxy_operations.insert_refill_batch(gen_random_uuid(),
+    array['{"source":"marketing","phone10":"6205550999"}'::jsonb],false);
+  raise exception 'Unrelated check violation was suppressed';
+exception when check_violation then
+  get stacked diagnostics violated=constraint_name;
+  assert violated='fixture_other_check';
 end $$;

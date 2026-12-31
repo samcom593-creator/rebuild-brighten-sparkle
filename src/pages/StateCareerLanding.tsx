@@ -62,15 +62,18 @@ export const STATES: StateConfig[] = [
 // single-source that killed the "across 10 states" meta-description drift.
 export const TOP_PRODUCER_EARNINGS = "$120K+";
 
+/** The day these ten openings first went on the site. */
+const JOBS_FIRST_POSTED = "2026-05-29";
+
 const VALID_BY_SLUG = Object.fromEntries(STATES.map((s) => [s.slug, s]));
 
 export default function StateCareerLanding() {
   const { state: slug } = useParams<{ state: string }>();
   const cfg = slug ? VALID_BY_SLUG[slug.toLowerCase()] : undefined;
 
-  // Posting date pinned to today's UTC midnight so the snippet is stable
-  // across SSR/CSR renders but still refreshes daily (Google revisits
-  // JobPosting often — stale validThrough kills the rich result).
+  // The closing date moves forward daily because these roles stay open (a
+  // passed validThrough delists the job). The posting date never moves: Google
+  // wants the original date, and it read "posted today" every day until now.
   //
   // These hooks — and the useEffect below — MUST run before the invalid-slug
   // early return. They used to sit after it, so a render with an unknown slug
@@ -79,7 +82,6 @@ export default function StateCareerLanding() {
   // state to an unknown one flips the hook count on a mounted component and
   // throws #310 ("Rendered more hooks than during the previous render") on a
   // public SEO landing page. Hooks run unconditionally or not at all.
-  const today = useMemo(() => businessDateKey(), []);
   const validThrough = useMemo(() => shiftDateKey(businessDateKey(), 60), []);
 
 
@@ -133,7 +135,7 @@ export default function StateCareerLanding() {
   }, [cfg?.name, cfg?.slug]);
 
   // Every hook above this line runs on every render. Only now is it safe to
-  // bail out — see the note on `today` for why this cannot move back up.
+  // bail out — see the note on `validThrough` for why this cannot move back up.
   if (!slug || !cfg) {
     return <Navigate to="/" replace />;
   }
@@ -149,7 +151,7 @@ export default function StateCareerLanding() {
     "@type": "JobPosting",
     title: `Life Insurance Agent — Remote in ${cfg.name}`,
     description: `Galaxy Financial is hiring licensed and unlicensed Life Insurance Agents to work remotely from ${cfg.name}. We provide A-rated carrier appointments, lead supply, dialer, CRM, training, and a clear path from licensing to a producing book. 1099 contractor, commission only — earnings are variable. Top first-year producers have written ${TOP_PRODUCER_EARNINGS} in commissions.`,
-    datePosted: today,
+    datePosted: JOBS_FIRST_POSTED,
     validThrough,
     employmentType: "CONTRACTOR",
     hiringOrganization: {

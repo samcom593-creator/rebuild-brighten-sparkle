@@ -19,7 +19,7 @@ const corsHeaders = {
 type EmailType = "4hour" | "24hour" | "48hour";
 
 const EMAIL_SUBJECTS: Record<EmailType, string> = {
-  "4hour": "Most agents finish by now – let's get you caught up!",
+  "4hour": "Your training course is waiting for you",
   "24hour": "You're almost there – finish your training today",
   "48hour": "⚠️ URGENT: Complete your course to get started",
 };
@@ -32,7 +32,7 @@ const getEmailHtml = (agentName: string, type: EmailType, percentComplete: numbe
       <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
         <h1 style="color: #1a1a1a; margin-bottom: 20px;">Hey ${firstName}! 👋</h1>
         <p style="color: #333; font-size: 16px; line-height: 1.6;">
-          Just a quick heads up – most of our new agents finish their training course within the first few hours.
+          Quick reminder: your training course isn't finished yet.
         </p>
         <p style="color: #333; font-size: 16px; line-height: 1.6;">
           You're at <strong>${percentComplete}%</strong> right now. Let's push through and get you ready to start selling!

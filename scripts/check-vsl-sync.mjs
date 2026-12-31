@@ -65,7 +65,7 @@ export function vslSyncProblems({ hero, vsl, media, licensingMedia, index }) {
   }
 
   const markup = index.replace(/<!--[\s\S]*?-->/g, "");
-  if (/<link\b[^>]*(?:galaxy-vsl-poster|how-to-get-your-life-insurance-license-poster)/i.test(markup)) {
+  if (/<link\b[^>]*(?:galaxy-vsl-poster|how-to-get-your-life-insurance-license-poster|licensing-roadmap\.jpg)/i.test(markup)) {
     problems.push("Poster preload must be route-scoped to /vsl, not a static link on every page.");
   }
   const preload = [...markup.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map(match => match[1]).find(source => source.includes(posterUrl) || source.includes(licensingPosterUrl));

@@ -52,7 +52,7 @@ export function recruitingVslForTrack(track: PublicRecruitingTrack | null) {
     return {
       video: LICENSING_VIDEO,
       schema: LICENSING_VSL_SCHEMA,
-      analyticsId: "licensing-2026-12-03",
+      analyticsId: "licensing-2026-12-31",
       label: "Licensing walkthrough",
     } as const;
   }

@@ -17,7 +17,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (fn: string, args?: unknown) => {
       db.rpcArgs.push({ fn, args });
-      if (fn === "my_lead_bundles") {
+      if (fn === "my_lead_list") {
         return Promise.resolve({
           data: [{
             item_id: "item-1", bundle_id: "b-1", bundle_name: "Starter pack · Nevin · Nov 12", bundle_note: null,

@@ -31,10 +31,7 @@ echo "[pre-push] re-checking counting invariants against the rebased tree…"
 if ! npm run --silent check:metric-truth; then
   echo ""
   echo "[pre-push] BLOCKED: a counting invariant broke between commit and push."
-  echo "[pre-push] This almost always means another worker landed a commit that"
-  echo "[pre-push] touched the same hand-maintained constant, and your identical"
-  echo "[pre-push] change was dropped as a no-op during the rebase."
-  echo "[pre-push] Fix the number, amend or add a commit, then push again."
+  echo "[pre-push] Check the reported sources. Shipped totals are computed automatically."
   exit 1
 fi
 

@@ -273,6 +273,9 @@ function rpc<T>(name: string, args: Record<string, unknown>): Promise<{ data: T 
 }
 
 interface InitialDealClient {
+  leadItem?: string;
+  contactEmail?: string;
+  state?: string;
   id?: string;
   firstName: string;
   lastName: string;
@@ -285,6 +288,7 @@ interface InitialDealClient {
 // nothing is typed twice. Carrier arrives as a NAME because the CRM stores
 // text; it is resolved against the live carriers list once that loads.
 export interface InitialDealDetails {
+  draftDay?: string;
   carrierName?: string | null;
   product?: string | null;
   policyNumber?: string | null;
@@ -371,7 +375,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
   // and post that client's details while marking this one resold. Plain Post a Deal keeps the
   // shared slot it always had.
   const clientSlot = initialClient
-    ? `${initialClient.firstName} ${initialClient.lastName}`.toLowerCase().replace(/[^a-z0-9]/g, "") || (initialClient.phone ?? "").replace(/\D/g, "")
+    ? initialClient.leadItem || `${initialClient.firstName} ${initialClient.lastName}`.toLowerCase().replace(/[^a-z0-9]/g, "") || (initialClient.phone ?? "").replace(/\D/g, "")
     : "";
   const storageKey = user?.id ? `apex.native-deal-draft.${user.id}${clientSlot ? `.client.${clientSlot}` : ""}` : "";
 
@@ -1135,6 +1139,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         clientPhone: current.clientPhone || initialClient?.phone || "",
         clientDob: current.clientDob || initialClient?.dob || "",
         product: current.product || initialDeal?.product || "",
+        draftDay: current.draftDay || initialDeal?.draftDay || "",
         policyNumber: current.policyNumber || initialDeal?.policyNumber || "",
         modalPremium: current.modalPremium || money(initialDeal?.monthlyPremium),
         premiumMode: current.modalPremium || !money(initialDeal?.monthlyPremium) ? current.premiumMode : "monthly",
@@ -1142,7 +1147,7 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
         effectiveDate: current.effectiveDate || initialDeal?.effectiveDate || "",
         leadSource: current.leadSource || (LEAD_TYPES.some((t) => t.label === initialDeal?.leadSource) ? initialDeal?.leadSource ?? "" : ""),
       }));
-      if (initialDeal?.effectiveDate) setDetailsOpen(true);
+      if (initialDeal?.effectiveDate || initialDeal?.draftDay) setDetailsOpen(true);
     }
     setOpen(next);
     if (!next) resetAfterClose();
@@ -1386,6 +1391,13 @@ export function SubmitDealDialog({ trigger, initialClient, initialDeal, title, d
                     <Field label="Last name" id="deal-last-name" value={form.clientLastName} onChange={(value) => update("clientLastName", value)} autoComplete="family-name" />
                     <Field label="Phone number" id="deal-phone" value={form.clientPhone} onChange={(value) => update("clientPhone", value)} type="tel" autoComplete="tel" placeholder="(XXX) XXX-XXXX" />
                     <Field label="Date of birth" id="deal-dob" value={form.clientDob} onChange={(value) => update("clientDob", value)} type="date" hint={birthDateHint(form.clientDob, today)} />
+                    {/* Contact email is separate from the optional POS replacement sender. */}
+                    {initialClient?.contactEmail && !linkedClient && <label className="text-sm">Contact email
+                      <Input type="email" value={initialClient.contactEmail} readOnly autoComplete="off" />
+                    </label>}
+                    {initialClient?.state && !linkedClient && <label className="text-sm">Client state
+                      <Input value={initialClient.state} readOnly />
+                    </label>}
                   </div>
                 </Section>
 

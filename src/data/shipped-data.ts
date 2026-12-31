@@ -1,3 +1,5 @@
+import { insertShippedFiles } from "../../shared/shipped-order.mjs";
+
 // Split out of WhatShippedTodayBanner.tsx (2026-07-25).
 // This array was 722 KB of prose and made the banner the single largest
 // chunk on the site (710 KB), loaded on every dashboard visit. It now lives
@@ -11,6 +13,86 @@ export interface ShippedItem {
 }
 
 export const SHIPPED: ShippedItem[] = [
+  {
+    ts: "2026-12-30",
+    label: "My Leads can refill your calling list automatically while you work.",
+    commit: "producer-stock",
+  },
+  {
+    ts: "2026-12-30",
+    label: "Find the last lead in a large pack and keep calling without downloading the list after every result.",
+    commit: "my-leads-e4",
+  },
+  {
+    ts: "2026-12-30",
+    label: "Start a call run in two taps, pick up where you left off and keep unsent results on this device.",
+    commit: "my-leads-e3",
+  },
+  {
+    ts: "2026-12-30",
+    label: "See how many leads match each type, carrier, pack, stage and callback filter.",
+    commit: "my-leads-e2",
+  },
+  {
+    ts: "2026-12-30",
+    label: "Search and sort the whole lead list while your phone draws 25 cards at a time.",
+    commit: "my-leads-e1",
+  },
+  {
+    ts: "2026-12-29",
+    label: "Call capture checks cover saving, reconnecting, masked numbers, stages and the sale handoff.",
+    commit: "call-mode-checks",
+  },
+  {
+    ts: "2026-12-29",
+    label: "See local time, policy context, daily progress and the next assigned lead as a result saves.",
+    commit: "call-mode-run",
+  },
+  {
+    ts: "2026-12-29",
+    label: "Sold opens Post a Deal with the client, quote and draft day already filled in.",
+    commit: "call-mode-sold",
+  },
+  {
+    ts: "2026-12-29",
+    label: "Filter assigned leads by stage and move from quote to application without changing the result shortcuts.",
+    commit: "call-mode-stages",
+  },
+  {
+    ts: "2026-12-29",
+    label: "Agents can save contact, quote, application and private draft details while calling assigned leads.",
+    commit: "call-mode-capture",
+  },
+  {
+    ts: "2026-12-29",
+    label: "The dialer keeps closed lines readable and stops a start when no calls are ready.",
+    commit: "lead-floor-d6",
+  },
+  {
+    ts: "2026-12-29",
+    label: "Lead Manager loads the agent list faster and the free leads card checks your own eligibility.",
+    commit: "lead-floor-d5",
+  },
+  {
+    ts: "2026-12-29",
+    label: "Both owner logins can open dialer reports and see sales by the Phoenix day they were posted.",
+    commit: "lead-floor-d4",
+  },
+  {
+    ts: "2026-12-29",
+    label: "Private policy reviews put due calls first and leave out numbers on hold.",
+    commit: "lead-floor-d3",
+  },
+  {
+    ts: "2026-12-29",
+    label: "See which lead types are ready to call, recheck availability or open My Leads from the dialer.",
+    commit: "lead-floor-d2",
+  },
+  {
+    ts: "2026-12-29",
+    label: "When a lead needs a result, the reminder keeps client details out of error reports.",
+    commit: "lead-floor-d1",
+  },
   {
     ts: "2026-12-30",
     label: "Sellers over $3,000 ALP for the month keep every lead in their box.",
@@ -335,12 +417,6 @@ export const SHIPPED: ShippedItem[] = [
     detail:
       "MP-LEAD-COUNTS-SLIM. Measured first: lead_pool_counts('dialer', default filters) 8.17s idle (250,787 candidate rows; the 20261126040000 no-history path merge-joined through the uncorrelated (source, phone10) index, 245k random heap touches, temp spill 1,104 pages at work_mem 3500kB); function_errors 57014 x2 for Sam at 16:58-16:59Z; edge log lead_pool_counts 500 x2 (origin 8,150-8,170ms). Migration 20261126172941: lead_pool_counts SET statement_timeout 30s + work_mem 64MB (function-level timeout proven honoured on the API path with a throwaway 5s-sleep function under anon's 3s limit -> HTTP 200, then dropped) + idx_rmd_imported_at (v_readymode_ingest_health p50 5.8s, one 8s timeout). Migration 20261126173149: mat_lead_pool_slim (rid, source, phone10, state, age, tier, lead_age_days, under_9mo, flag_true_dnc, current_client, needs_review, replaced_phone10; ordered by (source, phone10); unique rid for CONCURRENTLY; grants off anon+authenticated). Migration 20261126173341: lead_pool_preview_candidates' no-history branch reads the slim copy with DNC / resale / live-pack still live; refresh_lead_pool_snapshot refreshes it right after mat_lead_pool. Equivalence proven on the marketing pool before the swap: 195,361 phones / 192,348 ready / 1,502 DNC / 337 client / 1,239 in packs on both paths. Then the other half surfaced only because the first was measured: the 25-lead sample (lead_pool_candidates_for_phones) filtered with `(p_phone10 is null or phone10 = any(p_phone10))`, an OR no index can serve, so a 25-phone lookup walked all 250k dialer rows through the candidate view (4.9s for 25 rows; the same view with a literal array: 29ms). Split into two UNION ALL branches (index probe / one-time-filtered full scan), output unchanged. All four applied via MCP apply_migration (files named by the recorded versions). ReadyMode: readymode_sync_log ok every 5 min (456 pulled, 0 new); Studio com.samjames.apex.readymode-calllog StartInterval 600 (17:31Z: pulled 456, 2026-11-26 0 calls); readymode_dialer_calls last import 2026-11-25 22:54Z.",
     commit: "mp-lead-counts-slim",
-  },
-  {
-    ts: "2026-11-25",
-    label: "Carrier policy changes and chargebacks now queue Slack alerts with the policy number, routed to the agent's verified Slack identity or manager operations.",
-    detail: "First-seen policies are excluded. Customer names never enter the payload. Pending to active is labeled active / issued, not commission paid. Fresh carrier transitions await the harvester permission fix.",
-    commit: "policy-status-slack",
   },
   {
     ts: "today",
@@ -4770,3 +4846,8 @@ export const SHIPPED: ShippedItem[] = [
     commit: "0fdde41d",
   },
 ];
+
+// New entries go in shipped/ (see its README). Leave the literal above
+// available for queued changes and the archive detail retirement script.
+const files = import.meta.glob<ShippedItem>("./shipped/*.json", { eager: true, import: "default" });
+insertShippedFiles(SHIPPED, Object.values(files));

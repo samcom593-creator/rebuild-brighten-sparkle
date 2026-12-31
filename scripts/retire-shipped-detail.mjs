@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // PL-WIB-SHIPPED-DATA-BUDGET (2026-10-11) — the remedy check-metric-truth names.
 //
-// shipped-data.ts ships as its own lazy chunk and only grows: every wave
-// prepends an entry, and nothing ever retires one. check-metric-truth caps it
+// shipped-data.ts and sibling shipped/*.json ship in one lazy chunk.
+// Both sources share a single newest-N window. check-metric-truth caps it
 // at 1.2 MB and tells you to "drop the `detail` prose from the oldest entries
 // (keep `label`)". This is that action as one command, so it is not a hand edit
-// across a 3,000-line file that other workers are prepending to.
+// across the archive and individual files.
 //
 //   node scripts/retire-shipped-detail.mjs src/data/shipped-data.ts <keep-newest-N>          # dry run
 //   node scripts/retire-shipped-detail.mjs src/data/shipped-data.ts <keep-newest-N> --write
@@ -18,7 +18,8 @@
 // proves: same entry count; every label, ts and commit byte-identical; the
 // newest N details untouched; no detail left at index >= N. Any mismatch
 // throws and nothing is written.
-import ts from "typescript";
+import { parseArchive, readShippedFiles } from "./lib/shipped.mjs";
+import { insertShippedFiles } from "../shared/shipped-order.mjs";
 import { readFileSync, writeFileSync } from "node:fs";
 
 const [file, keepArg, mode] = process.argv.slice(2);
@@ -28,33 +29,16 @@ if (!file || !Number.isInteger(KEEP) || KEEP < 0 || (mode && mode !== "--write")
   process.exit(2);
 }
 
-function parse(text) {
-  const sf = ts.createSourceFile("shipped-data.ts", text, ts.ScriptTarget.Latest, true);
-  let arr;
-  ts.forEachChild(sf, (n) => {
-    if (ts.isVariableStatement(n))
-      for (const d of n.declarationList.declarations)
-        if (d.name.getText(sf) === "SHIPPED") arr = d.initializer;
-  });
-  if (!arr || !ts.isArrayLiteralExpression(arr)) throw new Error("SHIPPED array not found");
-  return arr.elements.map((e, i) => {
-    if (!ts.isObjectLiteralExpression(e)) throw new Error(`entry ${i} is not an object literal`);
-    const o = {};
-    for (const p of e.properties) {
-      if (!ts.isPropertyAssignment(p) || !ts.isStringLiteralLike(p.initializer))
-        throw new Error(`entry ${i}: unexpected property ${p.getText(sf).slice(0, 80)}`);
-      o[p.name.getText(sf)] = { text: p.initializer.text, node: p, sf };
-    }
-    return o;
-  });
-}
-
 const src = readFileSync(file, "utf8");
-const before = parse(src);
+const before = parseArchive(src);
+const files = readShippedFiles(file);
+const ordered = before.map(entry => ({ ts: entry.ts.text, entry }));
+insertShippedFiles(ordered, files.map(f => f.item));
+const kept = new Set(ordered.slice(0, KEEP).map(row => row.entry ?? row));
 const cuts = [];
 let allowCommentsDropped = 0;
 before.forEach((o, i) => {
-  if (i < KEEP || !o.detail) return;
+  if (kept.has(o) || !o.detail) return;
   const p = o.detail.node;
   const start = p.getFullStart(); // includes the leading newline + indentation
   let end = p.getEnd();
@@ -73,7 +57,7 @@ before.forEach((o, i) => {
 let out = src;
 for (const [s, e] of cuts.sort((a, b) => b[0] - a[0])) out = out.slice(0, s) + out.slice(e);
 
-const after = parse(out);
+const after = parseArchive(out);
 if (after.length !== before.length) throw new Error("entry count changed");
 let detailsKept = 0;
 let detailsDropped = 0;
@@ -83,7 +67,7 @@ before.forEach((b, i) => {
     if (b[k]?.text !== a[k]?.text) throw new Error(`entry ${i}: ${k} changed`);
   const unknown = Object.keys(a).filter((k) => !["label", "ts", "commit", "detail"].includes(k));
   if (unknown.length) throw new Error(`entry ${i}: unknown keys ${unknown.join(",")}`);
-  if (i < KEEP) {
+  if (kept.has(b)) {
     if (b.detail?.text !== a.detail?.text) throw new Error(`entry ${i}: detail changed`);
     if (a.detail) detailsKept++;
   } else {
@@ -92,14 +76,40 @@ before.forEach((b, i) => {
   }
 });
 
+// Validate every change before writing any file, including JSON details
+// that fall outside the same newest-N window as the archive.
+const edits = [];
+let bytesBefore = Buffer.byteLength(src);
+let bytesAfter = Buffer.byteLength(out);
+for (const { path, source, item } of files) {
+  bytesBefore += Buffer.byteLength(source);
+  let next = source;
+  if (item.detail !== undefined) {
+    if (kept.has(item)) detailsKept++;
+    else {
+      const { detail, ...rest } = item;
+      next = JSON.stringify(rest, null, 2) + "\n";
+      const check = JSON.parse(next);
+      if ("detail" in check || ["ts", "label", "commit"].some(key => check[key] !== item[key]))
+        throw new Error(`${path}: entry changed`);
+      edits.push([path, next]);
+      detailsDropped++;
+    }
+  }
+  bytesAfter += Buffer.byteLength(next);
+}
+if (mode === "--write") {
+  if (out !== src) writeFileSync(file, out);
+  for (const [path, text] of edits) writeFileSync(path, text);
+}
+
 console.log(JSON.stringify({
-  entries: after.length,
+  entries: ordered.length,
   keepNewest: KEEP,
   detailsKept,
   detailsDropped,
   allowCommentsDropped,
-  bytesBefore: Buffer.byteLength(src),
-  bytesAfter: Buffer.byteLength(out),
+  bytesBefore,
+  bytesAfter,
   wrote: mode === "--write",
 }));
-if (mode === "--write") writeFileSync(file, out);

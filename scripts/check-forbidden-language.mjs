@@ -163,7 +163,8 @@ function walk(dir, acc = []) {
     if (SKIP_DIRS.has(entry.name)) continue;
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) walk(full, acc);
-    else if (TEXT_EXTS.has(path.extname(entry.name))) acc.push(full);
+    else if (TEXT_EXTS.has(path.extname(entry.name)) ||
+      (dir === path.join(repoRoot, "src/data/shipped") && entry.name.endsWith(".json"))) acc.push(full);
   }
   return acc;
 }
@@ -176,10 +177,15 @@ for (const file of files) {
   const rel = path.relative(repoRoot, file);
   if (SKIP_FILES.has(rel)) continue;
   const content = fs.readFileSync(file, "utf8");
-  const lines = content.split("\n");
+  // Scan decoded JSON so escaped punctuation and words cannot bypass copy checks.
+  const shipped = rel.startsWith("src/data/shipped/") && rel.endsWith(".json");
+  const lines = shipped ? Object.values(JSON.parse(content)).map(String) : content.split("\n");
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    if (SKIP_LINE_REGEX.some((rx) => rx.test(line))) continue;
+    if (!shipped && SKIP_LINE_REGEX.some((rx) => rx.test(line))) continue;
+    if (shipped && line.includes("\u2014")) {
+      violations.push({ file: rel, line: i + 1, term: "em dash", reason: "Use plain punctuation", snippet: line.slice(0, 140) });
+    }
     const lower = line.toLowerCase();
     for (const [term, reason] of FORBIDDEN) {
       if (lower.includes(term.toLowerCase())) {

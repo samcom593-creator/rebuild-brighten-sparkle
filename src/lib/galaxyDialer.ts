@@ -874,6 +874,7 @@ export function profileNotes(p: LeadProfile | null | undefined): { when: string;
  * is posted or the agent says it was not a sale, because the dialer moves on to the next person the moment Sold saves.
  */
 export type SoldLead = {
+  captured?: import("@/lib/capturedDeal").DealSeed;
   /** Same person, same key: the phone's 10 digits, or the dialer's lead id when there is no phone. */
   key: string;
   firstName: string;

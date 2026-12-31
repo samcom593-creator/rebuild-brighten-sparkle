@@ -91,5 +91,5 @@ Sam: "the website overall is moving slow." Measure first: Lighthouse on the slow
 
 - One area per PR, in the order above. Commit messages `OVERHAUL-<n>: <what changed and why>`. Stage explicit paths only; never `git add -A`.
 - Merge only on green CI. After every merge, **confirm Vercel made a production deployment for the merge commit and that `apex-financial.org` serves a new `/assets/index-*.js`**. On 2026-10-28 one merge produced no deployment while CI stayed green. Then check `error_logs` for new crashes.
-- Add one entry per PR to `src/data/shipped-data.ts` and bump `SHIPPED_TOTAL`.
+- Add one JSON file per PR following `src/data/shipped/README.md`. The count is automatic.
 - Report to Sam in plain short paragraphs he can read on a phone: what changed, what he will see, anything not done and why.

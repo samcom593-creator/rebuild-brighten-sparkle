@@ -122,8 +122,8 @@ verified claim; nothing in the repository records a competitor comparison.
 - Video: "Why Producers Build With APEX", 5m46s, uploaded 2026-09-02, served from Supabase storage with its
   poster (JSON-LD in index.html). The Apply page carries its own income claims (src/pages/Apply.tsx); this
   record does not verify them and future work must not extend them.
-- The shipped log src/data/shipped-data.ts records what shipped and why, in Sam's words, with `SHIPPED_TOTAL`
-  guarded by check:metric-truth. Audits live under docs/audits/.
+- The shipped log combines `src/data/shipped/` with the archive in `src/data/shipped-data.ts`.
+  `check:metric-truth` verifies the automatic count. Audits live under docs/audits/.
 - Absent, so never to be invented: customer logos, press, case studies, pricing, benchmarks, agent counts.
 
 ## Product Principles

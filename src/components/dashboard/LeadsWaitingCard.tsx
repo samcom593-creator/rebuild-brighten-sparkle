@@ -12,7 +12,8 @@ import { ArrowRight, PhoneCall } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { GlassCard } from "@/components/ui/glass-card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { MY_LEADS_QUERY_KEY, fetchMyLeads, leadsWaitingSummary, assignedPosSource } from "@/lib/myLeads";
+import { MY_LEADS_QUERY_KEY } from "@/lib/myLeads";
+import { fetchLeadWaitingCounts } from "@/lib/leadWaitingCounts";
 import { useLeadAccess } from "@/hooks/useLeadAccess";
 
 const leads = (n: number) => `${n} lead${n === 1 ? "" : "s"}`;
@@ -25,7 +26,8 @@ const planPlaceholder = <Skeleton data-testid="day-plan-loading" className="h-[2
 
 export function LeadsWaitingCard({ withPlan = false }: { withPlan?: boolean }) {
   const access = useLeadAccess();
-  const q = useQuery({ queryKey: MY_LEADS_QUERY_KEY, queryFn: () => fetchMyLeads(), staleTime: 30_000,
+  const q = useQuery({ queryKey: [...MY_LEADS_QUERY_KEY, "waiting"], queryFn: fetchLeadWaitingCounts, staleTime: 30_000,
+    refetchInterval: 60_000,
     refetchOnWindowFocus: true, enabled: !access.isError && access.data?.allowed === true });
   if (access.isPending) return withPlan ? planPlaceholder : null;
   if (access.isError) return <p role="status" className="rounded-lg border border-border/60 px-4 py-3 text-sm text-muted-foreground">
@@ -43,14 +45,10 @@ export function LeadsWaitingCard({ withPlan = false }: { withPlan?: boolean }) {
       </p>
     );
   }
-  // Require an explicit open window before recommending calls on the plan.
-  const rows = withPlan ? (q.data ?? []).map(r => r.callable_now == null ? { ...r, callable_now: false } : r) : q.data ?? [];
-  // Re-evaluate due times on the existing access refresh without adding another timer.
-  const now = Math.max(Date.now(), access.dataUpdatedAt || 0);
-  const w = leadsWaitingSummary(rows, now);
   if (q.isPending) return withPlan ? planPlaceholder : null;
+  const w = q.data;
   if (!withPlan && w.open === 0) return null;
-  const posWaiting = leadsWaitingSummary(rows.filter(row => assignedPosSource(row) !== null), now).toCall;
+  const { posWaiting } = w;
 
   if (withPlan) return <AgentDayPlan waiting={w} pos={posWaiting} refreshing={q.isFetching}
     refresh={() => void q.refetch()} />;

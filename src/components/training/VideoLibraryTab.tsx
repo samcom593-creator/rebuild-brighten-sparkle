@@ -5,6 +5,7 @@ import {
   CALL_REVIEW_FILM, CLOSER_ROUTINE_FILM, FIELD_GUIDE, GALAXY_DIALER_FILM, LICENSED_FIRST_TAPS, ONBOARDING_VIDEO,
   PIPELINE_DEALS_FILM, QUOTING_ETHOS_FILM, SCRIPT_MASTERY_FILM, UNLICENSED_FIRST_TAPS,
 } from "@/lib/onboardingMedia";
+import { LICENSING_VIDEO } from "@/lib/licensingMedia";
 
 // Sam 2026-12-09: video first. The dialer lessons were held back until the new dialer was in place; since
 // 2026-12-30 they teach Galaxy Dialer. Every file here is already hosted; nothing loads until played.
@@ -34,9 +35,7 @@ export const RESOURCE_VIDEO_SECTIONS: { title: string; blurb: string; videos: Re
       { title: ONBOARDING_VIDEO.title, description: ONBOARDING_VIDEO.description, durationLabel: ONBOARDING_VIDEO.durationLabel, src: ONBOARDING_VIDEO.src, poster: ONBOARDING_VIDEO.poster, captions: ONBOARDING_VIDEO.captions },
       { ...LICENSED_FIRST_TAPS, description: "Licensed and just hired: the first five things to tap on the site." },
       { ...UNLICENSED_FIRST_TAPS, description: "Not licensed yet: the first five things to tap on the site." },
-      { title: "How to get your life insurance license", description: "The steps from sign-up to a license number.", durationLabel: "1:54",
-        src: `${STORAGE}/training-videos/licensing/2026-12-03/how-to-get-your-life-insurance-license.mp4`,
-        poster: `${STORAGE}/training-videos/licensing/2026-12-03/how-to-get-your-life-insurance-license-poster.jpg` },
+      { ...LICENSING_VIDEO, description: "The steps from checking your state's rules to a license number." },
     ],
   },
   {

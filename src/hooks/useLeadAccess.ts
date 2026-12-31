@@ -19,6 +19,12 @@ async function readLeadAccess(): Promise<LeadAccessStatus> {
   return data;
 }
 
+/** Asks for clearance while the page is still loading. The gate reuses this answer and still decides what opens. */
+export async function warmLeadAccess(userId: string): Promise<void> {
+  const { queryClient } = await import("@/shared/api/queryClient");
+  await queryClient.prefetchQuery({ queryKey: leadAccessKey(userId), queryFn: readLeadAccess, staleTime: 30_000, retry: 1 });
+}
+
 /** Admission comes from the server; browser events only ask it to check again. */
 export function useLeadAccess(enabled = true) {
   const { user } = useAuth();
@@ -29,7 +35,8 @@ export function useLeadAccess(enabled = true) {
     queryFn: readLeadAccess,
     enabled: enabled && Boolean(userId),
     staleTime: 30_000,
-    refetchOnMount: "always",
+    // Every opening asks again, except seconds after warmLeadAccess already did.
+    refetchOnMount: (current) => Date.now() - current.state.dataUpdatedAt < 10_000 ? false : "always",
     refetchOnWindowFocus: true,
     // An owner pause has to reach a tab that is already open, not only the next visit.
     refetchInterval: 60_000,

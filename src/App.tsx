@@ -427,12 +427,17 @@ function DialerLineHost() {
  * Pages agents open directly all day. Their code starts loading as soon as the session is known, instead of
  * after the shell, the role check and the access gate have each finished. This loads code only, never client data.
  */
-const EARLY_PAGE_CODE: Record<string, () => Promise<unknown>> = {
+const EARLY_PAGE_CODE: Record<string, (userId: string) => Promise<unknown>> = {
   "/dashboard": loadDashboard,
   "/dashboard/production": loadMyDeals,
   "/dashboard/dialer": () => import("./pages/GalaxyDialer"),
-  "/dashboard/my-leads": () =>
-    Promise.all([import("./components/leads/LeadAccessGate"), import("./pages/MyLeads")]),
+  "/dashboard/my-leads": (userId) =>
+    Promise.all([
+      import("./components/leads/LeadAccessGate"),
+      import("./pages/MyLeads"),
+      // Clearance only. The lead list itself still waits for the gate.
+      import("./hooks/useLeadAccess").then(m => m.warmLeadAccess(userId)),
+    ]),
 };
 
 function QueryShell() {
@@ -444,7 +449,7 @@ function QueryShell() {
     // Fetch the requested workspace alongside its providers. Its route still controls access.
     // empty-catch-allow:dashboard-prefetch — route rendering handles any chunk failure.
     loadAuthenticatedShell().catch(() => {});
-    if (user) loadPageCode().catch(() => {}); // empty-catch-allow:dashboard-prefetch
+    if (user) loadPageCode(user.id).catch(() => {}); // empty-catch-allow:dashboard-prefetch
   }, [loadPageCode, user]);
   return (
     <LazyQueryRoot>

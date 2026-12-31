@@ -172,6 +172,6 @@ describe("early page code", () => {
   });
 
   it("waits for a signed-in user before fetching a private page's code", () => {
-    expect(app).toMatch(/if \(user\) loadPageCode\(\)/);
+    expect(app).toMatch(/if \(user\) loadPageCode\(user\.id\)/);
   });
 });

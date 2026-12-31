@@ -107,11 +107,11 @@ describe("focused public video page", () => {
       contentUrl: LICENSING_VIDEO.src,
       thumbnailUrl: LICENSING_VIDEO.poster,
       duration: "PT1M54S",
-      uploadDate: "2026-12-03",
+      uploadDate: "2026-12-31",
       embedUrl: "https://galaxyfinancial.org/vsl?track=licensing-roadmap",
     });
     fireEvent.play(video);
-    expect(track).toHaveBeenCalledWith("hero_vsl_play", { video: "licensing-2026-12-03", position: "vsl" });
+    expect(track).toHaveBeenCalledWith("hero_vsl_play", { video: "licensing-2026-12-31", position: "vsl" });
   });
 
   it("replaces the media element when the audience changes on the mounted route", () => {

@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { readShippedFiles, shippedTotal } from "./lib/shipped.mjs";
 import { createRequire } from "node:module";
 
 // ESM module: esbuild is CJS, so reach it through createRequire.
@@ -193,64 +194,36 @@ function agentLinkVaultOverviewSourceParity() {
 }
 agentLinkVaultOverviewSourceParity();
 
-// wave-vault-source-parity 2026-08-07 — the banner that reports shipped work
-// was itself reporting a stale number. WhatShippedTodayBanner renders
-// "{SHIPPED_TOTAL} platform changes live" from a hand-maintained constant,
-// deliberately NOT from SHIPPED.length (importing the array would undo the
-// 710 KB chunk split). It had drifted to 273 against 293 real entries. The
-// constant has to stay hardcoded, so it gets recounted here instead.
+// Verify the build-time count against the two sources independently. Keep
+// the original syntax check: a splice during a rebase can corrupt a row
+// without causing the line count and the declared count to disagree.
 function shippedTotalMatchesData() {
   const bannerPath = "src/components/dashboard/WhatShippedTodayBanner.tsx";
   const dataPath = "src/data/shipped-data.ts";
-  const bannerAbs = path.join(repoRoot, bannerPath);
   const dataAbs = path.join(repoRoot, dataPath);
-  if (!fs.existsSync(bannerAbs) || !fs.existsSync(dataAbs)) return;
-
-  const bannerSource = fs.readFileSync(bannerAbs, "utf8");
-  const declared = bannerSource.match(/^const SHIPPED_TOTAL = (\d+);/m);
-  if (!declared) {
-    violations.push(
-      `${bannerPath}: could not find \`const SHIPPED_TOTAL = <n>;\` — update scripts/check-metric-truth.mjs so the shipped-count ratchet keeps running`,
-    );
-    return;
+  const banner = fs.readFileSync(path.join(repoRoot, bannerPath), "utf8");
+  const config = fs.readFileSync(path.join(repoRoot, "vite.config.ts"), "utf8");
+  if (!banner.includes("const SHIPPED_TOTAL = __SHIPPED_TOTAL__;") ||
+      !config.includes("__SHIPPED_TOTAL__: shippedTotal(__dirname)")) {
+    violations.push(`${bannerPath}: use the computed Vite total for both shipped sources`);
   }
 
-  // Count entries by their `ts:` field rather than a brace pattern, so
-  // reformatting the object literals cannot silently change the count.
-  const dataSource = fs.readFileSync(dataAbs, "utf8");
-
-  // The count alone is not enough: it can agree with a file that does not
-  // compile. 2026-08-30 a rebase conflict spliced one entry into the entry
-  // above it, so that entry lost its `{`, its `ts:` AND its `}` together —
-  // both sides of the comparison dropped by one, this guard passed, and the
-  // breakage surfaced four minutes later as a red build on main. The
-  // property that was actually violated is "this file parses", so assert
-  // that directly instead of inferring it from a tally.
   try {
-    const esbuild = nodeRequire("esbuild");
-    esbuild.transformSync(dataSource, { loader: "ts" });
+    const source = fs.readFileSync(dataAbs, "utf8");
+    nodeRequire("esbuild").transformSync(source, { loader: "ts" });
+    const archive = (source.match(/^ {4}ts: /gm) ?? []).length;
+    const files = readShippedFiles(dataAbs);
+    const actual = shippedTotal(repoRoot);
+    if (!archive || actual !== archive + files.length) {
+      violations.push(`${dataPath}: computed ${actual}, expected ${archive} archive entries + ${files.length} files. Check entry boundaries and ts fields.`);
+    }
+    return files.reduce((bytes, file) => bytes + Buffer.byteLength(file.source), 0);
   } catch (err) {
-    violations.push(
-      `${dataPath}: does not parse (${String(err.message ?? err).split("\n")[0].slice(0, 160)}). A corrupted entry can still produce a self-consistent count, so the count below proves nothing until this parses.`,
-    );
-    return;
-  }
-
-  const actual = (dataSource.match(/^ {4}ts: /gm) ?? []).length;
-  if (actual === 0) {
-    violations.push(
-      `${dataPath}: counted 0 SHIPPED entries — the entry shape changed, so update scripts/check-metric-truth.mjs rather than trusting a zero`,
-    );
-    return;
-  }
-
-  if (Number(declared[1]) !== actual) {
-    violations.push(
-      `${bannerPath}: SHIPPED_TOTAL is ${declared[1]} but ${dataPath} holds ${actual} entries — set it to ${actual}. The banner renders this as "N platform changes live" on Sam's dashboard, so a stale constant under-reports shipped work.`,
-    );
+    violations.push(`${dataPath}: invalid shipped data (${String(err.message ?? err).split("\n")[0].slice(0, 200)})`);
+    return 0;
   }
 }
-shippedTotalMatchesData();
+const shippedFileBytes = shippedTotalMatchesData();
 
 // MP-389 2026-09-02 — the count is guarded, the BYTES are guarded by nothing.
 //
@@ -292,11 +265,11 @@ function shippedDataStaysWithinByteBudget() {
   const dataAbs = path.join(repoRoot, dataPath);
   if (!fs.existsSync(dataAbs)) return;
 
-  const bytes = fs.statSync(dataAbs).size;
+  const bytes = fs.statSync(dataAbs).size + shippedFileBytes;
   if (bytes > SHIPPED_DATA_BYTE_CEILING) {
     const over = bytes - SHIPPED_DATA_BYTE_CEILING;
     violations.push(
-      `${dataPath}: ${bytes.toLocaleString()} bytes exceeds the ${SHIPPED_DATA_BYTE_CEILING.toLocaleString()}-byte budget by ${over.toLocaleString()}. It ships as its own lazy chunk and is already the largest asset on the site; anyone opening "What shipped today" downloads all of it. Drop the \`detail\` prose from the oldest entries (keep \`label\`) rather than raising this ceiling: \`node scripts/retire-shipped-detail.mjs ${dataPath} <keep-newest-N> --write\`.`,
+      `${dataPath} plus shipped/*.json: ${bytes.toLocaleString()} bytes exceeds the ${SHIPPED_DATA_BYTE_CEILING.toLocaleString()}-byte budget by ${over.toLocaleString()}. It ships as its own lazy chunk and is already the largest asset on the site; anyone opening "What shipped today" downloads all of it. Drop the \`detail\` prose from the oldest entries (keep \`label\`) rather than raising this ceiling: \`node scripts/retire-shipped-detail.mjs ${dataPath} <keep-newest-N> --write\`.`,
     );
   }
 
@@ -306,7 +279,7 @@ function shippedDataStaysWithinByteBudget() {
   const WARN_AT = Math.floor(SHIPPED_DATA_BYTE_CEILING * 0.9);
   if (bytes > WARN_AT && bytes <= SHIPPED_DATA_BYTE_CEILING) {
     console.warn(
-      `[metric-truth] ${dataPath} is ${bytes.toLocaleString()} bytes, within 10% of the ${SHIPPED_DATA_BYTE_CEILING.toLocaleString()}-byte budget. Retire \`detail\` prose from the oldest entries soon: \`node scripts/retire-shipped-detail.mjs ${dataPath} <keep-newest-N> --write\`.`,
+      `[metric-truth] ${dataPath} plus shipped/*.json is ${bytes.toLocaleString()} bytes, within 10% of the ${SHIPPED_DATA_BYTE_CEILING.toLocaleString()}-byte budget. Retire \`detail\` prose from the oldest entries soon: \`node scripts/retire-shipped-detail.mjs ${dataPath} <keep-newest-N> --write\`.`,
     );
   }
 }

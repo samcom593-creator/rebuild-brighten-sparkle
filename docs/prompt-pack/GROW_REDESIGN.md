@@ -295,7 +295,7 @@ You can't log in to production from the terminal, so build a local harness that 
 - [ ] `npm run typecheck:count` ≤ 75 and `npm run build` succeeds.
 - [ ] These all pass: `check:icon-button-labels`, `check:control-labels`, `check:forbidden-language`, `check:inline-timeago`, `check:recruiting-contact-actions`, `check:sidebar-routes`, `check:page-header-compact`, `check:hex-in-jsx-style`, `check:bg-gradient-cards`, `check:shadow-areas`, `check:motion-areas`, `check:metric-truth`.
 - [ ] Screenshots are attached to the PR: before/after for every Grow page at 1440 and 390, dark and light.
-- [ ] One entry is added to `src/data/shipped-data.ts` in its existing format, with `SHIPPED_TOTAL` in `src/components/dashboard/WhatShippedTodayBanner.tsx` bumped to match (`check:metric-truth` enforces this).
+- [ ] One JSON file is added following `src/data/shipped/README.md`. The count is automatic.
 
 ## How to ship
 

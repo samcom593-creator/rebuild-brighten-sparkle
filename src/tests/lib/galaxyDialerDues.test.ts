@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cashAppLink, duesLine, lastPayDay, needsPayment, ownerDuesText, stopText } from "@/lib/galaxyDialerDues";
+import { cashAppLink, duesLine, lastPayDay, needsPayment, ownerDuesText, seatOffText, stopText } from "@/lib/galaxyDialerDues";
 
 describe("Galaxy Dialer dues", () => {
   it("builds a Cash App link only from a real tag", () => {
@@ -23,9 +23,18 @@ describe("Galaxy Dialer dues", () => {
     expect(stopText("no_sale_yesterday")).toBe("A dialing day with no sale after your first 20 days. Your next posted sale turns it back on.");
     expect(stopText("no_sale_yesterday")).not.toMatch(/Sam switched/);
   });
+  it("does not promise the seat back for a sale already posted while dues are open", () => {
+    const off = { seat: true, on: false, off_reason: "no_sale_yesterday", free_reason: null, streak: 0 } as const;
+    expect(seatOffText({ ...off, paid: "claimed" })).toBe("Your sale counted. It comes back on when Sam confirms this week's payment.");
+    expect(seatOffText({ ...off, paid: "none" })).toMatch(/^Your sale counted/);
+    expect(seatOffText({ ...off, streak: 1, paid: "claimed" })).toBe(stopText("no_sale_yesterday"));
+    expect(seatOffText({ ...off, paid: "verified" })).toBe(stopText("no_sale_yesterday"));
+    expect(seatOffText({ ...off, off_reason: "unpaid", paid: "claimed" })).toBe(stopText("unpaid"));
+  });
   it("gives the owner one line per seat", () => {
     const base = { user_id: "u", name: "A", on: true, off_reason: null, day_n: 40, free_reason: null, free_until: null, ip_30d: 0, activation: 0, last_sale_on: null, streak: 2, week_start: "2026-12-07", due_at: "2026-12-08T07:00:00+00:00", block: null } as const;
     expect(ownerDuesText({ ...base, paid: "verified" })).toEqual({ text: "Paid this week · 2 dialing days since a sale", tone: "live" });
     expect(ownerDuesText({ ...base, on: false, off_reason: "unpaid", paid: "none" }).tone).toBe("flag");
+    expect(ownerDuesText({ ...base, on: false, off_reason: "no_sale_yesterday", streak: 0, paid: "claimed" })).toEqual({ text: "Off: sold since, says paid, verify to turn on", tone: "flag" });
   });
 });

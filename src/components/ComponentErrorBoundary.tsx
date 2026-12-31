@@ -1,7 +1,7 @@
 import { Component, ErrorInfo, ReactNode } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { isChunkLoadError, recoverFromChunkError } from "@/lib/chunkRecovery";
+import { canRecoverFromChunkError, isChunkLoadError, isChunkRecoveryReloading, recoverFromChunkError } from "@/lib/chunkRecovery";
 import { deploymentRefreshBlocked } from "@/lib/deploymentRefresh";
 
 interface Props {
@@ -15,6 +15,8 @@ interface State {
   hasError: boolean;
   retryCount: number;
   error: Error | null;
+  /** A page removed by a site update that this tab is already reloading to fix. */
+  recovering: boolean;
 }
 
 const MAX_RETRIES = 2;
@@ -28,20 +30,25 @@ export class ComponentErrorBoundary extends Component<Props, State> {
     hasError: false,
     retryCount: 0,
     error: null,
+    recovering: false,
   };
 
   public static getDerivedStateFromError(error: Error): Partial<State> {
-    return { hasError: true, error };
+    // Read-only checks, as in ErrorBoundary: componentDidCatch starts the reload; this only picks what shows.
+    const recovering = isChunkLoadError(error) && (canRecoverFromChunkError() || isChunkRecoveryReloading());
+    return { hasError: true, error, recovering };
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error(`[ComponentErrorBoundary:${this.props.name || "unknown"}]`, error, errorInfo);
 
-    // Fire-and-forget error log to database
-    this.logErrorToDb(error, errorInfo);
+    // Same tags as ErrorBoundary, so a tab that reloaded itself is not counted as a crash someone was stuck on.
+    const chunk = isChunkLoadError(error);
+    const recovering = chunk && (canRecoverFromChunkError() || isChunkRecoveryReloading());
+    this.logErrorToDb(error, errorInfo, chunk ? (recovering ? "[chunk-recovering] " : "[chunk-crash] ") : "");
 
     // React keeps a failed page download failed, so a retry cannot fix it. Ask for the new version instead.
-    if (isChunkLoadError(error)) {
+    if (chunk) {
       void recoverFromChunkError(error);
       return;
     }
@@ -62,13 +69,13 @@ export class ComponentErrorBoundary extends Component<Props, State> {
     if (this.state.hasError && prev.resetKey !== this.props.resetKey) this.handleRetry();
   }
 
-  private async logErrorToDb(error: Error, errorInfo: ErrorInfo) {
+  private async logErrorToDb(error: Error, errorInfo: ErrorInfo, tag = "") {
     try {
       const { supabase } = await import("@/integrations/supabase/client");
       const { data: { user } } = await supabase.auth.getUser();
       await supabase.from("error_logs" as any).insert({
         user_id: user?.id || null,
-        error_message: error.message?.slice(0, 2000) || "Unknown error",
+        error_message: `${tag}${error.message || "Unknown error"}`.slice(0, 2000),
         component_stack: errorInfo.componentStack?.slice(0, 4000) || null,
         url: window.location.href,
       });
@@ -78,7 +85,7 @@ export class ComponentErrorBoundary extends Component<Props, State> {
   }
 
   private handleRetry = () => {
-    this.setState({ hasError: false, error: null, retryCount: 0 });
+    this.setState({ hasError: false, error: null, retryCount: 0, recovering: false });
   };
 
   public render() {
@@ -87,6 +94,16 @@ export class ComponentErrorBoundary extends Component<Props, State> {
       // Show nothing while a retry is due. Rendering the children here threw again inside this boundary, so React
       // passed the error up and the root boundary replaced the whole app: no section was ever contained.
       if (!updated && this.state.retryCount < MAX_RETRIES) return null;
+      // The reload is on its way and takes a few seconds: no warning, but keep the button in case it stalls.
+      if (updated && this.state.recovering && !deploymentRefreshBlocked()) {
+        return (
+          <div className="flex flex-col items-center justify-center p-6 text-center gap-3 min-h-[120px]" role="status" aria-live="polite">
+            <RefreshCw className="w-5 h-5 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
+            <p className="text-sm text-muted-foreground">Loading the latest version</p>
+            <Button size="sm" variant="outline" onClick={() => window.location.reload()}>Reload now</Button>
+          </div>
+        );
+      }
       return (
         <div className="flex flex-col items-center justify-center p-6 text-center gap-3 min-h-[120px]">
           <div className="w-10 h-10 rounded-full bg-destructive/10 flex items-center justify-center">

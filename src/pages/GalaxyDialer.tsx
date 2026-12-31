@@ -1,5 +1,5 @@
 import { GalaxySeatRequests, RequestGalaxySeat } from "@/components/dialer/GalaxySeatRequests";
-import { isSamEmail } from "@/lib/samOnly";
+import { isDialerOwner } from "@/lib/samOnly";
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -79,7 +79,7 @@ function useFillHeight(ref: RefObject<HTMLElement>): number | null {
  */
 export default function GalaxyDialer() {
   const { user, isAdmin } = useAuth();
-  const showInventory = isSamEmail(user?.email);
+  const showInventory = isDialerOwner(user?.id, isAdmin);
   // The line itself (phone, call screen, notes) lives above every page; this page starts it and shows it.
   const run = useDialerEngine((s) => s.run);
   const assignedQueue = useAssignedDialQueue(s => assignedQueueFor(s.queue, user?.id));
@@ -138,7 +138,7 @@ export default function GalaxyDialer() {
   const leads = useQuery({ queryKey: [...MY_DIALER_LEADS_KEY, user?.id], queryFn: loadMyDialerLeads, enabled: !!data?.ok, refetchInterval: 60_000, staleTime: 30_000, retry: 1 });
   const campaigns = data?.ok ? dropUntypedCampaigns(data.campaigns) : [];
   // Prefer Veterans when the seat offers it. Use inventory to rank lines within that preference.
-  const leadRows = leads.data?.ok ? leads.data.campaigns : [];
+  const leadRows = !leads.isError && !leads.isPaused && leads.data?.ok && leads.data.fresh ? leads.data.campaigns : [];
   // Keep the smart pool available as a fallback and leave the test line last.
   const veterans = campaigns.filter((id) => parseCampaign(id).type === "VET");
   const stocked = campaigns.filter(id => leadRows.some(c => c.id === id && c.on && c.ready > 0));
@@ -159,14 +159,20 @@ export default function GalaxyDialer() {
   const curType = types.includes(leadType) ? leadType : types.includes(bestType) ? bestType : types[0] ?? "";
   const ofType = (t: string) => campaigns.filter((id) => parseCampaign(id).type === t);
   const readyOf = (id: string) => { const r = leadRows.find((c) => c.id === id); return r?.on ? r.ready : 0; };
-  const typeLeads = (t: string) => ofType(t).reduce((n, id) => { const r = leadRows.find((c) => c.id === id); return n + (r?.on ? r.leads : 0); }, 0);
+  // A loaded line can be closed locally. Missing snapshots cannot establish zero.
+  const availability = (type: string) => {
+    const ids = ofType(type);
+    if (ids.some(id => readyOf(id) > 0)) return "Ready now";
+    if (ids.every(id => leadRows.some(r => r.id === id))) return "None ready";
+    return leads.isFetching ? "Checking…" : "Unconfirmed";
+  };
   const eligibleLines = ofType(curType);
-  const agentLine = curType ? (pickLine(curType, (linesNow.data?.lines ?? []).filter((line) => eligibleLines.includes(line.id)))
+  const agentLine = curType ? (pickLine(curType, (linesNow.data?.lines ?? []).filter((line) => eligibleLines.includes(line.id) && (!leadRows.length || readyOf(line.id) > 0)))
     ?? [...eligibleLines].sort((a, b) => readyOf(b) - readyOf(a))[0]) : undefined;
   const chosen = run?.campaign || agentLine || best || campaigns[0] || "";
   const access = data?.ok ? data.pos_access : null;
   const selectedPos = useDialerEngine(s => s.posOnly);
-  const pos = !!access && selectedPos;
+  const pos = !!access && selectedPos && !assignedQueue?.items.length;
   useEffect(() => {
     if (selectedPos && data?.ok && !access) useDialerEngine.getState().selectPos(false);
   }, [selectedPos, data?.ok, access]);
@@ -205,7 +211,11 @@ export default function GalaxyDialer() {
       <b>POS · Policyholders</b>
     </button>
   );
-  const note = pos ? null : leadsNote(leads.data, chosen);
+  const note = pos || assignedQueue?.items.length || leads.isError || leads.isPaused ? null : leadsNote(leads.data, chosen);
+  const recheck = pos ? posStatus : leads;
+  const emptyLine = !!note?.empty && chosen !== "GXTEST";
+  const showRecheck = !assignedQueue?.items.length && (pos ? posStatus.isError || posStatus.isPaused || (!posStatus.isPending && !posCount)
+    : emptyLine || leads.isError || leads.isPaused || (leads.data && (!leads.data.ok || !leads.data.fresh)));
   const ownerTestSeat = isAdmin && campaigns.length === 1 && campaigns[0] === "GXTEST";
 
   const startCurrentLine = async () => {
@@ -231,7 +241,7 @@ export default function GalaxyDialer() {
         if (pos && access === "assigned" && !assignedQueue?.items.length) {
           const current = await assignedPos.refetch();
           if (current.isError || !current.data?.length || useDialerEngine.getState().run) {
-            setStartMessage("No verified POS leads available. Check My Leads.");
+            setStartMessage("Could not confirm a policyholder to call. Check My Leads.");
             return;
           }
           selectPos(false);
@@ -378,7 +388,7 @@ export default function GalaxyDialer() {
             {movedAway ? <p className="galaxy-dialer__leads" role="status">Your dialer is open in another tab, so this one turned its phone off. Two phones on one headset send your own voice back to you. Press Start here to move it back.</p> : null}
             {pos ? (
               <p className="galaxy-dialer__leads" role="status">
-                {posStatus.isError ? "Could not load policyholders. Retrying…" : posStatus.isFetching && !posStatus.data ? "Checking policyholders…" :
+                {posStatus.isError || posStatus.isPaused ? "Could not load policyholders. Try again." : posStatus.isFetching && !posStatus.data ? "Checking policyholders…" :
                   posCount ? access === "assigned" ? `${posCount} assigned policyholders ready. Save each result to dial the next.` : "Start once. The next policyholder dials after you save each result." : "No eligible POS leads to call right now. Your queue refreshes automatically."}
               </p>
             ) : ownerTestSeat ? (
@@ -387,22 +397,31 @@ export default function GalaxyDialer() {
                 <button type="button" className="galaxy-dialer__calls-link" onClick={() => setMenuOpen(true)}>View team queues</button>
               </div>
             ) : note ? <p className={note.empty ? "galaxy-dialer__leads galaxy-dialer__leads--empty" : "galaxy-dialer__leads"} role="status">{note.text}</p> : null}
+            {showRecheck ? (
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <Button type="button" variant="outline" className="galaxy-dialer__ghost min-h-11"
+                  disabled={recheck.isFetching} onClick={() => void recheck.refetch()}>
+                  {recheck.isFetching ? "Checking…" : "Check availability"}
+                </Button>
+                <Link className="galaxy-dialer__calls-link inline-flex min-h-11 items-center" to="/dashboard/my-leads">Open My Leads</Link>
+              </div>
+            ) : null}
             {startMessage || startNote ? <p className="galaxy-dialer__leads" role="status">{startMessage || startNote}</p> : null}
-            <GalaxyDialerDues />
-            {showInventory ? <GalaxyMyNumbers /> : null}
-            {user?.id && (isSamEmail(user.email) || user.id === "811fc5f4-05f4-446e-a916-445ce7fd051f") ? <GalaxyPolicyholderReview userId={user.id} /> : null}
-            <Link to="/dashboard/recordings" className="galaxy-dialer__calls-link"><PlayCircle className="size-4" aria-hidden />Play back my calls · every call is there within a few minutes</Link>
             <div className="galaxy-dialer__actions">
-              {types.length > 0 ? (
+              {types.length > 0 || posButton ? (
                 <div className="space-y-1 text-left">
                   <p className="galaxy-dialer__label" id="galaxy-dialer-agent-type-label">Lead type</p>
                   <div className="galaxy-dialer__types" role="radiogroup" aria-labelledby="galaxy-dialer-agent-type-label">
+                    {!types.length && posButton ? (
+                      <button type="button" role="radio" disabled={starting} aria-checked={!pos} onClick={() => selectPos(false)}
+                        className={`galaxy-dialer__type${!pos ? " is-on" : ""}`}>Regular line</button>
+                    ) : null}
                     {types.map((t) => {
-                      const n = typeLeads(t);
+                      const state = availability(t);
                       return (
                         <button key={t} type="button" role="radio" disabled={starting} aria-checked={!pos && curType === t} onClick={() => { selectPos(false); setLeadType(t); }}
-                          className={`galaxy-dialer__type${!pos && curType === t ? " is-on" : ""}${n === 0 && leadRows.length ? " is-off" : ""}`}>
-                          <b>{LEAD_TYPES[t] ?? t}</b>{leadRows.length && n === 0 ? <small>none right now</small> : null}
+                          className={`galaxy-dialer__type${!pos && curType === t ? " is-on" : ""}${state === "None ready" ? " is-off" : ""}`}>
+                          <b>{LEAD_TYPES[t] ?? t}</b><small>{state}</small>
                         </button>
                       );
                     })}
@@ -410,9 +429,9 @@ export default function GalaxyDialer() {
                   </div>
                 </div>
               ) : null}
-              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok" || starting || (pos && (!posCount || posStatus.isError))} onClick={() => void startCurrentLine()}>
+              <Button size="lg" className="galaxy-dialer__start galaxy-dialer__start--big" disabled={reach !== "ok" || starting || emptyLine || (pos && (!posCount || posStatus.isError || posStatus.isPaused))} onClick={() => void startCurrentLine()}>
                 {reach === "checking" || starting ? <Loader2 className="mr-2 size-5 animate-spin" aria-hidden /> : <PhoneCall className="mr-2 size-5" aria-hidden />}
-                {starting ? "Checking current line" : reach === "checking" ? "Checking connection" : pos ? "Start POS auto-dial" : "Start dialing"}
+                {starting ? "Checking current line" : reach === "checking" ? "Checking connection" : emptyLine ? "No calls ready" : pos ? "Start POS auto-dial" : "Start dialing"}
               </Button>
               {isAdmin ? (
                 <Button size="lg" variant="outline" className="galaxy-dialer__ghost" onClick={() => setMenuOpen(true)}>
@@ -420,6 +439,10 @@ export default function GalaxyDialer() {
                 </Button>
               ) : null}
             </div>
+            <GalaxyDialerDues />
+            {showInventory ? <GalaxyMyNumbers /> : null}
+            {user?.id && showInventory ? <GalaxyPolicyholderReview userId={user.id} /> : null}
+            <Link to="/dashboard/recordings" className="galaxy-dialer__calls-link"><PlayCircle className="size-4" aria-hidden />Play back my calls · every call is there within a few minutes</Link>
           </>
         )}
       </div>

@@ -1,6 +1,7 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+import { shippedTotal } from "./scripts/lib/shipped.mjs";
 import fs from "fs";
 import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
@@ -90,7 +91,7 @@ export default defineConfig(({ mode }) => ({
     host: "::",
     port: 8080,
   },
-  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
+  define: { __SHIPPED_TOTAL__: shippedTotal(__dirname), __BUILD_ID__: JSON.stringify(BUILD_ID) },
   plugins: [
     preview && {
       name: "galaxy-hosted-preview-isolation",

@@ -150,6 +150,16 @@ afterEach(() => {
 });
 
 describe("Leaderboard", () => {
+  it("keeps a screen of room while the board loads, so the referral card is not pushed down in view, and asks for pending posts beside it", async () => {
+    renderPage();
+    const loading = screen.getByText("Loading the leaderboard").closest("[role=status]");
+    expect(loading).toHaveClass("min-h-screen");
+    expect(db.calls.map((c) => c.fn)).toEqual(expect.arrayContaining(["leaderboard_team_board", "leaderboard_owner_reported_pending_deals"]));
+    await screen.findByText("Know someone we can help?");
+    await waitFor(() => expect(screen.queryByText("Loading the leaderboard")).toBeNull());
+    expect(document.querySelector(".competition-screen > .min-h-screen")).toBeNull();
+  });
+
   it("on a phone the controls are one row of selects above the ranks, on a desktop the segmented switch is before them", async () => {
     const before = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     const first = renderPage();

@@ -168,11 +168,7 @@ So:
    messages `REDESIGN-<AREA>-<n>: <one sentence on what changed and why>`, in reviewable steps (helpers and
    tests, then the page, then tests and docs). Never `--no-verify`.
 3. **Merge `origin/main` into your branch at the start of every session and before every push.** Resolve
-   conflicts by keeping both sides' intent. Known conflict points: `src/data/shipped-data.ts` and
-   `src/components/dashboard/WhatShippedTodayBanner.tsx` (`SHIPPED_TOTAL` must equal the count of `ts: "`
-   entries; after any merge, assert every entry still opens with its own `ts:` line, because two entries
-   that start with the same date can be spliced into one object by a keep-both resolution and still parse),
-   `src/components/layout/agentCloudNavigation.ts`, `supabase/config.toml`.
+   conflicts by keeping both sides' intent. Known conflict points include `src/components/layout/agentCloudNavigation.ts`, `supabase/config.toml`.
 4. **Do not edit files owned by in-flight work** unless your area file names them: everything under
    `src/pages/InstagramInbox*`, `src/pages/SocialCommand*`, `supabase/functions/instagram-*`,
    `supabase/functions/send-instagram-dm`, and, until PR #46 merges, the Grow files listed in
@@ -181,9 +177,8 @@ So:
    available from cloud sessions; use `gh api repos/{owner}/{repo}/...` REST routes.
 6. **Never push to `main`. Never merge your own PR.** Vercel deploys `main` to apex-financial.org.
    Merging is Sam's "deploy".
-7. **Shipped log.** One entry per area in `src/data/shipped-data.ts`, in its existing shape, written for
-   Sam's phone (what changed, for whom, in plain words), with `SHIPPED_TOTAL` bumped to match
-   (`check:metric-truth` enforces it).
+7. **Shipped log.** Add one JSON file per area following `src/data/shipped/README.md`. Write for
+   Sam's phone (what changed, for whom, in plain words). The count is automatic.
 
 ## 6. The council: how a screen is judged
 

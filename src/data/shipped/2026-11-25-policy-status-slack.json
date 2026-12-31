@@ -1,0 +1,6 @@
+{
+  "ts": "2026-11-25",
+  "label": "Carrier policy changes and chargebacks now queue Slack alerts with the policy number, routed to the agent's verified Slack identity or manager operations.",
+  "detail": "First-seen policies are excluded. Customer names never enter the payload. Pending to active is labeled active / issued, not commission paid. Fresh carrier transitions await the harvester permission fix.",
+  "commit": "policy-status-slack"
+}

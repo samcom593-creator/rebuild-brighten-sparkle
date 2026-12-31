@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/vitest";
 /**
  * My Leads work list (2026-11-19).
  *
@@ -27,13 +28,17 @@ vi.mock("@/lib/celebrate", async (importOriginal) => ({
   celebrate: async (kind: string) => { fx.celebrated.push(kind); },
   prefersReducedMotion: () => fx.reduced,
 }));
+vi.mock("@/components/deals/SubmitDealDialog", () => ({
+  SubmitDealDialog: ({autoOpen,initialClient}:{autoOpen:boolean;initialClient:{firstName:string}}) =>
+    autoOpen ? <div role="dialog">Post for {initialClient.firstName}</div> : null,
+}));
 vi.mock("@/components/callcenter/CallCenterVoiceRecorder", () => ({ CallCenterVoiceRecorder: () => null }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (fn: string, args?: Record<string, unknown>) => {
       if (fn === "galaxy_my_dialer_leads") return Promise.resolve({ data: db.seat, error:null });
-      if (fn === "my_lead_bundles") { db.fetches += 1; return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null }); }
+      if (fn === "my_lead_list") { db.fetches += 1; return Promise.resolve({ data: db.leads.map((l) => ({ ...l })), error: null }); }
       if (fn === "my_lead_reveal_phone") {
         if (db.revealError) return Promise.reject(db.revealError);
         return Promise.resolve(db.revealTimeout
@@ -121,6 +126,22 @@ describe("My Leads work list", () => {
     } finally { db.revealError = null; }
   });
 
+  it("a Call leads run during the pause takes only leads already opened", async () => {
+    db.leads = [lead(1), lead(2), lead(3, { status: "no_answer", attempts: 1, status_at: "2026-11-27T17:00:00Z" })];
+    db.revealError = { code: "42501", message: "New leads are paused for review. Previously opened leads remain available for follow-up." };
+    try {
+      renderPage();
+      await screen.findAllByTestId("lead-row");
+      const lead1 = screen.getAllByTestId("lead-row").find((r) => r.textContent?.includes("Lead1"))!;
+      fireEvent.click(within(lead1).getByTestId("lead-reveal-number"));
+      await screen.findByTestId("new-numbers-paused");
+      db.revealError = null;
+      fireEvent.click(await screen.findByRole("button", { name: /^(Call leads|Resume calls) \(1\)/ }));
+      const work = await screen.findByTestId("call-workspace");
+      expect(within(work).getByRole("heading", { level: 2 })).toHaveTextContent("Lead3");
+    } finally { db.revealError = null; }
+  });
+
   it("a lead that was really taken away still says so", async () => {
     db.revealError = { code: "42501", message: "This lead is no longer assigned to you." };
     try {
@@ -138,7 +159,7 @@ describe("My Leads work list", () => {
     renderPage();
     const row = await screen.findByTestId("lead-row");
     expect(row).toHaveTextContent("Reported policy · Americo");
-    expect(row).toHaveTextContent("$49.99/mo");
+    expect(row).toHaveTextContent("$49.99 monthly");
     expect(row).toHaveTextContent("Face amount not on file");
     expect(row).toHaveTextContent("Calling hours closed");
     expect(screen.queryByTestId("lead-reveal-number")).not.toBeInTheDocument();
@@ -237,7 +258,7 @@ describe("My Leads work list", () => {
     fireEvent.click(screen.getByRole("button", { name: "Refresh leads" }));
     const row = await screen.findByTestId("lead-row");
     expect(row).toHaveTextContent("Lead4");
-    expect(screen.getByRole("option", { name: "Fresh pack" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Fresh pack (1)" })).toBeInTheDocument();
   });
 
   it("opens only the first lead; every other lead is one line with no result buttons", async () => {
@@ -285,7 +306,7 @@ describe("My Leads work list", () => {
     // The closed card reads at a glance: state, carrier, premium, face amount, status, and the big-policy flag.
     const headline = within(screen.getByTestId("lead-row")).getByTestId("lead-headline");
     expect(headline).toHaveTextContent("Mutual of Omaha");
-    expect(headline).toHaveTextContent("$120/mo");
+    expect(headline).toHaveTextContent("$120 monthly");
     expect(headline).toHaveTextContent("Face $10,000");
     expect(headline).toHaveTextContent("In force");
     expect(headline).toHaveTextContent("Big policy");
@@ -662,9 +683,43 @@ describe("My Leads work list", () => {
     expect(strip()).toHaveTextContent("0 of 1 lead has a result");
     fireEvent.click(screen.getByRole("button", { name: "Sold" }));
     await waitFor(() => expect(strip()).toHaveTextContent("List cleared · your 1 lead has a result"));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Post for Lead1");
     expect(strip()).toHaveAttribute("data-motion", "static");
     expect(strip().querySelector(".apex-pop")).toBeNull();
     // celebrate() draws nothing under reduced motion; its chime follows the separate sound toggle.
     expect(fx.celebrated).toEqual(["booked"]);
   });
+  it("windows 3,000 rows and counts the last page before search, policy sort or stage selection", async () => {
+    db.leads = Array.from({length:3000},(_,i)=>lead(i+1,{attrs:{
+      call_stage:i===2999 ? "quoted" : "new", policy_monthly_premium:i+1,
+      policy_carrier:i===2999 ? "Example Life" : "Demo Life",
+    }}));
+    renderPage();
+    await screen.findAllByTestId("lead-row");
+    expect(rowNames()).toHaveLength(25);
+    expect(screen.getByRole("button",{name:"Quoted (1)"})).toBeEnabled();
+    expect(screen.getByRole("button",{name:"Submitted (0)"})).toBeDisabled();
+    expect(screen.getByRole("button",{name:"Callbacks due (0)"})).toBeDisabled();
+    fireEvent.click(screen.getByRole("button",{name:"Next assigned leads page"}));
+    expect(rowNames()[0]).toBe("Lead26");
+    fireEvent.change(screen.getByLabelText("Sort policies"),{target:{value:"premium"}});
+    expect(rowNames()[0]).toBe("Lead3000");
+    fireEvent.click(screen.getByRole("button",{name:"Quoted (1)"}));
+    expect(rowNames()).toEqual(["Lead3000"]);
+    expect(screen.getByRole("button",{name:"Demo Life 0"})).toBeDisabled();
+    fireEvent.click(screen.getByRole("button",{name:"Reset filters"}));
+    fireEvent.change(screen.getByTestId("lead-search"),{target:{value:"Lead3000"}});
+    expect(rowNames()).toEqual(["Lead3000"]);
+  });
+
+  it("opens just the first due phone from the header, and makes the second tap a call",async()=>{
+    db.leads=[lead(1),lead(2,{status:"callback",attrs:{callback_at:"2026-11-26T11:00:00Z"}}),lead(3,{callable_now:false})];
+    renderPage();
+    fireEvent.click(await screen.findByRole("button",{name:/^(Call leads|Resume calls) \(2\)/}));
+    const work=await screen.findByTestId("call-workspace");
+    expect(within(work).getByRole("heading",{level:2})).toHaveTextContent("Lead2");
+    expect(await within(work).findByTestId("work-mode-call-link")).toHaveAttribute("href",expect.stringContaining("6025550103"));
+    expect(db.logged).toHaveLength(0);
+  });
+
 });

@@ -147,12 +147,12 @@ export default function AgencyPartners() {
 
       <section className="ap-section ap-compare">
         <h2>Leads and dialer, side by side</h2>
-        <div className="ap-table" role="table">
-          <div className="ap-row ap-head" role="row"><span /><span>Typical lead vendor</span><span className="ap-red">Galaxy</span></div>
-          <div className="ap-row" role="row"><span>Weekly cost</span><span>$500+</span><span className="ap-green">$200</span></div>
-          <div className="ap-row" role="row"><span>Auto dialer</span><span>Bring your own</span><span className="ap-green">Included</span></div>
-          <div className="ap-row" role="row"><span>Call recordings + analytics</span><span>No</span><span className="ap-green">Yes</span></div>
-          <div className="ap-row" role="row"><span>First 30 days</span><span>Paid</span><span className="ap-green">Free</span></div>
+        <div className="ap-table" role="table" aria-label="Galaxy compared with a typical lead vendor">
+          <div className="ap-row ap-head" role="row"><span role="columnheader"><span className="sr-only">What you get</span></span><span role="columnheader">Typical lead vendor</span><span role="columnheader" className="ap-red">Galaxy</span></div>
+          <div className="ap-row" role="row"><span role="rowheader">Weekly cost</span><span role="cell">$500+</span><span role="cell" className="ap-green">$200</span></div>
+          <div className="ap-row" role="row"><span role="rowheader">Auto dialer</span><span role="cell">Bring your own</span><span role="cell" className="ap-green">Included</span></div>
+          <div className="ap-row" role="row"><span role="rowheader">Call recordings + analytics</span><span role="cell">No</span><span role="cell" className="ap-green">Yes</span></div>
+          <div className="ap-row" role="row"><span role="rowheader">First 30 days</span><span role="cell">Paid</span><span role="cell" className="ap-green">Free</span></div>
         </div>
       </section>
 

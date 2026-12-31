@@ -246,8 +246,8 @@ export default function LinksPage() {
 
         {/* Footer */}
         <div className="mt-auto pt-8 text-center">
-          <p className="text-[13px] text-muted-foreground/60 uppercase tracking-widest">
-            Powered by <span className="text-primary/70 font-semibold">Galaxy Financial</span>
+          <p className="text-[13px] text-muted-foreground uppercase tracking-widest">
+            Powered by <span className="text-primary font-semibold">Galaxy Financial</span>
           </p>
         </div>
       </div>

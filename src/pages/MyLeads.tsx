@@ -163,7 +163,7 @@ function leadCardChips(l: CardLead): Array<{ key: string; label: string; cls: st
   const posSource = assignedPosSource(l);
   if (posSource) {
     // The policy they already own is client information; the pack it came from is not.
-    const carrier = ["Readymode reported sale", "POS pack", "Policy info on file"].includes(posSource) ? null : posSource;
+    const carrier = ["Reported sale", "POS campaign", "POS pack", "Policy info on file"].includes(posSource) ? null : posSource;
     const age = POS_POLICY_AGE_OPTIONS.find((option) => option.value === (l.attrs?.pos_policy_age ?? "unknown"));
     // One policy-start chip for a policyholder: the generic "Policy <date>" chip above would repeat it.
     const generic = chips.findIndex((c) => c.key === "policy-date");

@@ -81,7 +81,7 @@ const rpc = supabase.rpc.bind(supabase) as unknown as (fn: string, args?: Record
 
 const POOLS: { key: PoolKey; label: string; blurb: string }[] = [
   { key: "marketing", label: "Marketing", blurb: "Owned aged leads" },
-  { key: "dialer", label: "Dialer", blurb: "Every ReadyMode lead" },
+  { key: "dialer", label: "Dialer", blurb: "Every dialer lead" },
   { key: "rewrite", label: "Re-write pile", blurb: "Collected, never booked" },
   { key: "winback", label: "Win-back", blurb: "Lapsed policies" },
 ];
@@ -959,7 +959,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
       <details className="rounded-lg border border-border/70 px-3" open>
         <summary className="lm-disclosure">Lead type shortcuts</summary>
         <div className="flex flex-wrap gap-2 pb-2">
-          <Button type="button" variant="outline" className="h-11" aria-pressed={pool === "dialer" && tiers.size === 1 && tiers.has("pos")} onClick={() => selectPos("dialer")}>Readymode POS</Button>
+          <Button type="button" variant="outline" className="h-11" aria-pressed={pool === "dialer" && tiers.size === 1 && tiers.has("pos")} onClick={() => selectPos("dialer")}>Reported sales</Button>
           <Button type="button" variant="outline" className="h-11" aria-pressed={showPosCarriers} onClick={() => selectPos("marketing")}>Policy-info POS</Button>
         </div>
         <div className="lm-types w-full pb-3" role="group" aria-label="Lead types">
@@ -1140,7 +1140,7 @@ function LeadAssignmentWorkspace({ history }: { history: boolean }) {
             </div>
             {facets.campaigns.length > 0 && (
               <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">ReadyMode campaign</Label>
+                <Label className="text-xs text-muted-foreground">Dialer campaign</Label>
                 <MultiPick label="Campaigns" placeholder="All campaigns" options={facets.campaigns} selected={campaigns}
                   onToggle={toggleIn(setCampaigns)} onClear={() => setCampaigns(new Set())} />
               </div>
@@ -1910,7 +1910,7 @@ function WorkFilterControls({ value, onChange }: { value: LeadWorkFilters; onCha
   ];
   const choices: Array<[keyof LeadWorkFilters, string, ReadonlyArray<readonly [string, string]>]> = [
     ["outcome", "Last outcome", OUTCOME_OPTIONS],
-    ["sourceType", "Source type", [["CHUBB leads", "CHUBB leads"], ["pos", "Purchased POS"], ["mortgage", "Mortgage"], ["readymode", "ReadyMode"]]],
+    ["sourceType", "Source type", [["CHUBB leads", "CHUBB leads"], ["pos", "Purchased POS"], ["mortgage", "Mortgage"], ["readymode", "Dialer"]]],
     ["hold", "Hold reason", [["ready", "Ready to assign"], ["true_dnc", "Do not call"], ["current_client", "Existing client"], ["assigned", "Already assigned"], ["resold", "Previously distributed"], ["review", "Import review"]]],
   ];
   return (

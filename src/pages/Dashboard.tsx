@@ -501,7 +501,7 @@ async function loadDashboardSnapshot(
     readyMode: {
       available: readyCount,
       manualCounter,
-      source: readyCount === null ? "ReadyMode inventory unavailable" : "system_settings.readymode_available_leads",
+      source: readyCount === null ? "Old dialer inventory unavailable" : "system_settings.readymode_available_leads",
       updatedAt: readyUpdatedAt || manualCounterUpdatedAt || null,
       state: readyCount === null ? (manualCounter === null ? "unavailable" : "warning") : "ok",
     },
@@ -748,9 +748,9 @@ function ExecutiveDashboard({
   const readyValue = snapshot.readyMode.available === null ? "Unavailable" : number(snapshot.readyMode.available);
   const readyDetail = snapshot.readyMode.available === null
     ? snapshot.readyMode.manualCounter === null
-      ? "No ReadyMode inventory setting is configured."
+      ? "The old dialer is closed. Galaxy Dialer loads its own leads."
       : `Manual lead counter ${number(snapshot.readyMode.manualCounter)} is shown only as unverified fallback.`
-    : `Updated ${ageLabel(snapshot.readyMode.updatedAt)} from ReadyMode inventory setting.`;
+    : `Updated ${ageLabel(snapshot.readyMode.updatedAt)} from the old dialer inventory setting.`;
 
   // Explicit period labels so "Today / Week / Month" tiles surface the
   // real calendar range they cover (Sam 2026-07-05 correction: MTD is
@@ -865,7 +865,7 @@ function ExecutiveDashboard({
         />
         <IntegrationCard
           icon={Zap}
-          title="ReadyMode Inventory"
+          title="Old dialer inventory"
           value={readyValue}
           detail={readyDetail}
           state={snapshot.readyMode.state}

@@ -30,8 +30,9 @@ export function leadHasPhone(row: Pick<MyLeadRow, "attrs" | "phone10">) {
 
 export function assignedPosSource(row: Pick<MyLeadRow, "attrs" | "format" | "quality_tier">): string | null {
   const source = row.attrs?.pos_source;
-  if (typeof source === "string" && source.trim()) return source.trim();
-  if (row.quality_tier?.toLowerCase() === "pos") return "Readymode reported sale";
+  // Old rows carry the closed dialer's name. The agent only needs to know a sale was reported on a call.
+  if (typeof source === "string" && source.trim()) return source.trim().replace(/^ready ?mode reported sale$/i, "Reported sale").replace(/^ready ?mode pos campaign$/i, "POS campaign");
+  if (row.quality_tier?.toLowerCase() === "pos") return "Reported sale";
   return row.format?.toLowerCase() === "pos" ? "POS pack" : null;
 }
 

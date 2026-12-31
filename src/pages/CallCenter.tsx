@@ -1376,13 +1376,13 @@ export default function CallCenter() {
       /* the toast below still shows the number, so this is recoverable */
     });
     toast.success(`${num} — copied, ready to dial`, {
-      description: `${who}. Paste into ReadyMode, or open Google Voice.`,
+      description: `${who}. Paste it into your phone, or open Google Voice.`,
       action: {
         label: "Google Voice",
         onClick: () => {
           if (!openGoogleVoice(num)) {
             toast.error("Google Voice could not dial that number", {
-              description: `${num} is on your clipboard — paste it into ReadyMode.`,
+              description: `${num} is on your clipboard — paste it into your phone.`,
             });
           }
         },

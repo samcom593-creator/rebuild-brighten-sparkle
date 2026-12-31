@@ -36,7 +36,8 @@ async function getAudit(days: number, team: boolean) {
   const { data, error } = await looseSupabase.rpc<AuditReport>("readymode_training_audit", { p_days: days, p_team: team });
   if (error) throw error;
   if (!data) throw new Error("Missing call audit");
-  return data;
+  // Calls with no linked agent still come back under the closed dialer's name.
+  return { ...data, rows: data.rows.map((row) => row.agent_name === "Unmapped Readymode activity" ? { ...row, agent_name: "Unlinked dialer activity" } : row) };
 }
 
 function PersonalAudit({ row }: { row: AuditRow }) {
@@ -50,7 +51,7 @@ function PersonalAudit({ row }: { row: AuditRow }) {
         </p>
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <caption className="py-2 text-left font-medium">Readymode results</caption>
+            <caption className="py-2 text-left font-medium">Call results</caption>
             <thead className="text-muted-foreground"><tr><th>Result</th><th className="text-right">Calls</th><th className="text-right">Presentations</th></tr></thead>
             <tbody>
               {row.results?.map((result) => (
@@ -131,11 +132,11 @@ export function TrainingCallAudit() {
   const importStale = !imported || !Number.isFinite(imported.getTime()) || Date.now() - imported.getTime() > 86400000;
 
   return (
-    <GlassCard className="space-y-5 p-4 sm:p-5" aria-label="Readymode call audit">
+    <GlassCard className="space-y-5 p-4 sm:p-5" aria-label="Dialer call audit">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">{showTeam ? "Agency performance" : "My performance"}</h2>
-          <p className="text-sm text-muted-foreground">A presentation is a Readymode call recorded at more than five minutes.</p>
+          <p className="text-sm text-muted-foreground">A presentation is a dialer call recorded at more than five minutes.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           {canView && <Button size="sm" variant="outline" onClick={() => setTeam(!team)}>{showTeam ? "My activity" : "All agents"}</Button>}
@@ -154,7 +155,7 @@ export function TrainingCallAudit() {
       {report && (
         <>
           <p className="text-xs text-muted-foreground">
-            {dateLabel(report.from_day)}–{dateLabel(report.through_day)} · Arizona time · Last Readymode import {imported ? imported.toLocaleString("en-US", { timeZone: "America/Phoenix", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "unavailable"}
+            {dateLabel(report.from_day)}–{dateLabel(report.through_day)} · Arizona time · Last call logged {imported ? imported.toLocaleString("en-US", { timeZone: "America/Phoenix", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "unavailable"}
           </p>
           {!showTeam && report.rows.length > 1 && (
             <label className="block text-sm font-medium">
@@ -169,7 +170,7 @@ export function TrainingCallAudit() {
             <TrainingScorecard delayed={leader && importStale} leader={leader} rows={scorecardRows} team={showTeam} benchmark={report.benchmark}
               fromDay={report.from_day} throughDay={report.through_day} />
           ) : (
-            <p className="text-sm text-muted-foreground">{showTeam ? "No call logs in this date range." : "No calls are linked to your Galaxy account in this date range. If you dialed, ask your manager to check your Readymode login link."}</p>
+            <p className="text-sm text-muted-foreground">{showTeam ? "No call logs in this date range." : "No calls are linked to your Galaxy account in this date range. If you dialed, send it to Support Desk so your dialer login gets linked to your account."}</p>
           )}
           <TrainingAssignmentCoverage days={days} team={showTeam} userId={user?.id} />
           {showTeam && scorecardRows.length > 0 && (

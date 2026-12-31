@@ -276,7 +276,7 @@ export default function CallTraining() {
       ) : q.isError ? (
         <EmptyState icon={<AlertTriangle className="h-6 w-6" />} title="Grades did not load" description={(q.error as Error).message} />
       ) : filtered.length === 0 ? (
-        <EmptyState icon={<Star className="h-6 w-6" />} title="Nothing here yet" description={rows.length === 0 ? "The grader runs on the hourly ReadyMode bot. Grades appear as transcripts land." : "No graded call matches this view."} />
+        <EmptyState icon={<Star className="h-6 w-6" />} title="Nothing here yet" description={rows.length === 0 ? "Calls are graded every hour. Grades appear as transcripts land." : "No graded call matches this view."} />
       ) : (
         <div className="space-y-2">
           {filtered.map((r) => {

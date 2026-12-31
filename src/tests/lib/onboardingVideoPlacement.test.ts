@@ -23,10 +23,10 @@ describe("new-agent onboarding video placement", () => {
 
   it("releases the canonical hosted media", () => {
     const media = read("src/lib/onboardingMedia.ts");
-    // 2026-12-09: the briefing-format onboarding video is the canonical file; the old clip is only the fallback.
+    // 2026-12-30: re-cut for Galaxy Dialer; the fallback is a smaller copy of the same film, never the old clip.
     expect(media).toContain("galaxy-onboarding.mp4");
     expect(media).toContain("galaxy-onboarding.jpg");
-    expect(media).toContain('backupSrc: "/media/agent-training/2026-12-02/new-agent-welcome.mp4"');
+    expect(media).toContain('backupSrc: "/media/agent-training/2026-12-30/galaxy-onboarding.mp4"');
     expect(media).toMatch(/ready:\s*true/);
   });
 
@@ -57,9 +57,8 @@ describe("new-agent onboarding video placement", () => {
   it("shows the what-to-tap walkthroughs first where new hires land", async () => {
     const { LICENSED_FIRST_TAPS, UNLICENSED_FIRST_TAPS } = await import("@/lib/onboardingMedia");
     for (const film of [UNLICENSED_FIRST_TAPS, LICENSED_FIRST_TAPS]) {
-      for (const file of [film.src, film.poster, film.captions]) {
-        expect(existsSync(resolve(ROOT, "public" + file.split("?")[0]))).toBe(true);
-      }
+      expect(film.src).toMatch(/^https:.+\/galaxy-orientation\/2026-12-30\/.+\.mp4$/);
+      expect(existsSync(resolve(ROOT, "public" + film.captions.split("?")[0]))).toBe(true);
     }
     expect(read("src/pages/GetLicensed.tsx")).toContain("UNLICENSED_FIRST_TAPS");
     expect(read("src/components/onboarding/ApplicantHome.tsx")).toContain("UNLICENSED_FIRST_TAPS");

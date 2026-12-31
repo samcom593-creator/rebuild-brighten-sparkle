@@ -3,17 +3,17 @@ import { LICENSING_VIDEO } from "@/lib/licensingMedia";
 import type { PublicRecruitingTrack } from "@/lib/publicRecruitingFlow";
 
 const VSL_MEDIA_BASE =
-  "https://xrzweoneiieddzxogewk.supabase.co/storage/v1/object/public/training-videos/galaxy-orientation/2026-12-02";
+  "https://xrzweoneiieddzxogewk.supabase.co/storage/v1/object/public/training-videos/galaxy-orientation/2026-12-30";
 const BRAND = resolveBrand();
 
-const DURATION_SECONDS = 52;
+const DURATION_SECONDS = 56;
 
 export const VSL_VIDEO = {
   title: `Why Producers Build With ${BRAND.platformName}`,
-  description: `The full ${BRAND.platformName} walkthrough: the platform, the three paths, how production is tracked, and exactly how a licensed producer starts.`,
+  description: `The full ${BRAND.platformName} walkthrough: your assigned leads, Galaxy Dialer, the script beside every call, and exactly how a licensed producer starts.`,
   src: `${VSL_MEDIA_BASE}/producer-overview.mp4`,
-  backupSrc: "/media/agent-training/2026-12-02/producer-overview.mp4",
-  captions: "/captions/producer-overview.en.vtt",
+  backupSrc: "/media/agent-training/2026-12-30/producer-overview.mp4",
+  captions: "/captions/producer-overview.en.vtt?v=20261230",
   poster: `${VSL_MEDIA_BASE}/galaxy-vsl-poster.jpg`,
   pageUrl: "https://galaxyfinancial.org/vsl",
   durationSeconds: DURATION_SECONDS,
@@ -59,7 +59,7 @@ export function recruitingVslForTrack(track: PublicRecruitingTrack | null) {
   return {
     video: VSL_VIDEO,
     schema: VSL_VIDEO_SCHEMA,
-    analyticsId: "vsl-2026-12-02",
+    analyticsId: "vsl-2026-12-30",
     label: `${BRAND.shortName} producer overview`,
   } as const;
 }

@@ -226,7 +226,7 @@ function buildCourseEmail(name: string, settings: Settings): { subject: string; 
     `   Ask for your onboarding lead in Slack if you have not met them yet. They can help with contracting and your first calling block.`,
     `Step 3 — Join the Discord: ${linkOrAsk(discordUrl, "Discord")}`,
     `Step 4 — Watch your onboarding video: ${ONBOARDING_VIDEO_URL}`,
-    `   Five minutes: where to sign in, when to show up and your first week.`,
+    `   Where to sign in, when to show up and your first week.`,
     `Step 5 — Open your roadmap: ${roadmapUrl}`,
     `   It shows your next unlocked action, and your scripts open once training is passed.`,
     ``,
@@ -256,7 +256,7 @@ function buildCourseEmail(name: string, settings: Settings): { subject: string; 
   ${discordUrl ? btn(discordUrl, "Join the Discord", "#5865F2") : ask("Discord")}</p>
   <p style="margin-top:20px;"><strong>Step 4. Watch your onboarding video.</strong><br/>
   ${btn(ONBOARDING_VIDEO_URL, "Watch the onboarding video", "#0a0a0a")}<br/>
-  <span style="color:#444;font-size:14px;">Five minutes: where to sign in, when to show up and your first week.</span></p>
+  <span style="color:#444;font-size:14px;">Where to sign in, when to show up and your first week.</span></p>
   <p style="margin-top:20px;"><strong>Step 5. Open your roadmap.</strong><br/>
   <a href="${escapeHtml(roadmapUrl)}">${escapeHtml(roadmapUrl)}</a><br/>
   <span style="color:#444;font-size:14px;">It shows your next unlocked action, and your scripts open once training is passed.</span></p>
@@ -352,7 +352,7 @@ function buildOnboardingVideoEmail(name: string): { subject: string; html: strin
   const text = [
     `Hey ${fn},`,
     ``,
-    `You're licensed and you're in. Start with the onboarding video. It's five minutes and it covers where to sign in, when to show up, your first week and where the training lives.`,
+    `You're licensed and you're in. Start with the onboarding video. It covers where to sign in, when to show up, your first week and where the training lives.`,
     ``,
     `Watch it here: ${ONBOARDING_VIDEO_URL}`,
     ``,
@@ -369,7 +369,7 @@ function buildOnboardingVideoEmail(name: string): { subject: string; html: strin
 <!doctype html>
 <html><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#111;line-height:1.55;">
   <p>Hey ${fn},</p>
-  <p>You're licensed and you're in. Start with the <strong>onboarding video</strong>. It's five minutes and it covers where to sign in, when to show up, your first week and where the training lives.</p>
+  <p>You're licensed and you're in. Start with the <strong>onboarding video</strong>. It covers where to sign in, when to show up, your first week and where the training lives.</p>
   <p><a href="${url}" style="display:inline-block;padding:12px 20px;background:#0a0a0a;color:#EDB81D;text-decoration:none;border-radius:6px;font-weight:600;">Watch the onboarding video</a></p>
   <p>Then do three things today:</p>
   <ol>

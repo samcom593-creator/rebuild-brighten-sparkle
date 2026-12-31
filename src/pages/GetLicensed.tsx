@@ -669,7 +669,7 @@ export default function GetLicensed() {
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">Watch Onboarding Video</p>
                 <p className="text-[13px] text-muted-foreground">
-                  Five minutes
+                  Play it to the end
                 </p>
               </div>
             </li>

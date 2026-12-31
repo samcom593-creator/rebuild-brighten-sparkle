@@ -14,7 +14,7 @@
 - No empty `.catch(()=>{})` (wave-21 ratchet) — route edge-fn calls through `src/shared/api/safeInvoke.ts`.
 - tsc baseline ratcheted (`scripts/check-tsc-error-count.mjs`); regen `src/integrations/supabase/types.ts` after each migration, commit with it.
 - `ALTER TYPE ... ADD VALUE` must be its OWN migration (committed before any statement uses the new value).
-- Update `WhatShippedTodayBanner` SHIPPED array every commit.
+- Add a JSON file per change following `src/data/shipped/README.md`. The count is automatic.
 
 ---
 

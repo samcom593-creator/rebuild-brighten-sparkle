@@ -113,10 +113,10 @@ export function DialerSoldDeals({ fresh, autoOpenKey, onAutoOpened, onDone, comp
                     <FilePlus2 className="size-4" aria-hidden />Post the deal
                   </button>
                 )}
-                initialClient={{ firstName: s.firstName, lastName: s.lastName, phone: s.phone, dob: s.dob }}
-                initialDeal={{ leadSource: s.leadSource || null }}
+                initialClient={s.captured?.initialClient ?? { firstName: s.firstName, lastName: s.lastName, phone: s.phone, dob: s.dob }}
+                initialDeal={s.captured?.initialDeal ?? { leadSource: s.leadSource || null }}
                 title={`Post the deal for ${first}`}
-                description="What the call knew is filled in. Add the carrier, policy and premium, then post."
+                description="Check the client and policy details, then post."
                 autoOpen={s.key === autoOpenKey}
                 onOpenChange={(isOpen, how) => opened(s, isOpen, how.saved)}
               />

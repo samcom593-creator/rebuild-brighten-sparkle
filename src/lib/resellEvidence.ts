@@ -223,12 +223,12 @@ export function evidenceFor(subject: EvidenceSubject, index: EvidenceIndex, now:
     const day = evidenceDay(ph.last_sold_at, now);
     signals.push({
       key: "sold_call", points: POINTS.soldCall, label: day ? `Sold on a call ${day}` : "Sold on a call", tone: evidenceTone("sold_call"),
-      detail: `A ReadyMode call to this number ended in a sale (${plural(ph.sold_calls, "sale")}).`,
+      detail: `A dialer call to this number ended in a sale (${plural(ph.sold_calls, "sale")}).`,
     });
   } else if (nm && nm.sold_calls > 0) {
     signals.push({
       key: "sold_call", points: POINTS.soldCall / 2, label: "Sold on a call · same name", tone: evidenceTone("sold_call"), byNameOnly: true,
-      detail: "A ReadyMode sale is on file for somebody with the same name on a different number. Check it is the same person.",
+      detail: "A dialer sale is on file for somebody with the same name on a different number. Check it is the same person.",
     });
   }
 
@@ -281,7 +281,7 @@ export const EVIDENCE_META: Record<EvidenceKey, { title: string; hint: string; p
   },
   sold_call: {
     title: "Sold on a call",
-    hint: "A ReadyMode sale is on file",
+    hint: "A dialer sale is on file",
     points: `${POINTS.soldCall} points`,
   },
   lapse: {

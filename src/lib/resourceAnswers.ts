@@ -1,5 +1,5 @@
 // Resources: the answers agents ask the most (Sam 2026-12-09: "every single question you have to ask is within
-// resources"). No dialer how-to until Sam says the new dialer is in (12-09). Each answer names the button on the screen and links straight to it. Keep these in step with
+// resources"). The dialer how-to covers Galaxy Dialer only (Sam 2026-12-30: a new hire thought we still used the old one). Each answer names the button on the screen and links straight to it. Keep these in step with
 // the screens they describe; src/tests/lib/resourceAnswers.test.ts checks every link is a real route.
 
 export interface ResourceAnswer {
@@ -9,7 +9,7 @@ export interface ResourceAnswer {
   links: Array<{ label: string; to: string }>;
 }
 
-export const RESOURCE_TOPICS = ["Start here", "Leads", "Selling", "Licensing + contracting", "Money", "Team"] as const;
+export const RESOURCE_TOPICS = ["Start here", "Dialer", "Leads", "Selling", "Licensing + contracting", "Money", "Team"] as const;
 
 export const RESOURCE_ANSWERS: ResourceAnswer[] = [
   { topic: "Start here", q: "I just finished training. Can I dial today?",
@@ -18,6 +18,22 @@ export const RESOURCE_ANSWERS: ResourceAnswer[] = [
   { topic: "Start here", q: "Where's the welcome briefing?",
     a: "It's the first video on this page. Watch it before your first dial. It replaces the onboarding call.",
     links: [{ label: "Open the briefing", to: "/welcome" }] },
+
+  { topic: "Dialer", q: "Which dialer do we use?",
+    a: "Galaxy Dialer. It runs inside this site, so there is no second login and nothing to install. Use Chrome on a computer, put a headset on and allow the microphone.",
+    links: [{ label: "Open Galaxy Dialer", to: "/dashboard/dialer" }] },
+  { topic: "Dialer", q: "How do I start dialing?",
+    a: "Open Galaxy Dialer, pick your Lead type and tap Start dialing. Calls come one at a time. When someone answers, their name, lead information and the script are on the screen. Every call is recorded, so say so first.",
+    links: [{ label: "Open Galaxy Dialer", to: "/dashboard/dialer" }] },
+  { topic: "Dialer", q: "What do I tap when a call ends?",
+    a: "Tap what happened: Sold, Call back, Not interested, Voicemail, No answer, Dead air, Bad number or Do not call. Call back asks for a time. Sold pauses the dialer and opens Post a Deal with the lead's details filled in.",
+    links: [{ label: "Open Galaxy Dialer", to: "/dashboard/dialer" }] },
+  { topic: "Dialer", q: "The dialer has no sound or won't connect.",
+    a: "Tap the wrench on the dialer and run Check my connection, then Test my microphone. If that doesn't fix it, tap Restart my line. Still stuck? Use Tell the office in the same panel.",
+    links: [{ label: "Open Galaxy Dialer", to: "/dashboard/dialer" }, { label: "Support Desk", to: "/dashboard/help?tab=desk" }] },
+  { topic: "Dialer", q: "Where are my call recordings?",
+    a: "Tap My calls on the dialer. Calls show up within a few minutes, and you can filter them by date and length.",
+    links: [{ label: "Open my calls", to: "/dashboard/recordings" }] },
 
   { topic: "Leads", q: "How do I get leads?",
     a: "Check in on Home with \"I'm in lead training\". Your team gets a list of who checked in and sends each group its pack. The leads show up in My Leads.",
@@ -34,7 +50,7 @@ export const RESOURCE_ANSWERS: ResourceAnswer[] = [
     links: [{ label: "Open My Pipeline", to: "/dashboard/agent-pipeline" }] },
 
   { topic: "Selling", q: "What do I say on the call?",
-    a: "Watch Script Mastery and the Closer Operating System below, then listen to the top calls. Every objection has its answer in the Objections tab.",
+    a: "Watch Script Mastery and the Closer Operating System below, then listen to the top calls. The script is also on the dialer next to every call. Every objection has its answer in the Objections tab.",
     links: [{ label: "Top calls", to: "/dashboard/training/library?tab=calls" }, { label: "Objections", to: "/dashboard/training/library?tab=objections" }] },
   { topic: "Selling", q: "How do I quote and submit with Ethos?",
     a: "Watch \"Quoting and applying through Ethos\" below. It goes from the quote to a submitted application in about a minute.",

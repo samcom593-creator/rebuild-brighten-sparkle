@@ -59,7 +59,7 @@ function Metric({ label, value, detail }: { label: string; value: string; detail
 
 function ConversionFunnel({ calls, presentations, sold }: { calls: number; presentations: number; sold: number }) {
   const stages = [
-    { label: "Logged calls", value: calls, detail: "All Readymode call logs", color: "bg-primary" },
+    { label: "Logged calls", value: calls, detail: "Every call on the dialer", color: "bg-primary" },
     { label: "Presentations", value: presentations, detail: `${percent(presentations, calls)} of logged calls`, color: "bg-cyan-500" },
     { label: "Sales on presentations", value: sold, detail: `${percent(sold, presentations)} of presentations`, color: "bg-emerald-500" },
   ];
@@ -326,7 +326,7 @@ export function TrainingScorecard({ rows, team, benchmark, fromDay, throughDay, 
   return (
     <div className="space-y-4">
       <dl className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-        <Metric label="Readymode calls" value={show(calls)} detail={`${show(sum("calls_today"))} today${personal ? ` · ${show(personal.calls_per_day)}/dialing day` : ""}`} />
+        <Metric label="Dialer calls" value={show(calls)} detail={`${show(sum("calls_today"))} today${personal ? ` · ${show(personal.calls_per_day)}/dialing day` : ""}`} />
         <Metric label="Presentations" value={show(presentations)} detail={`${show(sum("presentations_today"))} today${personal ? ` · ${show(personal.presentations_per_day)}/dialing day` : ""}`} />
         <Metric label="Presentation close rate" value={percent(sold, presentations)} detail={`${show(sold)} sales on ${show(presentations)} confirmed presentations`} />
         <Metric label="Completed Sale results" value={show(sales)} detail={`${show(sales - sold)} on other calls`} />

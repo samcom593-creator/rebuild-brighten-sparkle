@@ -76,7 +76,7 @@ export const FLAG_BADGE: Record<string, { label: string; cls: string }> = {
   vantage: { label: "Vantage", cls: "bg-primary/15 border-primary/40 text-primary" },
   // MP-LEAD-PHONE-READYMODE: the dial number was swapped to the one ReadyMode actually
   // reached this client on (mat_lead_phone_fix / rewrite call link).
-  readymode_number: { label: "ReadyMode number", cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" },
+  readymode_number: { label: "Dialer number", cls: "bg-emerald-500/15 border-emerald-500/40 text-emerald-300" },
   // MP-LEAD-MANAGER-RM: a phone whose policy with us still stands. Held separately from do-not-call, never dropped.
   current_client: { label: "Current client", cls: "bg-rose-500/15 border-rose-500/40 text-rose-300" },
 };
@@ -112,7 +112,7 @@ export const TIER_LEGEND: Record<string, ReadonlyArray<{ tier: string; desc: str
   // The dialer pool is every lead in ReadyMode (MP-LEAD-MANAGER-RM, 2026-11-24), graded by what has
   // happened on the phone so far (v_pool_dialer). F is a lead the dialer has never called.
   dialer: [
-    { tier: "pos", desc: "Readymode POS campaign or a reported dialer sale. Verify current policy standing before advising the lead." },
+    { tier: "pos", desc: "Old dialer POS campaign or a reported dialer sale. Verify current policy standing before advising the lead." },
     { tier: "A", desc: "Warm. Booked an appointment, or got to bank or SSN and stopped" },
     { tier: "B", desc: "Talked to an agent, never bought" },
     { tier: "F", desc: "Fresh. Loaded in the dialer, never called yet" },

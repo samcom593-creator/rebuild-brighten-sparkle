@@ -2,7 +2,7 @@
 //
 // Rendered on /apply/success, /status/:id (ApplicationConfirmationV2) and the logged-in
 // ApplicantHome, so every surface shows the same three steps in the same order:
-//   1. Watch the 5-min video (new tab, so the applicant stays on this page)
+//   1. Watch the licensing video (new tab, so the applicant stays on this page)
 //   2. Get the course
 //   3. Upload your receipt (image or PDF) -> submit-licensing-proof
 // plus a "Not ready to buy? Ask us first" human path that is ALWAYS visible, including
@@ -160,14 +160,14 @@ export function LicensingProofStep({
       </div>
 
       <ol className="space-y-4">
-        <StepRow n={1} title="Watch the 5-min licensing video">
+        <StepRow n={1} title="Watch the licensing video">
           <a
             href={videoHref}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline-offset-2 hover:underline"
           >
-            <PlayCircle className="h-4 w-4" /> Watch the 5-min licensing video
+            <PlayCircle className="h-4 w-4" /> Watch the licensing video
           </a>
         </StepRow>
 

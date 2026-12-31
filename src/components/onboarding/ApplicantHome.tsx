@@ -105,7 +105,7 @@ function stepsFor(app: MyApplication, licensed: boolean): Step[] {
         key: "call",
         icon: CalendarCheck,
         title: "Watch your onboarding video",
-        body: "Five minutes: where to sign in, when to show up, your first week and where the training lives.",
+        body: "Where to sign in, when to show up, your first week and where the training lives.",
         primary: { label: "Watch the video", href: ONBOARDING_VIDEO.path },
       },
       {

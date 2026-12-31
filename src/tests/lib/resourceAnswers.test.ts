@@ -23,8 +23,9 @@ describe("Resources answers", () => {
     expect(searchResourceAnswers("zzzz")).toEqual([]);
     expect(searchResourceAnswers("  ")).toHaveLength(RESOURCE_ANSWERS.length);
   });
-  it("carries no dialer how-to until the new dialer is in", () => {
-    expect(JSON.stringify(RESOURCE_ANSWERS)).not.toMatch(/readymode|dialer/i);
+  it("answers dialer questions with Galaxy Dialer and never the closed one", () => {
+    expect(JSON.stringify(RESOURCE_ANSWERS)).not.toMatch(/ready ?mode/i);
+    expect(searchResourceAnswers("which dialer").map((a) => a.a).join()).toContain("Galaxy Dialer");
   });
   it("/dashboard/resources is its own page, not a redirect to Training", () => {
     expect(app).toContain('path="/dashboard/resources" element={<ProtectedRoute><Resources /></ProtectedRoute>}');

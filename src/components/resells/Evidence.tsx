@@ -169,7 +169,7 @@ export function EvidenceLegend({ tieBreak, id }: { tieBreak: string; id?: string
         <p className="text-foreground">The people with the most evidence come first. Each piece adds points:</p>
         <ul className="space-y-1">
           <li><span className="font-semibold text-foreground">Gave SSN and bank</span> on a call: {POINTS.ssnBank}</li>
-          <li><span className="font-semibold text-foreground">Sold on a ReadyMode call</span>: {POINTS.soldCall}</li>
+          <li><span className="font-semibold text-foreground">Sold on a dialer call</span>: {POINTS.soldCall}</li>
           <li>
             <span className="font-semibold text-foreground">Lapse</span>: {POINTS.lapsePending} if the lapse is pending; {POINTS.lapsedWithin6} if
             it lapsed within 6 months of starting, {POINTS.lapsedWithin12} within a year, {POINTS.lapsed} earlier

@@ -12,7 +12,7 @@ const read = (path: string) => readFileSync(resolve(ROOT, path), "utf8");
 describe("ReadyMode number on dropped leads", () => {
   it("badges a lead whose dial number came from ReadyMode", () => {
     const labels = flagBadges({ readymode_number: true }, false).map((b) => b.label);
-    expect(labels).toContain("ReadyMode number");
+    expect(labels).toContain("Dialer number");
   });
 
   it("never badges the replaced number itself (text values are not flags)", () => {

@@ -32,7 +32,7 @@ interface SourceReport {
 }
 
 const labels: Record<SourceRow["evidence"], string> = {
-  readymode: "Readymode export",
+  readymode: "Dialer log",
   assigned: "Galaxy assignment",
   inventory: "Inventory match",
   ambiguous: "Conflicting matches",
@@ -70,7 +70,7 @@ export function TrainingCallSources({ days, team, userId }: { days: number; team
         <>
           {campaigns.length > 0 && (
             <div className="space-y-2">
-              <h4 className="font-semibold">Readymode campaign performance</h4>
+              <h4 className="font-semibold">Dialer campaign performance</h4>
               <div className="grid gap-2 sm:grid-cols-2">
                 {campaigns.map((campaign) => {
                   const presentationRate = new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 })
@@ -95,11 +95,11 @@ export function TrainingCallSources({ days, team, userId }: { days: number; team
                   );
                 })}
               </div>
-              <p className="text-xs text-muted-foreground">Campaign and lead file come from the native Call Logs export. Sale results come from Readymode dispositions.</p>
+              <p className="text-xs text-muted-foreground">Campaign and lead file come from the dialer call log. Sale results come from the result saved on each call.</p>
             </div>
           )}
           <p className="text-muted-foreground">
-            {(stats.native ?? 0).toLocaleString()} from the Readymode export · {stats.assigned.toLocaleString()} with a Galaxy assignment · {stats.inventory.toLocaleString()} matched the imported inventory · {stats.ambiguous.toLocaleString()} conflicting · {stats.unknown.toLocaleString()} with source unavailable
+            {(stats.native ?? 0).toLocaleString()} from the dialer log · {stats.assigned.toLocaleString()} with a Galaxy assignment · {stats.inventory.toLocaleString()} matched the imported inventory · {stats.ambiguous.toLocaleString()} conflicting · {stats.unknown.toLocaleString()} with source unavailable
           </p>
           <p className="text-muted-foreground">
             {stats.unresolved_presentations} presentations labeled Not Available · {stats.presentation_links} with a vendor recording link · {stats.presentation_transcripts} with transcript evidence in Galaxy · {stats.presentation_grades ?? 0} graded
@@ -142,7 +142,7 @@ export function TrainingCallSources({ days, team, userId }: { days: number; team
           </details>
           {team && stats.identity_review.length > 0 && (
             <details>
-              <summary className="cursor-pointer font-medium">Review unlinked Readymode logins</summary>
+              <summary className="cursor-pointer font-medium">Review unlinked dialer logins</summary>
               <ul className="mt-2 space-y-1">
                 {stats.identity_review.map((row) => (
                   <li key={row.login ?? "missing-login"}>
@@ -178,7 +178,7 @@ const coverageColumns = [
   ["eligible", "Eligible assigned"],
   ["revealed", "Number revealed"],
   ["app_opened", "Call app opened"],
-  ["provider_attempt", "Readymode attempt"],
+  ["provider_attempt", "Dialer attempt"],
   ["outcome_logged", "Result logged"],
   ["no_activity_in_period", "No activity logged"],
   ["ready_without_activity", "Ready with no activity"],
@@ -288,7 +288,7 @@ export function TrainingAssignmentCoverage({ days, team, userId }: { days: numbe
             </table>
             </div>
           </details>
-          <p className="text-xs text-muted-foreground">Activity is measured during the selected period for current assignments. A lead is ready during its calling hours when it still needs a call and has no future callback. No activity logged means Galaxy found no app launch, matching outbound Readymode call or logged result.</p>
+          <p className="text-xs text-muted-foreground">Activity is measured during the selected period for current assignments. A lead is ready during its calling hours when it still needs a call and has no future callback. No activity logged means Galaxy found no app launch, matching outbound dialer call or logged result.</p>
         </>
       )}
     </section>
@@ -325,7 +325,7 @@ export function TrainingLeadCallEvidence({ days, team, userId }: { days: number;
           <table className="w-full text-left">
             <thead className="text-muted-foreground"><tr>
               <th>Category</th><th className="text-right">Number revealed</th>
-              <th className="text-right">Call app opened</th><th className="text-right">Readymode call matched</th>
+              <th className="text-right">Call app opened</th><th className="text-right">Dialer call matched</th>
             </tr></thead>
             <tbody>{evidence.data.map((row) => (
               <tr key={row.category} className="border-t">

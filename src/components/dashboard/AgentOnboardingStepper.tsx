@@ -189,7 +189,7 @@ function buildCompleteLaunchSteps(
       label: "Watch your onboarding video",
       detail: callBooked
         ? "Your onboarding call is on the calendar."
-        : "Five minutes: where to sign in, when to show up, your first week and where the training lives.",
+        : "Where to sign in, when to show up, your first week and where the training lives.",
       status: callBooked || hasWatchedOnboardingVideo() ? "complete" : licensed ? "available" : "locked",
       action_label: callBooked || !licensed ? null : "Watch the video",
       action_url: callBooked || !licensed ? null : ONBOARDING_VIDEO.path,

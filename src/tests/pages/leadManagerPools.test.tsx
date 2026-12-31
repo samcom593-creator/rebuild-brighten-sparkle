@@ -166,7 +166,7 @@ describe("Lead Manager pools", () => {
   it("opens separate Readymode and policy-info POS queues with the matching server filters", async () => {
     renderPage();
     fireEvent.click(screen.getByText("Lead type shortcuts"));
-    fireEvent.click(screen.getByRole("button", { name: "Readymode POS" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reported sales" }));
     loadPreview();
     await waitFor(() => expect(db.calls).toContainEqual(expect.objectContaining({
       fn: "lead_pool_counts", args: expect.objectContaining({ p_source: "dialer", p_filters: expect.objectContaining({ tiers: ["pos"] }) }),

@@ -1,3 +1,4 @@
+import "@testing-library/jest-dom/vitest";
 /** LeadsWaitingCard (MP-BEST-3, 2026-11-19): Home says when leads are waiting, and says nothing when none are. */
 import { render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -13,15 +14,19 @@ vi.mock("@/hooks/useAgentMomentum", () => ({ useAgentMomentum: () => ({
 // The day plan marks a first deal with a burst; jsdom has no canvas for it.
 vi.mock("@/lib/celebrate", async (orig) => ({ ...(await orig<typeof import("@/lib/celebrate")>()), celebrate: async () => undefined }));
 vi.mock("@/hooks/useLeadAccess", () => ({ useLeadAccess: () => ({ data: { allowed: access.allowed }, isPending: access.isPending, isError: access.isError }) }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: unknown[]) => { db.rpc(...args); return Promise.resolve(db.reply); } } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: (...args: unknown[]) => { db.rpc(...args);
+  // Translate the existing row fixtures to the server's count contract.
+  if (!Array.isArray(db.reply.data)) return Promise.resolve(db.reply);
+  const rows = db.reply.data.map((r: MyLeadRow) => ({ ...r, callable_now: r.callable_now === true }));
+  return Promise.resolve({ data: { ...leadsWaitingSummary(rows), posWaiting: 0 }, error: null }); } } }));
 
 import { LeadsWaitingCard } from "@/components/dashboard/LeadsWaitingCard";
-import { leadsWaitingSummary } from "@/lib/myLeads";
+import { leadsWaitingSummary, type MyLeadRow } from "@/lib/myLeads";
 
 const row = (n: number, status: string, callable_now: boolean | null = true) => ({ item_id: `i-${n}`, status, callable_now });
 function renderCard(cachedLeads?: unknown[], withPlan = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  if (cachedLeads) qc.setQueryData(["my-leads"], cachedLeads);
+  if (cachedLeads) qc.setQueryData(["my-leads", "waiting"], { ...leadsWaitingSummary(cachedLeads as MyLeadRow[]), posWaiting: 0 });
   return render(<QueryClientProvider client={qc}><MemoryRouter><LeadsWaitingCard withPlan={withPlan} /></MemoryRouter></QueryClientProvider>);
 }
 
@@ -40,6 +45,32 @@ describe("leadsWaitingSummary", () => {
 
 describe("LeadsWaitingCard", () => {
   beforeEach(() => { db.reply = { data: [], error: null }; db.rpc.mockClear(); access.allowed = true; access.isPending = false; access.isError = false; });
+
+  it("loads only the summary for 3,000 leads and keeps the policyholder count", async () => {
+    db.reply = { data: { open: 3000, toCall: 2700, callbacks: 20, neverCalled: 2500, closedHours: 120,
+      scheduled: 80, followupsWithoutTime: 40, held: 100, posWaiting: 505 }, error: null };
+    renderCard(undefined, true);
+    expect(await screen.findByText(/2700 ready · 20 due/)).toBeInTheDocument();
+    expect(db.rpc.mock.calls).toEqual([["my_lead_waiting_counts"]]);
+    expect(screen.getByText("505 POS ready")).toBeInTheDocument();
+  });
+
+  it("keeps Home usable while the counts function is missing during deploy", async () => {
+    db.reply = { data: null, error: { code: "PGRST202", message: "Function missing from schema cache" } };
+    renderCard(undefined, true);
+    const notice = await screen.findByTestId("leads-waiting-error");
+    expect(notice).toHaveAttribute("role", "status");
+    expect(notice).not.toHaveTextContent("PGRST202");
+    expect(screen.getByRole("link", { name: "Open My Leads" })).toHaveAttribute("href", "/dashboard/my-leads");
+    expect(db.rpc.mock.calls).toEqual([["my_lead_waiting_counts"]]);
+  });
+
+  it("does not silently show a partial count or fall back to a list", async () => {
+    db.reply = { data: { open: 3000, toCall: 200 }, error: null };
+    renderCard();
+    expect(await screen.findByTestId("leads-waiting-error")).toBeInTheDocument();
+    expect(db.rpc.mock.calls).toEqual([["my_lead_waiting_counts"]]);
+  });
 
   it("never recommends a held, scheduled or unconfirmed call in the producer plan", async () => {
     db.reply = { data: [

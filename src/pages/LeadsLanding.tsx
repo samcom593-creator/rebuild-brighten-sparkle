@@ -201,7 +201,7 @@ export default function LeadsLanding() {
             </div>
           </div>
           <div className="border-t border-slate-200 dark:border-border pt-8 flex justify-between items-center text-muted-foreground text-sm">
-            <p>&copy; 2026 Galaxy Financial. All rights reserved.</p>
+            <p>&copy; {new Date().getFullYear()} Galaxy Financial. All rights reserved.</p>
             <p>Galaxy — Hold the Standard.</p>
           </div>
         </div>

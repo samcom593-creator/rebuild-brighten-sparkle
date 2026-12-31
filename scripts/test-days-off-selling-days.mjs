@@ -68,6 +68,32 @@ try {
 
   await db.exec(once[1].replace("v_today - 14", "v_today - 12"));
   await assert.rejects(db.exec(patch), /no longer reads as expected/, "a changed function is refused, not half patched");
+  // The owner's month pace and the goal card's days left (20261231093000), with the counting query taken from each patched function.
+  const DAILY = "public.fn_daily_standard()", GOAL = "public.fn_goal_scorecard(uuid,date,date)";
+  await db.exec(body(await migration("20261218203000_owner_daily_standard_one_read.sql"), "fn_daily_standard"));
+  await db.exec(body(await migration("20261119040000_goal_income_split_trailing.sql"), "fn_goal_scorecard"));
+  const count = async today => {
+    const [daily, goal] = [await def(DAILY), await def(GOAL)];
+    const d = /select (count\(\*\) filter[^;]*?)\s+into v_biz_elapsed, v_biz_remaining([^;]*);/.exec(daily);
+    const g = /select count\(\*\) into v_biz_remaining([^;]*);/.exec(goal);
+    const month = `date_trunc('month', date '${today}')`, end = `(${month} + interval '1 month - 1 day')::date`;
+    const fill = sql => sql.replaceAll("v_today", `date '${today}'`).replaceAll("v_ms", `${month}::date`)
+      .replaceAll("v_me", end).replaceAll("v_win_start", `date '${today}'`).replaceAll("v_pe", end);
+    const one = (await db.query(fill(`select ${d[1].replace(/,\s*count/, " as gone, count")} as ahead ${d[2]}`))).rows[0];
+    const two = (await db.query(fill(`select count(*) as ahead ${g[1]}`))).rows[0];
+    return [one.gone, one.ahead, two.ahead].map(Number);
+  };
+  assert.deepEqual(await count("2027-01-01"), [1, 20, 21], "the old rule counted New Year's Day");
+  const goalPatch = await migration("20261231093000_days_off_goal_pace.sql");
+  await db.exec(goalPatch);
+  const both = [await def(DAILY), await def(GOAL)];
+  await db.exec(goalPatch);
+  assert.deepEqual([await def(DAILY), await def(GOAL)], both, "a second run changes nothing");
+  assert.deepEqual(await count("2027-01-01"), [0, 20, 20]);
+  assert.deepEqual(await count("2027-01-04"), [1, 19, 20]);
+  assert.deepEqual(await count("2026-12-24"), [18, 4, 5], "Christmas is not a day left");
+  assert.deepEqual(await count("2027-02-10"), [8, 12, 13], "a month with no day off is unchanged");
+
   console.log(`days off: streak, pace and ${rows.length} owner windows agree`);
 } finally {
   await db.close();

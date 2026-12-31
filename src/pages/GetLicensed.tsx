@@ -311,7 +311,7 @@ export default function GetLicensed() {
           <div className="grid items-center gap-5 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.45fr)] lg:gap-7">
             <div>
               <div className="mb-4 flex items-center gap-3">
-                <span className="font-mono text-[13px] tracking-wider text-primary/80">01</span>
+                <span className="font-mono text-[13px] tracking-wider text-primary">01</span>
                 <span className="h-px flex-1 bg-border/40" />
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15">
                   <PlayCircle className="h-5 w-5 text-primary" />
@@ -351,7 +351,7 @@ export default function GetLicensed() {
           <div className="grid items-center gap-5 lg:grid-cols-[minmax(0,0.72fr)_minmax(0,1.45fr)] lg:gap-7">
             <div>
               <div className="mb-4 flex items-center gap-3">
-                <span className="font-mono text-[13px] tracking-wider text-primary/80">02</span>
+                <span className="font-mono text-[13px] tracking-wider text-primary">02</span>
                 <span className="h-px flex-1 bg-border/40" />
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary/15">
                   <Crown className="h-5 w-5 text-primary" />
@@ -408,7 +408,7 @@ export default function GetLicensed() {
           {/* Step 3 — Licensing Guide */}
           <GlassCard className="p-5 sm:p-6 flex flex-col">
             <div className="flex items-center gap-3 mb-3">
-              <span className="text-[13px] font-mono tracking-wider text-primary/80">
+              <span className="text-[13px] font-mono tracking-wider text-primary">
                 03
               </span>
               <span className="h-px flex-1 bg-border/40" />
@@ -506,7 +506,7 @@ export default function GetLicensed() {
           {/* Step 4 — Course */}
           <GlassCard className="p-5 sm:p-6 flex flex-col">
             <div className="flex items-center gap-3 mb-3">
-              <span className="text-[13px] font-mono tracking-wider text-primary/80">
+              <span className="text-[13px] font-mono tracking-wider text-primary">
                 04
               </span>
               <span className="h-px flex-1 bg-border/40" />

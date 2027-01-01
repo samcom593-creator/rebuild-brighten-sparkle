@@ -226,8 +226,8 @@ const handler = async (req: Request): Promise<Response> => {
         </p>
         
         <div style="background: rgba(16, 185, 129, 0.15); border: 2px solid rgba(16, 185, 129, 0.4); border-radius: 16px; padding: 24px; margin-bottom: 24px; text-align: center;">
-          <h2 style="margin: 0 0 8px 0; font-size: 22px; font-weight: 800; color: #10b981;">🎯 Get Licensed Within 2 Weeks</h2>
-          <p style="margin: 0; font-size: 16px; color: #e5e7eb;">and <strong style="color: #10b981;">everything is paid for</strong> — licensing costs, training, all of it.</p>
+          <h2 style="margin: 0 0 8px 0; font-size: 22px; font-weight: 800; color: #10b981;">🎯 Your First Goal: Get Licensed</h2>
+          <p style="margin: 0; font-size: 16px; color: #e5e7eb;">${LICENSING_COST.short}</p>
         </div>
 
         <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.7; color: #e5e7eb;">

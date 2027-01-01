@@ -8,7 +8,7 @@
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   BOARD_MONTHLY_MINIMUM,
   BoardShapeError,
@@ -236,9 +236,15 @@ describe("the custom date range", () => {
     expect(customRangeError("2026-10-01", "2026-12-02")).toContain("62 days or fewer");
   });
 
-  it("reads a range inside a sentence", () => {
-    expect(customRangePhrase("2026-11-01", "2026-11-10")).toBe("Nov 1 – Nov 10");
-    expect(customRangePhrase("2026-11-03", "2026-11-03")).toBe("on Nov 3");
+  it("reads a range inside a sentence, with the year only when it is not this year", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-11-20T12:00:00"));
+      expect(customRangePhrase("2026-11-01", "2026-11-10")).toBe("Nov 1 – Nov 10");
+      expect(customRangePhrase("2026-11-03", "2026-11-03")).toBe("on Nov 3");
+      vi.setSystemTime(new Date("2027-01-02T12:00:00"));
+      expect(customRangePhrase("2026-11-01", "2026-11-10")).toBe("Nov 1, 2026 – Nov 10, 2026");
+    } finally { vi.useRealTimers(); }
   });
 });
 

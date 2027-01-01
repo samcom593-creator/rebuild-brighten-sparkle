@@ -43,6 +43,9 @@ describe("TeamMap · watch it grow (owner, 2026-12-11)", () => {
   });
 
   it("stops when the viewer flies somewhere else", () => {
+    // The button needs someone who joined this month, so the month is pinned to the fixture's.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T15:00:00"));
     render(<TeamMap rows={rows} onOpen={() => {}} homeId="o" />);
     fireEvent.click(screen.getByRole("button", { name: "Watch it grow" }));
     expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy();

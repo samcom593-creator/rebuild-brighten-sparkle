@@ -30,7 +30,7 @@ async function renderReceipts(count: number) {
   const heading = panel.getByText(`${count} platform changes live`);
   expect(panel.container.querySelector("li")).toBeNull();
   fireEvent.click(heading);
-  const showAll = await panel.findByText(`Show all ${count} receipts`);
+  const showAll = await panel.findByText(`Show all ${count} receipts`, {}, { timeout: 7000 }); // ~850 files load here
   const list = () => Array.from(panel.container.querySelectorAll("li"), li => [
     li.textContent, li.querySelector("a")?.getAttribute("href"),
   ]);

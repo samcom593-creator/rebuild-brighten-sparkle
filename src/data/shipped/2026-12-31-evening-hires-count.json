@@ -1,0 +1,5 @@
+{
+  "ts": "2026-12-31",
+  "label": "Recruiting badges now count people hired in the evening, and December's missed day badges are added.",
+  "commit": "evening-hires-count"
+}

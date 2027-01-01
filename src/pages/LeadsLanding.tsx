@@ -175,7 +175,7 @@ export default function LeadsLanding() {
           <div className="grid md:grid-cols-4 gap-8 mb-8">
             <div>
               <h3 className="font-bold text-foreground mb-4">Galaxy Financial</h3>
-              <p className="text-muted-foreground text-sm">Warm life insurance leads. Leads and dialer access for life insurance agents.</p>
+              <p className="text-muted-foreground text-sm">Leads and dialer access for life insurance agents.</p>
             </div>
             <div>
               <h4 className="font-semibold text-foreground mb-4">Product</h4>

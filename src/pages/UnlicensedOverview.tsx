@@ -31,7 +31,7 @@ const steps = [
 ];
 
 export default function UnlicensedOverview() {
-  usePageTitle("Your first 2 months at Galaxy — from unlicensed to first check");
+  usePageTitle("From unlicensed to your first check at Galaxy");
 
   return (
     <main
@@ -79,8 +79,9 @@ export default function UnlicensedOverview() {
           The 4 steps to your first check
         </h2>
         <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
-          Licensing runs about 4 weeks. First commission typically follows
-          inside 30 days after that. Your pace decides the ceiling.
+          How long licensing takes depends on your state, your course and your
+          exam date. Your first commission comes after you're contracted and
+          your first policy is issued and paid.
         </p>
         <ol className="space-y-4">
           {steps.map((s) => (

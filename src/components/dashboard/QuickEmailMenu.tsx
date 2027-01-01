@@ -62,7 +62,9 @@ const getEmailContent = (
   licenseStatus: QuickEmailMenuProps["licenseStatus"],
 ): { subject: string; html: string } => {
   const firstName = name.split(" ")[0];
-  const callbackLink = licenseStatus === "licensed" ? SCHEDULING_LINKS.licensed : SCHEDULING_LINKS.unlicensed;
+  const callbackLink = licenseStatus === "licensed" ? SCHEDULING_LINKS.licensed
+    // The licensing call needs a course receipt first; the 10-minute questions call is open to anyone.
+    : SCHEDULING_LINKS.questions ?? SCHEDULING_LINKS.unlicensed;
   
   const templates: Record<EmailTemplate, { subject: string; html: string }> = {
     cold_licensed: {
@@ -75,7 +77,7 @@ const getEmailContent = (
     },
     followup1_licensed: {
       subject: `Quick follow-up, ${firstName}`,
-      html: `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;padding:20px;"><h2>Hi ${firstName},</h2><p>Following up from our last conversation. Two new agents wrote $5K in their first week last month — both came from where you're sitting right now.</p><p>If you're still open, grab a time: <a href="${callbackLink}">${callbackLink}</a></p><p>If timing's off, just tell me when to check back.</p><p>— Sam<br/>Galaxy Financial</p></body></html>`,
+      html: `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;padding:20px;"><h2>Hi ${firstName},</h2><p>Following up from our last conversation.</p><p>If you're still open, grab a time: <a href="${callbackLink}">${callbackLink}</a></p><p>If timing's off, just tell me when to check back.</p><p>— Sam<br/>Galaxy Financial</p></body></html>`,
     },
     followup2_licensed: {
       subject: `Last check, ${firstName}`,
@@ -91,7 +93,7 @@ const getEmailContent = (
     },
     licensing_reminder: {
       subject: `${firstName} — your licensing course is waiting`,
-      html: `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;padding:20px;"><h2>Hi ${firstName},</h2><p>Your pre-licensing course is paid for and sitting there. The longer it sits, the more material you re-read on attempt #2.</p><p>Set a target exam date this week and reply with it. I'll hold you to it.</p><p>— Sam<br/>Galaxy Financial</p></body></html>`,
+      html: `<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;padding:20px;"><h2>Hi ${firstName},</h2><p>Your pre-licensing course is still waiting on you. The longer it sits, the more you have to re-read.</p><p>Set a target exam date this week and reply with it. I'll hold you to it.</p><p>— Sam<br/>Galaxy Financial</p></body></html>`,
     },
     licensing_checkin: {
       subject: `Need Help With Licensing?`,
@@ -152,17 +154,19 @@ export function QuickEmailMenu({
         applicationId, 
         agentId, 
         templateType: selectedTemplate,
-        customSubject,
-        customBody,
+        // The preview modal passes nothing when the sender made no edits, and the server then
+        // mailed its own, different template. Always send exactly what was previewed.
+        customSubject: customSubject ?? previewContent.subject,
+        customBody: customBody ?? previewContent.html,
         leadSource,
       });
 
       toast.success(`${emailTemplateLabels[selectedTemplate]} email sent!`);
       setPreviewOpen(false);
       onEmailSent?.();
-    } catch (err: any) {
+    } catch (err) {
       console.error("Failed to send email:", err);
-      toast.error(err.message || "Failed to send email");
+      toast.error((err instanceof Error && err.message) || "Failed to send email");
     } finally {
       setSendingTemplate(null);
     }

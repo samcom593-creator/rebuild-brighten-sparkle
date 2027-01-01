@@ -357,9 +357,12 @@ export default function MyLeads() {
       return { item: item.item_id, phone: data.phone, grantAt: item.granted_at, startingRun:item.startingRun };
     },
     onSuccess: (result) => {
-      setOwedResult(null);
+      // Opened from the "tap what happened" box: the box stays and nothing unfolds above it, so the number shows up
+      // where the agent just tapped instead of pushing it off screen.
+      const fromOwedBox = owedResult?.item === result.item;
+      if (!fromOwedBox) setOwedResult(null);
       setRevealed(result);
-      setDetailOpen(new Set([result.item]));
+      if (!fromOwedBox) setDetailOpen(new Set([result.item]));
       if (!workBundle && !result.startingRun) void qc.invalidateQueries({ queryKey: MY_LEADS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: ["my-lead-detail", result.item] });
       void qc.invalidateQueries({ queryKey: ["my-lead-source-history", result.item] });
@@ -1074,10 +1077,17 @@ export default function MyLeads() {
                         )}
                         {!workBundle && capture(l)}
                         {owedResult?.item === l.item_id && (
-                          <p role="status" data-testid="lead-result-owed" className="my-lead-owed">
-                            <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            <span><strong>Tap what happened with {owedResult.name}.</strong> Your next lead opens right after.</span>
-                          </p>
+                          <div data-testid="lead-result-owed" className="my-lead-owed flex-wrap">
+                            <p role="status" className="flex min-w-0 items-center gap-2">
+                              <ArrowDown className="h-4 w-4 shrink-0" aria-hidden="true" />
+                              <span><strong>Tap what happened with {owedResult.name}.</strong> Your next lead opens right after.</span>
+                            </p>
+                            {/* 2026-12-31: an agent opened a number, never called it, and was refused 7 other leads in a row.
+                                Every button here was a call result, and the number sat above the screen. */}
+                            <div className="flex w-full flex-wrap items-center gap-x-2 text-sm" data-testid="lead-owed-call">
+                              <span>Not called yet?</span>{dialControl(l)}
+                            </div>
+                          </div>
                         )}
                         <div className="space-y-2">
                           <div className={cn("flex flex-wrap items-center gap-2", owedResult?.item === l.item_id && "my-lead-owed-actions")}>

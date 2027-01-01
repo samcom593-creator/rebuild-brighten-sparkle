@@ -6,6 +6,7 @@ import fs from "fs";
 import { componentTagger } from "lovable-tagger";
 import { VitePWA } from "vite-plugin-pwa";
 import { hostedPreview, isolatedPreviewHtml } from "./config/hostedPreview";
+import { publicPageHtmlPlugin } from "./config/publicPageHtml";
 import { inspectVslSync } from "./scripts/check-vsl-sync.mjs";
 import {
   buildLandingCss,
@@ -101,6 +102,7 @@ export default defineConfig(({ mode }) => ({
       },
     },
     versionEmitPlugin(),
+    publicPageHtmlPlugin(),
     vslSyncCheckPlugin(),
     landingCssBuildPlugin(),
     react(),

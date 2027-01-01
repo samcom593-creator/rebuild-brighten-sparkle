@@ -56,31 +56,11 @@ const getEmailHtml = (firstName: string, trackingClickUrl: string, trackingPixel
     </div>
     
     <div style="background:linear-gradient(145deg,#1a1a2e,#16213e);border-radius:16px;padding:32px;border:1px solid rgba(20,184,166,0.2);">
-      <h2 style="font-size:22px;margin:0 0 20px 0;color:#ffffff;">Hey ${firstName}, a lot has changed since you applied.</h2>
+      <h2 style="font-size:22px;margin:0 0 20px 0;color:#ffffff;">Hey ${firstName}, still interested in Galaxy?</h2>
       
       <p style="font-size:16px;line-height:1.7;color:#d1d5db;margin:0 0 24px 0;">
-        You applied to Galaxy Financial before — and since then, our team has been on a tear. The results speak for themselves:
+        You applied to Galaxy Financial before. If you still want to sell life insurance, you can pick it back up any time.
       </p>
-      
-      <!-- Stats Block -->
-      <div style="margin:0 0 28px 0;">
-        <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
-          <tr>
-            <td width="50%" style="padding:0 6px 0 0;">
-              <div style="background:linear-gradient(135deg,rgba(20,184,166,0.15),rgba(20,184,166,0.05));border:1px solid rgba(20,184,166,0.3);border-radius:12px;padding:20px;text-align:center;">
-                <div style="font-size:22px;font-weight:bold;color:#14b8a6;margin-bottom:6px;">$20,000+</div>
-                <div style="font-size:13px;color:#d1d5db;line-height:1.4;">produced by every<br>agent last month</div>
-              </div>
-            </td>
-            <td width="50%" style="padding:0 0 0 6px;">
-              <div style="background:linear-gradient(135deg,rgba(14,165,233,0.15),rgba(14,165,233,0.05));border:1px solid rgba(14,165,233,0.3);border-radius:12px;padding:20px;text-align:center;">
-                <div style="font-size:22px;font-weight:bold;color:#0ea5e9;margin-bottom:6px;">$10,000+</div>
-                <div style="font-size:13px;color:#d1d5db;line-height:1.4;">deposited by every<br>agent last month</div>
-              </div>
-            </td>
-          </tr>
-        </table>
-      </div>
       
       <p style="font-size:16px;line-height:1.7;color:#ffffff;margin:0 0 12px 0;font-weight:600;">
         Here's what you get when you join:
@@ -221,7 +201,7 @@ const handler = async (req: Request): Promise<Response> => {
       from: "Galaxy Financial <notifications@galaxyfinancial.org>",
       to: [email],
       cc: ccList.length > 0 ? ccList : undefined,
-      subject: "We've Grown Since You Applied — See What's Changed",
+      subject: "Still interested in Galaxy?",
       html,
     });
 

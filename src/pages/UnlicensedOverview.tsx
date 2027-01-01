@@ -21,12 +21,12 @@ const steps = [
   {
     n: 3,
     title: "Make your first dial",
-    body: "Warm leads + a proven script. Your manager runs your first dial with you on the line.",
+    body: "We give you leads, a dialer and a proven script. Your manager runs your first dial with you on the line.",
   },
   {
     n: 4,
     title: "Lock in your first close",
-    body: "You dial warm leads with a proven script and your manager on the line. Your first paid policy issues, and your commission check follows.",
+    body: "You dial with a proven script and your manager on the line. Your first paid policy issues, and your commission check follows.",
   },
 ];
 

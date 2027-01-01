@@ -579,8 +579,8 @@ const handler = async (req: Request): Promise<Response> => {
 
                 <h3 style="color: #111827; margin-bottom: 15px;">Why Join Galaxy?</h3>
                 <ul style="color: #4b5563; line-height: 1.8;">
-                  <li>💰 70%–145% commissions, paid weekly</li>
-                  <li>📈 Warm leads delivered daily</li>
+                  <li>💰 70%–145% commissions</li>
+                  <li>📈 Leads and a dialer provided</li>
                   <li>🎯 Real training and mentorship from day one</li>
                   <li>🚀 Fast-track onboarding for licensed agents</li>
                 </ul>

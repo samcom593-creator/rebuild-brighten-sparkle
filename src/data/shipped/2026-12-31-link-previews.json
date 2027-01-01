@@ -1,0 +1,5 @@
+{
+  "ts": "2026-12-31",
+  "label": "A shared link to a public page now shows that page's own title and text.",
+  "commit": "link-previews"
+}

@@ -215,7 +215,7 @@ async function sendStep(supabase: any, resendKey: string, app: any, step: number
       subject: `${firstName}, here's your licensing roadmap`,
       html: emailWrap(`
         <h2 style="font-family:Syne,sans-serif;font-size:22px;margin:0 0 12px;color:#22d3a5">Welcome to Galaxy, ${firstName}.</h2>
-        <p>Getting licensed is your first step to building a 6-figure income. Here's the roadmap:</p>
+        <p>Getting licensed is your first step. Here's the roadmap:</p>
         <ol style="line-height:1.9;color:rgba(255,255,255,0.85)">
           <li>Purchase your pre-licensing course (we recommend ExamFX)</li>
           <li>Study 1–2 hours daily — most pass within 2–4 weeks</li>
@@ -245,7 +245,6 @@ async function sendStep(supabase: any, resendKey: string, app: any, step: number
       html: emailWrap(`
         <h2 style="font-family:Syne,sans-serif;font-size:22px;margin:0 0 12px;color:#f59e0b">Final push, ${firstName}.</h2>
         <p>You've come this far — every day without your license is money on the table.</p>
-        <p>Top-earning agents start making $5,000+/month within 60 days of getting licensed.</p>
         <p>Reply with your test date and I'll make sure you're ready.</p>
         <p style="margin-top:20px">— Sam, Galaxy Financial</p>
       `),

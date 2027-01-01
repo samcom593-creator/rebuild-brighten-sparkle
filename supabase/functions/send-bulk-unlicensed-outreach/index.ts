@@ -106,7 +106,7 @@ serve(async (req) => {
 
 <tr><td style="padding:30px;">
 <p style="color:#333;font-size:16px;line-height:1.6;margin:0 0 16px;">
-Our average agent does <strong>$20,000 in production within their first month</strong>. Here's how to get started:
+You applied to Galaxy and you're not licensed yet. Here's how to get started:
 </p>
 
 ${progressNote}
@@ -115,12 +115,12 @@ ${progressNote}
 <tr><td style="padding:20px;">
 <p style="margin:0 0 8px;color:#333;font-size:14px;"><strong>Step 1:</strong> Get your life insurance license (we guide you through it)</p>
 <p style="margin:0 0 8px;color:#333;font-size:14px;"><strong>Step 2:</strong> Complete our virtual sales bootcamp</p>
-<p style="margin:0;color:#333;font-size:14px;"><strong>Step 3:</strong> Start working unlimited warm leads</p>
+<p style="margin:0;color:#333;font-size:14px;"><strong>Step 3:</strong> Get contracted and start working leads</p>
 </td></tr>
 </table>
 
 <p style="color:#333;font-size:14px;line-height:1.6;margin:0 0 24px;">
-We provide <strong>free CRM, free dialer, 50+ carrier contracts</strong>, and 72-hour commission payouts. Everything you need to succeed.
+You get training, a CRM and a dialer. Ask us about carriers and pay on your call.
 </p>
 
 <!-- CTAs -->
@@ -194,7 +194,7 @@ We provide <strong>free CRM, free dialer, 50+ carrier contracts</strong>, and 72
             from: "Galaxy Financial <notifications@galaxyfinancial.org>",
             to: [app.email],
             cc: [ADMIN_EMAIL],
-            subject: `${safeFirst}, Your $20K/Month Opportunity Awaits 🚀`,
+            subject: `${safeFirst}, your next step to getting licensed`,
             html: emailHtml,
           }),
         });

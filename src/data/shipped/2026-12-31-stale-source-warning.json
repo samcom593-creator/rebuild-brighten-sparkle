@@ -1,0 +1,5 @@
+{
+  "ts": "2026-12-31",
+  "label": "Owner Home no longer says production is delayed because of deal sources that closed months ago.",
+  "commit": "stale-source-warning"
+}

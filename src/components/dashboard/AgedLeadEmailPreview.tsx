@@ -56,7 +56,7 @@ function getEmailPreviewHtml(firstName: string) {
             </li>
             <li style="margin-bottom:10px;display:flex;align-items:center;gap:8px;font-size:14px;">
               <span style="color:#d9a41a;font-weight:bold;">✓</span>
-              Unlimited warm leads provided daily
+              Leads and a dialer provided
             </li>
             <li style="margin-bottom:10px;display:flex;align-items:center;gap:8px;font-size:14px;">
               <span style="color:#d9a41a;font-weight:bold;">✓</span>
@@ -64,7 +64,7 @@ function getEmailPreviewHtml(firstName: string) {
             </li>
             <li style="margin-bottom:0;display:flex;align-items:center;gap:8px;font-size:14px;">
               <span style="color:#d9a41a;font-weight:bold;">✓</span>
-              No cold calling — work from anywhere
+              Work from anywhere
             </li>
           </ul>
         </div>
@@ -76,9 +76,6 @@ function getEmailPreviewHtml(firstName: string) {
           </a>
         </div>
         
-        <p style="font-size:13px;color:#f59e0b;text-align:center;margin:16px 0 0 0;font-weight:600;">
-          ⚡ We're only accepting a limited number of new agents this month.
-        </p>
         
         <div style="border-top:1px solid rgba(255,255,255,0.1);margin-top:24px;padding-top:16px;">
           <p style="font-size:14px;color:#9ca3af;margin:0;">

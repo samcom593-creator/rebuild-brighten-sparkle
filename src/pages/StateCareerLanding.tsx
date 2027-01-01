@@ -115,7 +115,7 @@ export default function StateCareerLanding() {
       return { el, created };
     };
 
-    const desc = `Hiring licensed and unlicensed life insurance agents in ${cfg.name}. Work from home, A-rated carriers, lead supply, no cold-calling. 1099 contractor, commission only. Top first-year producers have written ${TOP_PRODUCER_EARNINGS} in commissions.`;
+    const desc = `Hiring licensed and unlicensed life insurance agents in ${cfg.name}. Work from home, A-rated carriers, leads and dialer provided. 1099 contractor, commission only. Top first-year producers have written ${TOP_PRODUCER_EARNINGS} in commissions.`;
     const url = `https://galaxyfinancial.org/careers/${cfg.slug}`;
 
     const meta1 = setMeta("description", desc);
@@ -174,7 +174,7 @@ export default function StateCareerLanding() {
     jobLocationType: "TELECOMMUTE",
     industry: "Insurance",
     occupationalCategory: "41-3021 Insurance Sales Agents",
-    qualifications: "Self-starter. Phone-ready. Coachable. Life insurance license is a plus but not required — we sponsor licensing through the Galaxy Sales Academy.",
+    qualifications: "Self-starter. Phone-ready. Coachable. Life insurance license is a plus but not required to apply. We walk you through getting licensed.",
     skills: "Sales, communication, follow-through, time management, work ethic",
     workHours: "Flexible — set your own schedule. Most full-time agents work 35-50 hours/week.",
     directApply: false,
@@ -238,9 +238,9 @@ export default function StateCareerLanding() {
           <h2 className="text-xl font-bold mb-4">What you get with Galaxy in {cfg.name}</h2>
           <ul className="space-y-2 text-sm">
             {[
-              `A-rated carrier appointments across multiple product lines — write business in ${cfg.name} from day one`,
-              "Lead supply: exclusive web + dialer leads, no cold calling",
-              "Free Sales Academy training (licensing sponsorship available)",
+              `A-rated carrier appointments across multiple product lines — write business in ${cfg.name} once you are licensed and contracted`,
+              "Lead supply: leads and a dialer are provided, you make the calls",
+              "Free Sales Academy training, with a step-by-step licensing guide",
               "Live training calls multiple times a week — including Sam James",
               "1099 contractor — set your own schedule, work from anywhere in the US",
               "Path to leadership: top producers build their own downline + override income",
@@ -263,7 +263,7 @@ export default function StateCareerLanding() {
             </li>
             <li className="flex items-start gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
-              <span>{cfg.name} life insurance license (or willingness to get licensed — we sponsor)</span>
+              <span>{cfg.name} life insurance license (or willingness to get licensed)</span>
             </li>
             <li className="flex items-start gap-2">
               <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />

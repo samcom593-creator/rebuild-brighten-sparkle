@@ -26,23 +26,11 @@ function getEmailPreviewHtml(firstName: string) {
       </div>
       
       <div style="background:linear-gradient(145deg,#1a1a2e,#16213e);border-radius:16px;padding:28px;border:1px solid rgba(20,184,166,0.2);">
-        <h2 style="font-size:20px;margin:0 0 16px 0;color:#ffffff;">Hey ${firstName}, a lot has changed since you applied.</h2>
+        <h2 style="font-size:20px;margin:0 0 16px 0;color:#ffffff;">Hey ${firstName}, still interested in Galaxy?</h2>
         
         <p style="font-size:15px;line-height:1.7;color:#d1d5db;margin:0 0 20px 0;">
-          You applied to Galaxy Financial before — and since then, our team has been on a tear. The results speak for themselves:
+          You applied to Galaxy Financial before. If you still want to sell life insurance, you can pick it back up any time.
         </p>
-        
-        <!-- Stats Block -->
-        <div style="display:flex;gap:12px;margin:0 0 24px 0;">
-          <div style="flex:1;background:linear-gradient(135deg,rgba(20,184,166,0.15),rgba(20,184,166,0.05));border:1px solid rgba(20,184,166,0.3);border-radius:12px;padding:16px;text-align:center;">
-            <div style="font-size:22px;font-weight:bold;color:#d9a41a;margin-bottom:4px;">$20,000+</div>
-            <div style="font-size:12px;color:#d1d5db;line-height:1.4;">produced by every<br>agent last month</div>
-          </div>
-          <div style="flex:1;background:linear-gradient(135deg,rgba(14,165,233,0.15),rgba(14,165,233,0.05));border:1px solid rgba(14,165,233,0.3);border-radius:12px;padding:16px;text-align:center;">
-            <div style="font-size:22px;font-weight:bold;color:#0ea5e9;margin-bottom:4px;">$10,000+</div>
-            <div style="font-size:12px;color:#d1d5db;line-height:1.4;">deposited by every<br>agent last month</div>
-          </div>
-        </div>
         
         <p style="font-size:15px;line-height:1.7;color:#ffffff;margin:0 0 10px 0;font-weight:600;">
           Here's what you get when you join:
@@ -139,7 +127,7 @@ export function AgedLeadEmailPreview({
               </div>
               <div className="flex items-center gap-2 text-sm">
                 <span className="text-muted-foreground">Subject:</span>
-                <span className="text-foreground font-medium">We've Grown Since You Applied — See What's Changed</span>
+                <span className="text-foreground font-medium">Still interested in Galaxy?</span>
               </div>
             </div>
             

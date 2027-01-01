@@ -5,6 +5,7 @@ import { gateResend } from "../_shared/resend-gate.ts";
 import { buildAppUrl } from "../_shared/apex.ts";
 import { requireSendAuth } from "../_shared/require-send-auth.ts";
 import { readSlackInviteUrl } from "../_shared/slack-invite.ts";
+import { LICENSING_COST } from "../_shared/licensing-cost.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -92,9 +93,9 @@ serve(async (req: Request) => {
                     </p>
 
                     <div style="background: rgba(20,184,166,0.1); border: 1px solid rgba(20,184,166,0.3); border-radius: 8px; padding: 16px; margin: 0 0 20px;">
-                      <p style="color: #14b8a6; font-weight: bold; margin: 0 0 8px;">🎉 LICENSE INCENTIVE</p>
+                      <p style="color: #14b8a6; font-weight: bold; margin: 0 0 8px;">LICENSING COSTS</p>
                       <p style="color: #e2e8f0; font-size: 14px; margin: 0;">
-                        If you receive your license <strong>within 2 weeks of your application date</strong>, the licensing cost is covered by Galaxy!
+                        ${LICENSING_COST.short}
                       </p>
                     </div>
 

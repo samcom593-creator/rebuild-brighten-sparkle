@@ -422,7 +422,7 @@ export const CareerPathwaySection = forwardRef<HTMLElement>(function CareerPathw
         <SectionHeading
           badge="Career Path"
           title="Your 17-Step Career Path"
-          subtitle="Licensed in 4 weeks. First commission in 30 days. Your own agency in 18 months. The path is the path — your job is to walk it."
+          subtitle="Get licensed. Earn your first commission. Build your own agency. The path is the path. Your job is to walk it."
         />
 
         {/* Career Phases */}

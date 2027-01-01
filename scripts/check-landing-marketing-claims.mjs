@@ -314,6 +314,10 @@ const SUPERLATIVE_PATTERNS = [
   // posted a deal and 136 of 901 unlicensed applicants had a license date. A promise about what
   // "most" people do, on a deal or a license, needs a live number behind it.
   /\b(?:most|half|the\s+average)\b[^.!?<{]{0,60}\b(?:agents?|candidates?|applicants?|recruits?|hires?|people)\b[^.!?<{]{0,60}\b(?:first\s+(?:deal|sale|policy|check)|licensed)\b[^.!?<{]{0,40}\b(?:days?|weeks?|months?)\b/gi,
+  // 2026-12-31: /unlicensed-overview said "First commission typically follows inside 30 days after
+  // that". Of 243 agents who joined 45 to 365 days earlier, 26 had a first deal within 30 days of
+  // joining and 69 ever had one. No day count may be promised for a first commission, check or deal.
+  /\bfirst\s+(?:commission|(?:pay)?check|deal|sale|policy)\b[^.!?<{]{0,60}\b(?:in|inside|within)\s+(?:about\s+)?\d+\s+(?:days?|weeks?|months?)\b/gi,
   /\bhalf\s+(?:of\s+)?our\s+(?:top\s+)?(?:producers|agents)\b/gi,
 ];
 

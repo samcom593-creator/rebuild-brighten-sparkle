@@ -2,7 +2,7 @@
  * OVERHAUL-1 (2026-10-29): the pure rules behind "Your link" and "Make a link" on Invite an agent
  * and Refer a recruit. What a link carries, how long it works, and the words people read.
  */
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   DEFAULT_TEMPORARY_HOURS,
@@ -156,6 +156,9 @@ describe("the words that go with a shared link", () => {
   });
 
   it("drafts an email that says the rules: once, this address only, and when it stops", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-04T12:00:00Z"));
+    onTestFinished(() => { vi.useRealTimers(); });
     const href = emailHref({
       to: "mary@example.com", kind: "hire", url, orgName: "Galaxy Financial", firstName: "Mary",
       permanent: false, expiresAt: "2026-11-05T03:57:00Z", recipientLocked: true,

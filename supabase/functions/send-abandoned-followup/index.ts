@@ -118,8 +118,8 @@ const handler = async (req: Request): Promise<Response> => {
 
             <div style="background: #ecfdf5; border-left: 4px solid #10b981; padding: 15px 20px; margin: 20px 0; border-radius: 0 8px 8px 0;">
               <p style="margin: 0; color: #065f46; font-weight: 500;">
-                💡 Quick reminder: Galaxy agents earn uncapped commissions with no cold calling required. 
-                We provide warm leads, training, and support!
+                💡 Quick reminder: Galaxy agents work on commission, from anywhere. 
+                We provide leads, a dialer, training, and support.
               </p>
             </div>
 

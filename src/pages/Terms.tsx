@@ -30,7 +30,8 @@ export default function Terms() {
             <FileText className="h-12 w-12 text-primary mx-auto mb-4" />
             <h1 className="text-4xl font-bold mb-2">Terms of Service</h1>
             <p className="text-muted-foreground">
-              Last updated: {new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
+              {/* The day the wording last changed. Change it by hand with the wording; never compute it. */}
+              Last updated: November 11, 2026
             </p>
           </div>
 

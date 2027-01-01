@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
+import { PUBLIC_DESCRIPTIONS } from "@/components/seo/publicDescriptions";
 
 /**
  * Keeps <link rel="canonical"> self-referencing on every route.
@@ -58,6 +59,16 @@ export function RouteCanonical() {
       document.head.appendChild(link);
     }
     link.setAttribute("href", href);
+  }, [pathname]);
+
+  // Pages without an entry (home, careers) write their own description, so they are left alone.
+  useEffect(() => {
+    const description = PUBLIC_DESCRIPTIONS[pathname.replace(/(.)\/$/, "$1")];
+    const meta = document.head.querySelector<HTMLMetaElement>('meta[name="description"]');
+    if (!description || !meta) return;
+    const previous = meta.content;
+    meta.content = description;
+    return () => { meta.content = previous; };
   }, [pathname]);
 
   return null;

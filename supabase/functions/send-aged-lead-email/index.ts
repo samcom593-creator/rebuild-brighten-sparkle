@@ -97,7 +97,7 @@ const getEmailHtml = (firstName: string, trackingClickUrl: string, trackingPixel
           <tr>
             <td style="padding:10px 0;color:#d1d5db;font-size:15px;">
               <span style="color:#14b8a6;font-weight:bold;margin-right:8px;">✓</span>
-              Unlimited warm leads provided daily
+              Leads and a dialer provided
             </td>
           </tr>
           <tr>
@@ -109,7 +109,7 @@ const getEmailHtml = (firstName: string, trackingClickUrl: string, trackingPixel
           <tr>
             <td style="padding:10px 0;color:#d1d5db;font-size:15px;">
               <span style="color:#14b8a6;font-weight:bold;margin-right:8px;">✓</span>
-              No cold calling — work from anywhere
+              Work from anywhere
             </td>
           </tr>
         </table>
@@ -128,9 +128,6 @@ const getEmailHtml = (firstName: string, trackingClickUrl: string, trackingPixel
         </table>
       </div>
       
-      <p style="font-size:14px;color:#f59e0b;text-align:center;margin:20px 0 0 0;font-weight:600;">
-        ⚡ We're only accepting a limited number of new agents this month.
-      </p>
       
       <div style="border-top:1px solid rgba(255,255,255,0.1);margin-top:28px;padding-top:20px;">
         <p style="font-size:14px;color:#9ca3af;margin:0;">

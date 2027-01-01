@@ -61,7 +61,7 @@ export default function CareersIndex() {
     // drift from the on-page copy (lines below) the day an 11th state is added.
     // A hardcoded "N states" here is forbidden by check-careers-hub.mjs Rule D.
     const desc =
-      `Galaxy Financial is hiring licensed and unlicensed life insurance agents across ${STATES.length} states. Work remotely, A-rated carriers, lead supply, no cold-calling. 1099 contractor, commission only. Top first-year producers have written ${TOP_PRODUCER_EARNINGS} in commissions.`;
+      `Galaxy Financial is hiring licensed and unlicensed life insurance agents across ${STATES.length} states. Work remotely, A-rated carriers, leads and dialer provided. 1099 contractor, commission only. Top first-year producers have written ${TOP_PRODUCER_EARNINGS} in commissions.`;
     const url = "https://galaxyfinancial.org/careers";
     const created = [
       setMeta("description", desc),
@@ -168,9 +168,9 @@ export default function CareersIndex() {
           <h2 className="text-xl font-bold mb-4">What you get with Galaxy</h2>
           <ul className="space-y-2 text-sm">
             {[
-              "A-rated carrier appointments across multiple product lines — write business from day one",
-              "Lead supply: exclusive web + dialer leads, no cold calling",
-              "Free Sales Academy training (licensing sponsorship available)",
+              "A-rated carrier appointments across multiple product lines — write business once you are licensed and contracted",
+              "Lead supply: leads and a dialer are provided, you make the calls",
+              "Free Sales Academy training, with a step-by-step licensing guide",
               "Live training calls multiple times a week — including Sam James",
               "1099 contractor — set your own schedule, work from anywhere in the US",
               "Path to leadership: top producers build their own downline + override income",

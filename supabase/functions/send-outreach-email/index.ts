@@ -388,11 +388,11 @@ const emailTemplates = {
       <h2 style="font-size:24px;margin:0 0 16px 0;color:#14b8a6;">Hey ${firstName}!</h2>
       
       <p style="font-size:16px;line-height:1.6;color:#d1d5db;margin:0 0 16px 0;">
-        I'm reaching out one more time because I genuinely believe you have what it takes to succeed in this industry. The only thing standing between you and a $10k+ monthly income is getting licensed.
+        I'm reaching out one more time because I genuinely believe you have what it takes to succeed in this industry. Your next step is getting licensed.
       </p>
       
       <p style="font-size:16px;line-height:1.6;color:#d1d5db;margin:0 0 16px 0;">
-        I know it can feel overwhelming, but here's the truth: the license exam is easier than most people think, and we have resources to help you pass on your first try.
+        I know it can feel overwhelming. We have resources to help you study and get ready for the exam.
       </p>
       
       <p style="font-size:16px;line-height:1.6;color:#d1d5db;margin:0 0 24px 0;">
@@ -441,8 +441,7 @@ const emailTemplates = {
       <div style="background:rgba(20,184,166,0.1);border-radius:8px;padding:20px;margin:20px 0;">
         <p style="font-size:16px;color:#14b8a6;margin:0 0 12px 0;font-weight:bold;">What's waiting for you:</p>
         <ul style="margin:0;padding-left:20px;color:#d1d5db;">
-          <li style="margin-bottom:8px;">Unlimited warm leads provided daily</li>
-          <li style="margin-bottom:8px;">Starting income of $10k+/month</li>
+          <li style="margin-bottom:8px;">Leads to call once you're licensed and contracted</li>
           <li style="margin-bottom:8px;">Full training and mentorship</li>
           <li style="margin-bottom:8px;">Equity partnership opportunity</li>
           <li>Work remotely or from the office</li>

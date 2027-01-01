@@ -252,12 +252,12 @@ describe("My Plaques personal scope and unavailable states", () => {
     db.rows = Array.from({ length: 101 }, (_, i) => award(`History ${i}`, "single_day", i));
     mount(<MyPlaques />);
     expect(await screen.findByText(/Showing the latest 100 milestone plaques/)).toBeInTheDocument();
-    for (let more; (more = screen.queryByRole("button", { name: /^Show more/ }));) fireEvent.click(more);
+    for (let more; (more = screen.queryByText(/^Show more/, { selector: "button" }));) fireEvent.click(more);
     expect(screen.getAllByText("Original artwork")).toHaveLength(100);
     expect(screen.queryByAltText("History 100")).not.toBeInTheDocument();
     expect(db.requests.find(request => request.table === "agentlink_rewards")?.limit).toBe(501);
     expect(db.requests.find(request => request.table === "plaque_awards")?.limit).toBe(101);
-  });
+  }, 20000); // draws 100 plaques; CI needed 5.9 s
 
   it("does not request any award feed when Mine cannot resolve the current agent", async () => {
     auth.isAdmin = false; db.missingIdentity = true;

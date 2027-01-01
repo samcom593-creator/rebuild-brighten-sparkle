@@ -9,7 +9,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 const auth = vi.hoisted(() => ({ current: { user: { id: "sam" }, isAdmin: true } }));
 vi.mock("@/hooks/useAuth", () => ({ useAuth: () => auth.current }));
@@ -194,6 +194,9 @@ describe("Sold Calls", () => {
   });
 
   it("puts the call date in the corner, the age arithmetic by the birth date, and what the call means for reselling", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T12:00:00"));
+    onTestFinished(() => { vi.useRealTimers(); });
     db.queue = [{
       ...packetRow,
       approval_status: "declined", declined_after_ssn_bank: true, said_ssn: true, said_bank: true,

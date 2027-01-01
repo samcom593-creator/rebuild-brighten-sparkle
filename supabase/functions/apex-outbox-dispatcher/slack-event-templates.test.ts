@@ -36,3 +36,11 @@ Deno.test("policy templates escape Slack mentions and reject external book links
     assert(!rendered.includes("evil.test") && !rendered.includes("PRIVATE_"));
   }
 });
+
+Deno.test("a recruiting badge names its day when it is posted late", () => {
+  const badge = { agentName: "GHOST_TEST Recruiter", badge: "HIRING CHAMPION", hires: 8, period: "day" };
+  assert(renderSlackEventText("recruiting.milestone", badge)!.includes("hired 8 agents today\n"));
+  assert(renderSlackEventText("recruiting.milestone", { ...badge, when: "on Dec 9" })!.includes("hired 8 agents on Dec 9\n"));
+  assert(renderSlackEventText("recruiting.milestone", { ...badge, period: "month", when: "in December" })!.includes("hired 8 agents in December\n"));
+  assert(renderSlackEventText("recruiting.milestone", { ...badge, period: "month" })!.includes("hired 8 agents this month\n"));
+});

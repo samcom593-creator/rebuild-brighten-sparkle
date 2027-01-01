@@ -10,6 +10,9 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+const track = vi.fn();
+vi.mock("@/lib/analytics", () => ({ track: (...args: unknown[]) => track(...args) }));
+
 import { LicensingProofStep } from "@/components/landing/LicensingProofStep";
 
 const APP = "11111111-2222-4333-8444-555555555555";
@@ -17,6 +20,7 @@ const APP = "11111111-2222-4333-8444-555555555555";
 beforeEach(() => {
   rpc.mockReset();
   invoke.mockReset();
+  track.mockReset();
   rpc.mockResolvedValue({ data: { submitted: false }, error: null });
 });
 
@@ -49,6 +53,17 @@ describe("LicensingProofStep", () => {
     await waitFor(() => expect(rpc).toHaveBeenCalled());
     const video = screen.getByRole("link", { name: /Watch the licensing video/i });
     expect(video.getAttribute("target")).toBe("_blank");
+  });
+
+  it("records which step was tapped and never the link, which can hold a sign-in token", async () => {
+    render(<LicensingProofStep applicationId={APP} videoHref="https://x.test/verify?token=secret" />);
+    await waitFor(() => expect(rpc).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("link", { name: /Watch the licensing video/i }));
+    fireEvent.click(screen.getByRole("link", { name: /Get the course/i }));
+    expect(track.mock.calls).toEqual([
+      ["licensing_step_click", { step: "video" }],
+      ["licensing_step_click", { step: "course" }],
+    ]);
   });
 
   it("does not offer booking before a receipt", async () => {

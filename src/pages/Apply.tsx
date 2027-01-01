@@ -1149,6 +1149,7 @@ export default function Apply() {
             <ApplyIntro
               hasRecruiterLink={Boolean(referrerId) || (Boolean(refSlug) && !refLinkNotice)}
               recruiterName={referrerId ? referrerName : null}
+              licensed={partnerPath === "licensed-producer"}
             />
           )}
           <div className="application-progress">

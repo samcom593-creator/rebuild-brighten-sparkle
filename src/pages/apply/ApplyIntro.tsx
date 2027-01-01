@@ -8,23 +8,32 @@
  *
  * Every claim here is already published on the careers pages. No income figures. The
  * three minutes is measured: the median finished application took 160 seconds.
+ *
+ * Someone who answered "Yes, I'm currently licensed" gets their own words. Until 2027-01-01
+ * they were told "No license yet? Apply anyway." In the 28 days before, 48 of them came from
+ * TikTok and pressed the button; 13 typed anything, against 24 of 50 on the unlicensed path.
  */
 interface ApplyIntroProps {
   /** The visitor arrived on a recruiter's link. Holds the name's line so nothing jumps when it loads. */
   hasRecruiterLink: boolean;
   recruiterName: string | null;
+  /** The visitor chose the licensed path before reaching the form. */
+  licensed?: boolean;
 }
 
-export function ApplyIntro({ hasRecruiterLink, recruiterName }: ApplyIntroProps) {
+export function ApplyIntro({ hasRecruiterLink, recruiterName, licensed = false }: ApplyIntroProps) {
   const name = recruiterName?.trim();
   return (
     <section className="application-intro" aria-label="About this application">
       {hasRecruiterLink && (
         <p className="application-intro-invite">{name ? `${name} invited you to apply` : "\u00a0"}</p>
       )}
-      <h2>Sell life insurance with Galaxy Financial</h2>
+      <h2>{licensed ? "Join Galaxy Financial as a licensed agent" : "Sell life insurance with Galaxy Financial"}</h2>
       <p>
-        Work remotely as a 1099 contractor, paid on commission only. No license yet? Apply anyway. We help you get it.
+        Work remotely as a 1099 contractor, paid on commission only.{" "}
+        {licensed
+          ? "Send this application, then book your call on the next screen."
+          : "No license yet? Apply anyway. We help you get it."}
       </p>
       <p className="application-intro-time">Takes about 3 minutes.</p>
     </section>

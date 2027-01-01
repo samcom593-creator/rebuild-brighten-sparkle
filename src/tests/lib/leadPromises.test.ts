@@ -20,14 +20,12 @@ const stripComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(
 const findClaims = (raw: string) => CLAIMS.flatMap((p) => stripComments(raw).match(p)?.[0] ?? []);
 
 const functionsDir = "supabase/functions";
-// PR #631 takes "unlimited warm leads" out of these two; drop this list once it is on main.
-const IN_PR_631 = ["send-bulk-unlicensed-outreach", "send-outreach-email"];
 const files = [
   "src/pages/CareersIndex.tsx",
   "src/pages/StateCareerLanding.tsx",
   "src/components/dashboard/AgedLeadEmailPreview.tsx",
   ...fs.readdirSync(path.join(root, functionsDir))
-    .filter((d) => /^send-/.test(d) && !IN_PR_631.includes(d))
+    .filter((d) => /^send-/.test(d))
     .map((d) => path.join(functionsDir, d, "index.ts"))
     .filter((f) => fs.existsSync(path.join(root, f))),
 ];

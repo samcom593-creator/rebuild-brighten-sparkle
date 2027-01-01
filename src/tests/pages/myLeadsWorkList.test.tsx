@@ -236,6 +236,21 @@ describe("My Leads work list", () => {
     } finally { Element.prototype.scrollIntoView = original; db.revealError = null; }
   });
 
+  it("lets an agent who never called the owed lead call it from the instruction, and still asks for the result", async () => {
+    db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };
+    try {
+      renderPage();
+      fireEvent.click((await screen.findAllByTestId("lead-reveal-number"))[0]);
+      const call = await screen.findByTestId("lead-owed-call");
+      db.revealError = null; // the server always reopens the owed lead itself
+      fireEvent.click(within(call).getByRole("button", { name: "Reveal number to call" }));
+      expect(await within(await screen.findByTestId("lead-owed-call")).findByTestId("lead-call-link")).toHaveAttribute("href", expect.stringContaining("6025550103"));
+      expect(screen.getByTestId("lead-result-owed")).toHaveTextContent("Tap what happened with Lead3.");
+      expect(screen.queryByText(/^Client file/)).not.toBeInTheDocument();
+      expect(db.logged).toEqual([]);
+    } finally { db.revealError = null; }
+  });
+
   it("clears the instruction once that lead has a result", async () => {
     db.revealError = { code: "P0001", hint: "item-3", message: "Log a result for Lead3 before you open your next lead." };
     try {

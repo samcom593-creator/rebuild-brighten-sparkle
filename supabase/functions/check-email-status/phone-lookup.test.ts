@@ -4,7 +4,7 @@
 // Run: deno test --no-check --allow-read supabase/functions/check-email-status/phone-lookup.test.ts
 // Wired: npm run check:deno-tests (verify:core).
 import { assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { phoneCandidatePattern, phoneTen, pickPhoneMatch } from "./phone-lookup.ts";
+import { phoneCandidatePattern, phoneTen, pickApplicationProfile, pickPhoneMatch } from "./phone-lookup.ts";
 
 // Postgres ILIKE, case-sensitivity aside, for the patterns this module builds.
 function likeMatches(value: string, pattern: string): boolean {
@@ -61,4 +61,21 @@ Deno.test("index.ts decides on pickPhoneMatch, and a read error is not 'not on f
   assertEquals(src.includes("slice(-10)"), false);
   assertEquals(src.includes("phone.ilike.%${last10}%"), false);
   assertStringIncludes(src, "status: 503");
+});
+
+Deno.test("an agent with no profile phone is found by the application they were hired from", () => {
+  const app = { id: "app", email: "New.Agent@example.com", phone: "(713) 882-8503" };
+  const agent = { user_id: "u1", source_application_id: "app" };
+  const profile = { id: "p1", user_id: "u1", full_name: "New Agent", email: "new.agent@example.com", phone: null };
+  const pick = (a = [app], g = [agent], p: Parameters<typeof pickApplicationProfile>[2] = [profile], n = "7138828503") =>
+    pickApplicationProfile(a, g, p, n);
+  assertEquals(pick(), profile);
+  assertEquals(pick([{ ...app, phone: "713-882-8504" }]), null, "another number");
+  assertEquals(pick([{ ...app, email: "someone@example.com" }]), null, "another person's email");
+  assertEquals(pick([app], [{ ...agent, source_application_id: "other" }]), null, "another application");
+  assertEquals(pick([app], [agent], [{ ...profile, phone: "5125550100" }]), null, "a saved number wins");
+  assertEquals(pick([app], [agent], [{ ...profile, email: null }]), null, "no email to confirm");
+  assertEquals(pick([app, { ...app, id: "app2" }], [agent, { user_id: "u2", source_application_id: "app2" }],
+    [profile, { ...profile, id: "p2", user_id: "u2" }]), null, "two people fit");
+  assertEquals(pick([app], [agent], [profile], ""), null, "no number");
 });

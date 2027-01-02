@@ -82,3 +82,16 @@ export function beaconAnalyticsRows(rows: Array<Record<string, unknown>>): boole
     return false;
   }
 }
+
+/**
+ * Our own browser checks open /apply dozens of times a day with an iPhone user
+ * agent, so the funnel views counted them as people: 1,198 of 28 days' "starts".
+ * navigator.webdriver is true in any automated browser; the suffix makes every
+ * existing "headless" filter exclude the row without dropping the event.
+ * Every analytics_events writer uses it: the speed rows did not until 2027-01-02,
+ * so about 320 robot page loads a day made the public pages look faster than they are.
+ */
+export function telemetryUserAgent(): string | null {
+  if (typeof navigator === "undefined") return null;
+  return navigator.webdriver ? `${navigator.userAgent} HeadlessAutomation` : navigator.userAgent;
+}

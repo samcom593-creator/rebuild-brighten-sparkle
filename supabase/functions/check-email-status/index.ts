@@ -1,7 +1,7 @@
 import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { emailPattern } from "../_shared/like-escape.ts";
-import { phoneCandidatePattern, phoneTen, pickPhoneMatch } from "./phone-lookup.ts";
+import { phoneCandidatePattern, phoneTen, pickApplicationProfile, pickPhoneMatch } from "./phone-lookup.ts";
 
 // check-email-status — MP-448 (2026-09-06)
 //
@@ -113,6 +113,24 @@ const handler = async (req: Request): Promise<Response> => {
 
       profile = pickPhoneMatch(data, last10);
       profileError = error;
+
+      // No profile holds the number: try the application the agent was hired from.
+      if (!profile && !profileError && last10) {
+        const applications = await supabaseAdmin
+          .from("applications").select("id, email, phone").ilike("phone", phoneCandidatePattern(last10) ?? "").limit(50);
+        const applicationIds = (applications.data ?? []).map((row) => row.id);
+        const agents = applicationIds.length
+          ? await supabaseAdmin.from("agents").select("user_id, source_application_id")
+            .in("source_application_id", applicationIds).eq("status", "active")
+            .or("is_deactivated.is.null,is_deactivated.eq.false").not("user_id", "is", null)
+          : { data: [], error: null };
+        const userIds = (agents.data ?? []).map((row) => row.user_id);
+        const profiles = userIds.length
+          ? await supabaseAdmin.from("profiles").select("id, user_id, full_name, email, phone").in("user_id", userIds)
+          : { data: [], error: null };
+        profileError = applications.error ?? agents.error ?? profiles.error;
+        profile = pickApplicationProfile(applications.data ?? [], agents.data ?? [], profiles.data ?? [], last10);
+      }
     } else {
       // Search by email
       const normalizedEmail = trimmedInput.toLowerCase();

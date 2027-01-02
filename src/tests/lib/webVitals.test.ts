@@ -189,6 +189,25 @@ describe("web-vitals telemetry", () => {
   });
 });
 
+describe("web-vitals rows from our own robots", () => {
+  afterEach(() => { Reflect.deleteProperty(navigator, "webdriver"); });
+
+  it.each([[true, " HeadlessAutomation"], [false, ""]])("webdriver %s sends the browser name plus '%s', on both send paths", async (webdriver, suffix) => {
+    Object.defineProperty(navigator, "webdriver", { value: webdriver, configurable: true });
+    const { initWebVitals } = await import("@/shared/lib/webVitals");
+    initWebVitals();
+    const timed = webdriver ? 1_511 : 1_512;
+    FakePerformanceObserver.emit("largest-contentful-paint", [{ startTime: timed }]);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(rowWithValue(insertedRows(), timed)?.user_agent).toBe(`${navigator.userAgent}${suffix}`);
+
+    const leaving = webdriver ? 611 : 612;
+    FakePerformanceObserver.emit("event", [{ duration: leaving, interactionId: 1 }]);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(rowWithValue(beaconRows(), leaving)?.user_agent).toBe(`${navigator.userAgent}${suffix}`);
+  });
+});
+
 describe("web-vitals INP counts interactions only (2026-10-07)", () => {
   it("ignores a slower hover entry and records the click that was the real interaction", async () => {
     const { initWebVitals } = await import("@/shared/lib/webVitals");

@@ -51,3 +51,40 @@ export function pickPhoneMatch<T extends { phone?: string | null }>(
   }
   return null;
 }
+
+// PL-WIB-PHONE-LOOKUP-APPLICATION (2027-01-02). 10 active agents have no phone on
+// their profile while the application they were hired from has one, so a phone
+// sign-in told them "We couldn't find you". When no profile holds the number, the
+// agent's own application answers. It counts only when the agent is active, the
+// application carries the same email as the profile, the profile has no phone of
+// its own (a different saved number wins), and exactly one profile fits.
+export interface ApplicationRow { id: string; email: string | null; phone: string | null }
+export interface AgentRow { user_id: string | null; source_application_id: string | null }
+export interface ProfileRow { id: string; user_id: string | null; full_name: string | null; email: string | null; phone: string | null }
+
+const sameEmail = (a: string | null, b: string | null) => {
+  const left = a?.trim().toLowerCase();
+  return !!left && left === b?.trim().toLowerCase();
+};
+
+export function pickApplicationProfile(
+  applications: readonly ApplicationRow[],
+  agents: readonly AgentRow[],
+  profiles: readonly ProfileRow[],
+  last10: string,
+): ProfileRow | null {
+  if (!/^\d{10}$/.test(last10)) return null;
+  const fits = new Map<string, ProfileRow>();
+  for (const application of applications) {
+    if (phoneTen(application.phone) !== last10) continue;
+    for (const agent of agents) {
+      if (!agent.user_id || agent.source_application_id !== application.id) continue;
+      for (const profile of profiles) {
+        if (profile.user_id === agent.user_id && !profile.phone?.trim() && sameEmail(profile.email, application.email)) {
+          fits.set(profile.id, profile);
+        }
+      }
+    }
+  }
+  return fits.size === 1 ? [...fits.values()][0] : null;
+}

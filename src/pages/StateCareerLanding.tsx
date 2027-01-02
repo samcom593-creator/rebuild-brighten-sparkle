@@ -148,7 +148,7 @@ export default function StateCareerLanding() {
     "@context": "https://schema.org/",
     "@type": "JobPosting",
     title: `Life Insurance Agent — Remote in ${cfg.name}`,
-    description: `Galaxy Financial is hiring licensed and unlicensed Life Insurance Agents to work remotely from ${cfg.name}. We provide A-rated carrier appointments, lead supply, dialer, CRM, training, and a clear path from licensing to a producing book. 1099 contractor, commission only — earnings are variable. Top first-year producers have written ${TOP_PRODUCER_EARNINGS} in commissions.`,
+    description: `Galaxy Financial is hiring licensed and unlicensed Life Insurance Agents to work remotely from ${cfg.name}. We provide A-rated carrier appointments, lead supply, dialer, CRM, training, and a clear path from licensing to a producing book. 1099 contractor, commission only, so earnings are variable. Top first-year producers have written ${TOP_PRODUCER_EARNINGS} in commissions.`,
     datePosted: today,
     validThrough,
     employmentType: "CONTRACTOR",
@@ -176,7 +176,7 @@ export default function StateCareerLanding() {
     occupationalCategory: "41-3021 Insurance Sales Agents",
     qualifications: "Self-starter. Phone-ready. Coachable. Life insurance license is a plus but not required to apply. We walk you through getting licensed.",
     skills: "Sales, communication, follow-through, time management, work ethic",
-    workHours: "Flexible — set your own schedule. Most full-time agents work 35-50 hours/week.",
+    workHours: "Flexible: set your own schedule. Most full-time agents work 35-50 hours/week.",
     directApply: false,
     url: `https://galaxyfinancial.org/careers/${cfg.slug}`,
   };
@@ -198,7 +198,7 @@ export default function StateCareerLanding() {
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
             Galaxy Financial is hiring licensed and unlicensed agents across {cfg.name}.
             Work remotely. Build your book with our lead system, A-rated carrier appointments,
-            and Sales Academy training — top first-year producers have written {TOP_PRODUCER_EARNINGS} in
+            and Sales Academy training. Top first-year producers have written {TOP_PRODUCER_EARNINGS} in
             commissions. Commission only.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
@@ -238,11 +238,11 @@ export default function StateCareerLanding() {
           <h2 className="text-xl font-bold mb-4">What you get with Galaxy in {cfg.name}</h2>
           <ul className="space-y-2 text-sm">
             {[
-              `A-rated carrier appointments across multiple product lines — write business in ${cfg.name} once you are licensed and contracted`,
+              `A-rated carrier appointments across multiple product lines. Write business in ${cfg.name} once you are licensed and contracted`,
               "Lead supply: leads and a dialer are provided, you make the calls",
               "Free Sales Academy training, with a step-by-step licensing guide",
-              "Live training calls multiple times a week — including Sam James",
-              "1099 contractor — set your own schedule, work from anywhere in the US",
+              "Live training calls multiple times a week, including calls with Sam James",
+              "1099 contractor: set your own schedule, work from anywhere in the US",
               "Path to leadership: top producers build their own downline + override income",
             ].map((line) => (
               <li key={line} className="flex items-start gap-2">

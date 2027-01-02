@@ -124,6 +124,11 @@
 .recruiting-vsl-heading { max-width: 26ch; margin: 0 auto; font-size: clamp(2.1rem, 4vw, 3rem); font-weight: 800; font-style: italic; letter-spacing: -0.045em; line-height: 1.02; text-transform: uppercase; text-wrap: balance; }
 .recruiting-vsl-lead { max-width: 45rem; margin: 0.75rem auto 1.25rem; color: var(--funnel-muted); font-size: 1rem; line-height: 1.5; text-wrap: pretty; }
 .recruiting-vsl-player { overflow: hidden; width: min(100%, 47.5rem); margin-inline: auto; border: 1px solid var(--funnel-line); border-radius: 0.75rem; background-color: black; }
+.recruiting-vsl-end { position: absolute; inset: 0; display: flex; padding: 0.75rem 1rem; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem; background-color: hsl(0 8% 5% / 0.92); }
+.recruiting-vsl-end p { margin: 0; color: var(--funnel-white); font-size: 1rem; font-weight: 600; line-height: 1.35; text-wrap: balance; }
+.recruiting-vsl-end .recruiting-action { width: min(100%, 18rem); min-height: 3rem; }
+.recruiting-vsl-end button { min-height: 2.75rem; padding-inline: 1rem; border: 0; background: none; color: var(--funnel-white); font-size: 0.9375rem; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer; }
+.recruiting-vsl-end button:focus-visible { outline: 2px solid var(--funnel-white); outline-offset: 2px; }
 .recruiting-vsl-actions { display: flex; margin-top: 1rem; flex-direction: column; align-items: center; gap: 0.5rem; }
 .recruiting-vsl-actions .recruiting-action { width: min(100%, 32rem); min-height: 3.5rem; }
 .recruiting-vsl-note { margin: 0.25rem 0; color: var(--funnel-muted); font-size: 0.875rem; line-height: 1.5; }

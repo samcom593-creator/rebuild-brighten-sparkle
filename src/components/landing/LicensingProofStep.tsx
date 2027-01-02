@@ -22,6 +22,7 @@ import { useEffect, useState } from "react";
 import { CheckCircle2, MessageSquare, PlayCircle, Sparkles, Upload } from "lucide-react";
 import { GradientButton } from "@/components/ui/gradient-button";
 import { supabase } from "@/integrations/supabase/client";
+import { track } from "@/lib/analytics";
 import {
   LICENSING_COST,
   LICENSING_COURSE_URL,
@@ -32,6 +33,9 @@ import { StateLicensingCosts } from "@/components/landing/StateLicensingCosts";
 const PROOF_ACCEPT = "image/png,image/jpeg,image/webp,image/heic,application/pdf";
 const PROOF_TYPES = new Set(["image/png", "image/jpeg", "image/jpg", "image/webp", "image/heic", "application/pdf"]);
 const MAX_BYTES = 8 * 1024 * 1024;
+
+/** Which step was tapped, nothing else: the video link can carry a one-time sign-in token. */
+const trackStep = (step: "video" | "course") => track("licensing_step_click", { step });
 
 type ProofState = "checking" | "idle" | "uploading" | "submitted" | "error";
 
@@ -161,14 +165,11 @@ export function LicensingProofStep({
 
       <ol className="space-y-4">
         <StepRow n={1} title="Watch the licensing video">
-          <a
-            href={videoHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-primary underline-offset-2 hover:underline"
-          >
-            <PlayCircle className="h-4 w-4" /> Watch the licensing video
-          </a>
+          <GradientButton asChild className="w-full px-4">
+            <a href={videoHref} target="_blank" rel="noopener noreferrer" className="block" onClick={() => trackStep("video")}>
+              <PlayCircle className="h-5 w-5 shrink-0" /> Watch the licensing video
+            </a>
+          </GradientButton>
         </StepRow>
 
         <StepRow n={2} title="Get the pre-licensing course">
@@ -176,7 +177,7 @@ export function LicensingProofStep({
             Use the legal name on your ID. {LICENSING_COST.short}
           </p>
           <GradientButton asChild variant="outline" className="w-full" size="lg">
-            <a href={LICENSING_COURSE_URL} target="_blank" rel="noopener noreferrer" className="block">
+            <a href={LICENSING_COURSE_URL} target="_blank" rel="noopener noreferrer" className="block" onClick={() => trackStep("course")}>
               <Sparkles className="mr-2 h-4 w-4" /> Get the course
             </a>
           </GradientButton>

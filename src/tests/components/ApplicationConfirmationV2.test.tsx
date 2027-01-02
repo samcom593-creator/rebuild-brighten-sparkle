@@ -154,3 +154,11 @@ it.each(["licensed", "pending", "unlicensed"])("shows the recruit room for %s ap
   renderPage();
   expect(await screen.findByRole("link", { name: /Join the Galaxy Discord/ })).toHaveAttribute("href", "https://discord.gg/JpUWA73UZX");
 });
+
+it("puts an unlicensed applicant's first step above the recruit room", async () => {
+  status.data = { first_name: "Jordan", license_status: "unlicensed" };
+  renderPage();
+  const room = await screen.findByRole("link", { name: /Join the Galaxy Discord/ });
+  const video = screen.getByRole("link", { name: /Watch the licensing video/ });
+  expect(video.compareDocumentPosition(room) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});

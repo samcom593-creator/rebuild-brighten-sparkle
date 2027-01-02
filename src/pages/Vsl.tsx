@@ -9,6 +9,7 @@ import { buildPublicRecruitingHref, parsePublicRecruitingTrack } from "@/lib/pub
 import { recruitingVslForTrack } from "@/lib/vslMedia";
 import { VideoPlaybackError } from "@/components/media/VideoPlaybackError";
 import { useNativeVideoRecovery } from "@/hooks/useNativeVideoRecovery";
+import { useVslProgress } from "@/hooks/useVslProgress";
 import "@/components/landing/recruiting-funnel.css";
 
 const BRAND = resolveBrand();
@@ -20,6 +21,7 @@ export default function Vsl() {
   const { video, schema, analyticsId, label } = recruitingVslForTrack(track);
   const videoRef = useRef<HTMLVideoElement>(null);
   const playback = useNativeVideoRecovery(video.src, videoRef);
+  const progress = useVslProgress(video.src, analyticsId);
   const isLicensingPath = track === "licensing-roadmap";
   const applyHref = buildPublicRecruitingHref("/apply", searchParams);
   const headline = isLicensingPath ? "Start your insurance career" : "The unfair advantage for serious producers";
@@ -57,7 +59,12 @@ export default function Vsl() {
               aria-label={video.title}
               onError={event => { if (event.target === event.currentTarget) playback.onError(); }}
               onCanPlay={playback.onCanPlay}
-              onPlay={() => trackRecruitingEvent("hero_vsl_play", { video: analyticsId, position: "vsl" })}
+              onPlay={() => {
+                progress.onPlay();
+                trackRecruitingEvent("hero_vsl_play", { video: analyticsId, position: "vsl" });
+              }}
+              onTimeUpdate={progress.onTimeUpdate}
+              onEnded={progress.onEnded}
               className="absolute inset-0 h-full w-full bg-black object-contain"
             >
               <source src={video.src} type="video/mp4" />
@@ -65,6 +72,23 @@ export default function Vsl() {
               <track kind="captions" src={video.captions} srcLang="en" label="English" />
               Your browser cannot play this video. You can still use the application link below.
             </video>
+            {progress.ended && (
+              <div className="recruiting-vsl-end">
+                <p>{isLicensingPath ? "That’s the path. Your application is the next step." : "You’ve seen it. Your application is the next step."}</p>
+                <Link
+                  to={applyHref}
+                  className="recruiting-action recruiting-action-primary"
+                  onClick={() => trackRecruitingEvent("hero_cta_click", {
+                    position: "vsl_end",
+                    cta_label: "Apply now",
+                    partner_path: track ?? "unspecified",
+                  })}
+                >
+                  Apply now
+                </Link>
+                <button type="button" onClick={playback.retry}>Watch again</button>
+              </div>
+            )}
           </div>
         </div>
 
@@ -75,7 +99,7 @@ export default function Vsl() {
           <span className="inline-flex items-center gap-1.5"><Clock className="h-3.5 w-3.5" aria-hidden="true" />{video.durationLabel}</span>
         </div>
 
-        <div className="recruiting-vsl-actions">
+        <div className={progress.ended ? "recruiting-vsl-actions invisible" : "recruiting-vsl-actions"}>
           <Link
             to={applyHref}
             className="recruiting-action recruiting-action-primary"

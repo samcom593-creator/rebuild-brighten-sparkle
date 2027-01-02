@@ -29,6 +29,7 @@ Deno.test("VA account actions enforce workspace, manager ownership, and confirme
   const createdPasswords: string[] = [];
   let admitted = true,
     admissionStatus = 200,
+    sessionVerified = true,
     callerValid = true,
     duplicate = false,
     profileFailure = false;
@@ -68,6 +69,9 @@ Deno.test("VA account actions enforce workspace, manager ownership, and confirme
       calls.push(method + " " + path);
       if (path === "/rest/v1/rpc/galaxy_workspace_admitted") {
         return json(admitted, admissionStatus);
+      }
+      if (path === "/rest/v1/rpc/galaxy_session_verified") {
+        return json(sessionVerified);
       }
       if (path === "/auth/v1/user") {
         return callerValid
@@ -162,12 +166,21 @@ Deno.test("VA account actions enforce workspace, manager ownership, and confirme
       equal((await submit(h, {})).status, 401);
       equal(calls, [
         "POST /rest/v1/rpc/galaxy_workspace_admitted",
+        "POST /rest/v1/rpc/galaxy_session_verified",
         "GET /auth/v1/user",
       ]);
+      // An admitted manager whose sign-in still needs its emailed code is refused before any account work.
+      sessionVerified = false;
       callerValid = true;
+      equal((await submit(h, {})).status, 403);
+      equal(calls, [
+        "POST /rest/v1/rpc/galaxy_workspace_admitted",
+        "POST /rest/v1/rpc/galaxy_session_verified",
+      ]);
+      sessionVerified = true;
       callerRoles = ["agent"];
       equal((await submit(h, {})).status, 403);
-      equal(calls.length, 3);
+      equal(calls.length, 4);
       callerRoles = ["va_manager"];
     }
     equal(

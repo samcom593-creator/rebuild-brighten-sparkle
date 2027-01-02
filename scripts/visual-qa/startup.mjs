@@ -179,6 +179,8 @@ try {
             evidence = await page.evaluate(() => window.__startupQa);
             if (evidence.profileSettledAt - evidence.profileRequestedAt < 6_490) problems.push("Profile did not stall for 6500ms");
             if (evidence.mounts.some(mount => mount.at < evidence.membershipSettledAt)) problems.push("Private page mounted before membership confirmation");
+            if (!evidence.signInChecks) problems.push("Workspace opened without the sign-in check");
+            if (evidence.mounts.some(mount => mount.at < evidence.signInCheckSettledAt)) problems.push("Private page mounted before the sign-in check settled");
             if (target === "leads" && evidence.inventoryReads.some(at => at < evidence.leadAccessSettledAt)) problems.push("Lead inventory fetched before the access verdict");
             if (evidence.unexpectedWrites.length) problems.push(`Unexpected write attempts: ${evidence.unexpectedWrites.join(", ")}`);
           } catch (error) {

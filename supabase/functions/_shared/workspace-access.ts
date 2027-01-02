@@ -42,10 +42,32 @@ export async function workspaceDenial(
     if (response.status === 403) return errorResponse("Workspace access is required.", 403, "WORKSPACE_REQUIRED");
     if (!response.ok) return unavailable();
     const admitted: unknown = await response.json();
-    if (admitted === true) return null;
+    if (admitted === true) return await signInCodeDenial(config, authorization, request, unavailable);
     if (admitted !== false) return unavailable();
     return errorResponse("Complete the required training and check your team access in Galaxy.", 403, "WORKSPACE_REQUIRED");
   } catch {
     return unavailable();
   }
+}
+
+// Lockdown 2026-12-08: an admitted workspace session must also have passed the emailed sign-in code
+// (new device or new region). galaxy_session_verified() is true when the switch is off.
+async function signInCodeDenial(
+  config: AccessConfig,
+  authorization: string,
+  request: typeof fetch,
+  unavailable: () => Response,
+): Promise<Response | null> {
+  const response = await request(new URL("/rest/v1/rpc/galaxy_session_verified", config.url), {
+    method: "POST",
+    headers: { apikey: config.anonKey, Authorization: authorization, "Content-Type": "application/json" },
+    body: "{}",
+    signal: AbortSignal.timeout(5000),
+  });
+  if (response.status === 401) return errorResponse("Sign in to Galaxy.", 401, "AUTH_REQUIRED");
+  if (!response.ok) return unavailable();
+  const verified: unknown = await response.json();
+  if (verified === true) return null;
+  if (verified !== false) return unavailable();
+  return errorResponse("Enter the sign-in code we emailed you.", 403, "SIGNIN_CODE_REQUIRED");
 }

@@ -10,6 +10,7 @@ export const startupEvidence = {
   synthetic: true, policy: baseline ? "before: incomplete course blocks workspace" : "after: course gates Leads only",
   startedAt: 0, pathname: "", profileRequestedAt: 0, profileSettledAt: 0,
   membershipAttempts: 0, membershipSettledAt: 0, leadAccessSettledAt: 0,
+  signInChecks: 0, signInCheckSettledAt: 0,
   mounts: [] as Array<{ name: string; at: number }>,
   inventoryReads: [] as number[], optionalUnavailable: [] as string[],
   unexpectedWrites: [] as string[],
@@ -124,7 +125,16 @@ export const supabase = {
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
     signOut: async () => ({ error: null }),
   },
-  functions: { invoke: async (name: string) => {
+  functions: { invoke: async (name: string, options?: { body?: { action?: string } }) => {
+    // The sign-in check for a device the account has already verified. It is the only
+    // function this identity may call; resend and verify stay unexpected, so a code
+    // screen on a known device still fails the run.
+    if (name === "login-guard" && options?.body?.action === "check") {
+      startupEvidence.signInChecks++;
+      await delay(40);
+      startupEvidence.signInCheckSettledAt = performance.now();
+      return { data: { status: "verified" }, error: null };
+    }
     startupEvidence.unexpectedWrites.push(`functions.${name}`);
     return { data: null, error: new Error("Functions are disabled in startup QA") };
   } },

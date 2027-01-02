@@ -1,7 +1,7 @@
 -- MP-ONBOARD-REAL-NAMES (2026-11-11).
 --
 -- Measured: 476 profiles carry the person's EMAIL ADDRESS as full_name (the signup default), so
--- every onboarding email that greets by profile name opens "Hi darinfoxcroft16@gmail.com". 432 of
+-- every onboarding email that greets by profile name opens "Hi name@example.invalid". 432 of
 -- them have a real first + last name on their own application under the same email.
 --
 -- 1) Backfill those 432 from the newest application with a usable name. Pre-images are stored in

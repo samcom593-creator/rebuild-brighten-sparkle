@@ -16,7 +16,7 @@ const steps = [
   {
     n: 2,
     title: "Sign your carrier contracts",
-    body: "Once you're licensed, we appoint you with our carrier panel so you can write business day one.",
+    body: "Once you're licensed, we submit your carrier contracts. You can write business with each carrier once it approves you.",
   },
   {
     n: 3,
@@ -55,7 +55,7 @@ export default function UnlicensedOverview() {
         <div className="mt-10 sm:mt-12 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link
             to="/get-licensed#licensing-video"
-            className="inline-block bg-brand-action transition hover:brightness-110 text-brand-action-foreground font-bold text-base sm:text-lg px-7 py-4 rounded-lg shadow-lg shadow-primary/20"
+            className="inline-block text-center bg-brand-action transition hover:brightness-110 text-brand-action-foreground font-bold text-base sm:text-lg px-7 py-4 rounded-lg shadow-lg shadow-primary/20"
           >
             Watch: How to Get Your Life Insurance License
           </Link>

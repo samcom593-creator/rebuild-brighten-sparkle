@@ -6,14 +6,13 @@
 --
 -- Created Apex auth accounts + sent course/Discord emails for 2 hires
 -- whose data we could find in the applications table:
---   ✅ Matthew Anduha (matthew.anduha@gmail.com / 8604163648)
---   ✅ Thomas Zor    (Thomaszor68@gmail.com    / 8562658556)
---   ⏭  Grey Bowman   (same email as Dudley Bowman — same person?)
+--   ✅ Hire (details kept in the database)
+--   ✅ Hire (details kept in the database)
+--   ⏭  One hire shares an email with another applicant (same person?)
 --
 -- 8 hires that aren't in applications either still need contact info from
 -- Sam:
---   Gabe Nelson · Haylee Ashe · Isaac Assaba · Jaymin Matthes · Kevin Phu
---   · Mateo Askew · Mateo Askew (dup) · plus Grey Bowman pending.
+--   (details kept in the database)
 --
 -- Surfaced via v_june_hires_needs_attention with explicit next_action enum:
 --   NEEDS_EMAIL    — no email on profile (can't create account / send course)

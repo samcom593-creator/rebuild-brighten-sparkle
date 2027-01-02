@@ -87,7 +87,9 @@ export default function Vsl() {
           >
             {ctaLabel}
           </Link>
-          <p className="recruiting-vsl-note">Apply whenever you’re ready.</p>
+          <p className="recruiting-vsl-note">
+            {track === "licensed-producer" ? "Opens a short application. Takes about 3 minutes." : "Apply whenever you’re ready."}
+          </p>
         </div>
       </main>
     </div>

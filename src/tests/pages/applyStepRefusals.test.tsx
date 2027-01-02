@@ -102,11 +102,27 @@ describe("Apply tells an applicant about a problem on the step that has it", () 
     expect(api.toastError.mock.calls[0][0]).toBe("Please fix your last name, then continue.");
   });
 
-  it("names only the goal that is short and counts the characters", async () => {
-    openAt(4, { ...complete, motivation: "Money" });
-    expect(await screen.findByText("5 of 25 characters")).toBeTruthy();
+  it("submits without the optional motivation answer", async () => {
+    const { motivation: _m, ...withoutMotivation } = complete;
+    openAt(4, withoutMotivation);
+    expect(await screen.findByLabelText(/what motivates you.*optional/i)).toBeTruthy();
     await press(/submit application/i);
-    await waitFor(() => expect(api.toastError).toHaveBeenCalledWith("Please complete your motivation to continue."));
+    await waitFor(() => expect(submitCalls()).toHaveLength(1));
+    expect(api.toastError).not.toHaveBeenCalled();
+  });
+
+  it("sends the motivation answer, however short, when there is one", async () => {
+    openAt(4, { ...complete, motivation: "Money" });
+    await press(/submit application/i);
+    await waitFor(() => expect(submitCalls()).toHaveLength(1));
+    expect(submitCalls()[0][1]?.body?.motivation).toBe("Money");
+  });
+
+  it("still asks for availability on the last step", async () => {
+    const { availability: _a, ...withoutAvailability } = complete;
+    openAt(4, withoutAvailability);
+    await press(/submit application/i);
+    await waitFor(() => expect(api.toastError).toHaveBeenCalledWith("Please complete your availability to continue."));
     expect(submitCalls()).toHaveLength(0);
   });
 

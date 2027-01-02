@@ -23,8 +23,6 @@ export const APPLY_FIELDS: Record<string, { step: number; label: string }> = {
   motivation: { step: 4, label: "motivation" },
 };
 
-export const MOTIVATION_MIN_LENGTH = 25;
-
 /** Earliest step holding one of these fields, or null when none is on the form. */
 export function firstInvalidStep(fields: string[]): number | null {
   const found = fields.flatMap((field) => (APPLY_FIELDS[field] ? [APPLY_FIELDS[field].step] : []));

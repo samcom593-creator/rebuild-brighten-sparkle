@@ -38,6 +38,9 @@ import {
   agencyLabel,
   deadLinkMessage,
 } from "@/lib/invitationState";
+import { MissingFields } from "@/components/invitations/MissingFields";
+import { focusMissing, isNpn, missingHireFields } from "@/lib/inviteFormMissing";
+import { track } from "@/lib/analytics";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { usePageTitle } from "@/hooks/usePageTitle";
@@ -164,19 +167,19 @@ export default function HireLink() {
     };
   }, [token, lookupAttempt]);
 
-  const canSubmit = useMemo(() => {
-    return (
-      fullName.trim().split(/\s+/).filter(Boolean).length >= 2 &&
-      phone.replace(/\D+/g, "").length >= 10 &&
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) &&
-      licensedHire !== null &&
-      // Licensed producers must give the same 5–10 digit NPN accepted by the
-      // contracting intake. One validation contract prevents a hire from
-      // activating successfully and then failing silently downstream.
-      (licensedHire !== true || /^\d{5,10}$/.test(nipr.replace(/\D+/g, "")) || npnMissingReason.trim().length >= 3) &&
-      (licensedHire !== true || (licenseState.length === 2 && releasePayload(release) !== null))
-    );
-  }, [fullName, phone, email, licensedHire, nipr, npnMissingReason, licenseState, release]);
+  // The button always works: pressing it early says what is left and goes there (see inviteFormMissing).
+  const missing = useMemo(
+    () => missingHireFields({ fullName, phone, email, licensed: licensedHire, nipr, npnMissingReason, licenseState, release }),
+    [fullName, phone, email, licensedHire, nipr, npnMissingReason, licenseState, release],
+  );
+  const [showMissing, setShowMissing] = useState(false);
+  const startedRef = useRef(false);
+
+  function noteStarted() {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    track("invite_form_started", { kind: "hire", licensed: licensedHire });
+  }
 
   function finishHire(destination: string) {
     const hub = safeMgnUrl(destination);
@@ -186,7 +189,13 @@ export default function HireLink() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!token || !canSubmit || submitting) return;
+    if (!token || submitting) return;
+    if (missing.length) {
+      setShowMissing(true);
+      track("invite_form_blocked", { kind: "hire", licensed: licensedHire, fields: missing.map(field => field.key) });
+      focusMissing(missing[0]);
+      return;
+    }
     const onboardingPrepared = licensedHire !== true && (onboardingPlayerRef.current?.prepare() ?? false);
     setSubmitting(true);
     try {
@@ -222,6 +231,7 @@ export default function HireLink() {
           }
         }
         const code = parsed?.error ?? error.message ?? "unknown_error";
+        track("invite_form_refused", { kind: "hire", licensed: licensedHire, code: parsed?.error ?? "no_reply" });
         if (DEAD_LINK_CODES.has(code)) {
           setInvalid(code);
         } else {
@@ -368,7 +378,7 @@ export default function HireLink() {
         )}
 
         <GlassCard className="p-6">
-          <form onSubmit={onSubmit} className="space-y-4">
+          <form noValidate onSubmit={onSubmit} onChange={noteStarted} className="space-y-4">
             <div>
               <Label htmlFor="hire-name" className="text-xs uppercase tracking-wide">
                 Full name
@@ -479,7 +489,7 @@ export default function HireLink() {
                 <p className="mt-1 text-[12px] text-muted-foreground">
                   Required. Look yours up free at nipr.com. Your contracting starts from your profile once you are signed in.
                 </p>
-                {!/^\d{5,10}$/.test(nipr.replace(/\D+/g, "")) && (
+                {!isNpn(nipr) && (
                   <div className="mt-2">
                     <Label htmlFor="hire-npn-missing" className="text-[12px] font-normal text-muted-foreground">
                       Can&apos;t find it right now? Tell us why and you can still finish.
@@ -520,10 +530,11 @@ export default function HireLink() {
               </div>
             )}
 
-            {licensedHire === true && <ReleaseQuestion value={release} onChange={setRelease} />}
+            {licensedHire === true && <div id="hire-release"><ReleaseQuestion value={release} onChange={setRelease} /></div>}
+            {showMissing && <MissingFields fields={missing} />}
             <GradientButton
               type="submit"
-              disabled={!canSubmit || submitting}
+              disabled={submitting}
               className="w-full h-12 text-base"
             >
               {submitting ? (

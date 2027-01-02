@@ -78,6 +78,15 @@ describe("JoinLink", () => {
     expect(opts.body).toMatchObject({ token: "tok-123456789", licensed: false, email: "prospect@example.test" });
   });
 
+  it("pressing Join early names what is missing and sends nothing", async () => {
+    mockRpc.mockReturnValue(mockPrefill(prefill({ prefill: { full_name: "Test Prospect", phone: null, email: null } })));
+    renderJoin();
+    fireEvent.click(await screen.findByTestId("join-submit"));
+    expect(screen.getByTestId("invite-missing")).toHaveTextContent("10-digit phone number");
+    expect(screen.getByLabelText("Phone")).toHaveFocus();
+    expect(supabase.functions.invoke).not.toHaveBeenCalled();
+  });
+
   it("a link made as Licensed sends licensed", async () => {
     mockRpc.mockReturnValue(mockPrefill(prefill({ prefill: { full_name: "Lic Ensed", phone: "6025550198", email: "lic@example.test", license_status: "licensed", license_status_locked: true } })));
     renderJoin();

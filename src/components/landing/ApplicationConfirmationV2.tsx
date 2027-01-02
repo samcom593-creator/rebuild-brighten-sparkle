@@ -160,14 +160,6 @@ export function ApplicationConfirmationV2({
             </h1>
           </div>
 
-          {snap && <div className="text-center">
-            <a className="inline-flex min-h-11 items-center justify-center rounded-lg border border-primary px-4 py-2 font-semibold text-primary"
-              href="https://discord.gg/JpUWA73UZX" target="_blank" rel="noopener noreferrer">
-              Join the Galaxy Discord recruit room
-            </a>
-            <p className="mt-1 text-sm text-muted-foreground">Team meetings and onboarding help</p>
-          </div>}
-
           {/* Branched body */}
           {statusPending ? (
             <p className="text-center text-sm text-muted-foreground" role="status">
@@ -189,6 +181,15 @@ export function ApplicationConfirmationV2({
               {license === "pending" ? <PendingBody applicationId={applicationId} /> : null}
             </>
           )}
+
+          {/* After the next step, so it never outranks it. */}
+          {snap && <div className="text-center">
+            <a className="inline-flex min-h-11 items-center justify-center rounded-lg border border-primary px-4 py-2 font-semibold text-primary"
+              href="https://discord.gg/JpUWA73UZX" target="_blank" rel="noopener noreferrer">
+              Join the Galaxy Discord recruit room
+            </a>
+            <p className="mt-1 text-sm text-muted-foreground">Team meetings and onboarding help</p>
+          </div>}
 
           {/* Culture line — small, no CTA, no buttons */}
           <p className="text-center text-xs italic text-muted-foreground pt-2">

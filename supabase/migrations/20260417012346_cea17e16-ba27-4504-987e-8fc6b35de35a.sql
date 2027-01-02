@@ -54,6 +54,6 @@ AND id != '709be2cb-5344-4516-affb-598ba2702b12';
 INSERT INTO public.duplicate_agent_flags (agent_ids, email, reason)
 VALUES (
   ARRAY['19e7f9d8-0277-43f9-a90c-3e326cca4403'::uuid, 'f9b16654-281c-4353-b400-b4e3d21db37f'::uuid, '709be2cb-5344-4516-affb-598ba2702b12'::uuid],
-  'xaviarwatts123@gmail.com',
-  'Xaviar Watts had 3 duplicate agent records — kept most recent active (709be2cb), deactivated the other two.'
+  'removed@example.invalid',
+  'One agent had 3 duplicate agent records — kept most recent active (709be2cb), deactivated the other two.'
 );

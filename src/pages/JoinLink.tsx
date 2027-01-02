@@ -35,6 +35,9 @@ import { checkPublicLink } from "@/lib/publicLinkDeadline";
 import { DEAD_LINK_CODES, acceptanceRefusalMessage, deadLinkMessage } from "@/lib/invitationState";
 import { GradientButton } from "@/components/ui/gradient-button";
 import { GlassCard } from "@/components/ui/glass-card";
+import { MissingFields } from "@/components/invitations/MissingFields";
+import { focusMissing, missingContactFields } from "@/lib/inviteFormMissing";
+import { track } from "@/lib/analytics";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -140,17 +143,19 @@ export default function JoinLink() {
     };
   }, [token, lookupAttempt]);
 
-  const canSubmit = useMemo(() => {
-    return (
-      fullName.trim().split(/\s+/).filter(Boolean).length >= 2 &&
-      phone.replace(/\D+/g, "").length >= 10 &&
-      /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())
-    );
-  }, [fullName, phone, email]);
+  // Same rule as /hire: the button always works and says what is left.
+  const missing = useMemo(() => missingContactFields({ fullName, phone, email }, "join"), [fullName, phone, email]);
+  const [showMissing, setShowMissing] = useState(false);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!token || !canSubmit || submitting) return;
+    if (!token || submitting) return;
+    if (missing.length) {
+      setShowMissing(true);
+      track("invite_form_blocked", { kind: "join", licensed, fields: missing.map(field => field.key) });
+      focusMissing(missing[0]);
+      return;
+    }
     setSubmitting(true);
     try {
       const { data, error } = await supabase.functions.invoke(
@@ -243,7 +248,7 @@ export default function JoinLink() {
         </div>
 
         <GlassCard className="p-6">
-          <form onSubmit={onSubmit} className="space-y-4">
+          <form noValidate onSubmit={onSubmit} className="space-y-4">
             <div>
               <Label
                 htmlFor="join-name"
@@ -362,9 +367,10 @@ export default function JoinLink() {
               </div>
             )}
 
+            {showMissing && <MissingFields fields={missing} />}
             <GradientButton
               type="submit"
-              disabled={!canSubmit || submitting}
+              disabled={submitting}
               className="w-full h-12 text-base"
               data-testid="join-submit"
             >

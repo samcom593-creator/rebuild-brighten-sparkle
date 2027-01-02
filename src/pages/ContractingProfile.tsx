@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GlassCard } from "@/components/ui/glass-card";
 import { cn } from "@/lib/utils";
+import { npnLooksUnusual, UNUSUAL_NPN_NOTE } from "@/lib/npn";
 import { INTAKE_LABEL, US_STATES, npnProblem, saveMyDetails, type DetailsValues, type IntakeField, type IntakeValues } from "@/lib/contractReview";
 
 /**
@@ -137,8 +138,9 @@ function ContractingProfileForm({ userId }: { userId: string }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1">
               <Label htmlFor="cp-npn">{INTAKE_LABEL.npn}</Label>
-              <Input id="cp-npn" inputMode="numeric" autoComplete="off" value={values.npn} onChange={(e) => set("npn", e.target.value)} aria-describedby="cp-npn-help" aria-invalid={problem?.field === "npn" || undefined} className="h-11" />
+              <Input id="cp-npn" inputMode="numeric" autoComplete="off" value={values.npn} onChange={(e) => set("npn", e.target.value)} aria-describedby={npnLooksUnusual(values.npn) ? "cp-npn-help cp-npn-unusual" : "cp-npn-help"} aria-invalid={problem?.field === "npn" || undefined} className="h-11" />
               <p id="cp-npn-help" className="text-xs text-muted-foreground">Your National Producer Number, digits only. Leading zeros stay.</p>
+              {npnLooksUnusual(values.npn) ? <p id="cp-npn-unusual" className="text-sm text-foreground">{UNUSUAL_NPN_NOTE}</p> : null}
               {err("npn")}
             </div>
             <div className="space-y-1">

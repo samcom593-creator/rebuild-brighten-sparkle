@@ -3,7 +3,7 @@
 // loading the supabase chunk inside flush() removes this edge from the eager
 // landing graph.
 
-import { beaconAnalyticsRows } from "@/shared/telemetry/beacon";
+import { beaconAnalyticsRows, telemetryUserAgent } from "@/shared/telemetry/beacon";
 
 interface VitalEntry {
   name: string;
@@ -250,7 +250,7 @@ function buildRows(batch: VitalEntry[]) {
     event_category: "performance",
     properties: v.attribution ? { value: v.value, rating: v.rating, ...v.attribution } : { value: v.value, rating: v.rating },
     url: v.url,
-    user_agent: typeof navigator !== "undefined" ? navigator.userAgent : null,
+    user_agent: telemetryUserAgent(),
     session_id: sessionId,
   }));
 }

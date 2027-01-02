@@ -1,0 +1,6 @@
+{
+  "ts": "2026-12-31",
+  "label": "One sale is now one post in each team room.",
+  "detail": "The daily leaderboard already names the sale. If the leaderboard cannot go out, the sale still gets its own post.",
+  "commit": "one-sale-one-post"
+}

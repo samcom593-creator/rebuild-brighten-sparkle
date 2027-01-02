@@ -21,17 +21,17 @@ const steps = [
   {
     n: 3,
     title: "Make your first dial",
-    body: "Warm leads + a proven script. Your manager runs your first dial with you on the line.",
+    body: "We give you leads, a dialer and a proven script. Your manager runs your first dial with you on the line.",
   },
   {
     n: 4,
     title: "Lock in your first close",
-    body: "You dial warm leads with a proven script and your manager on the line. Your first paid policy issues, and your commission check follows.",
+    body: "You dial with a proven script and your manager on the line. Your first paid policy issues, and your commission check follows.",
   },
 ];
 
 export default function UnlicensedOverview() {
-  usePageTitle("Your first 2 months at Galaxy — from unlicensed to first check");
+  usePageTitle("From unlicensed to your first check at Galaxy");
 
   return (
     <main
@@ -79,8 +79,9 @@ export default function UnlicensedOverview() {
           The 4 steps to your first check
         </h2>
         <p className="text-sm text-muted-foreground mb-6 leading-relaxed">
-          Licensing runs about 4 weeks. First commission typically follows
-          inside 30 days after that. Your pace decides the ceiling.
+          How long licensing takes depends on your state, your course and your
+          exam date. Your first commission comes after you're contracted and
+          your first policy is issued and paid.
         </p>
         <ol className="space-y-4">
           {steps.map((s) => (

@@ -53,7 +53,7 @@ const NUDGE_SCHEDULE: NudgeScheduleItem[] = [
       <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
         <h2 style="color:#059669;">Hey ${name},</h2>
         <p>Welcome to the Galaxy team! Your first step is the pre-licensing course.</p>
-        <p>The course takes 2-4 weeks to complete. Agents who start in Week 1 get licensed <strong>3x faster</strong>.</p>
+        <p>Start this week, while it's fresh.</p>
         <p style="margin:24px 0;"><a href="https://galaxyfinancial.org/get-licensed" style="background:#059669;color:white;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:bold;">Start Your Course →</a></p>
         <p>Your first paycheck is closer than you think.</p>
         <p>— The Galaxy Team</p>
@@ -93,12 +93,12 @@ const NUDGE_SCHEDULE: NudgeScheduleItem[] = [
       <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
         <h2>${name}, let's get moving</h2>
         <p>It's been 5 days since you joined Galaxy and we haven't seen course activity yet.</p>
-        <p>Agents who start the course in Week 1 are licensed <strong>3x faster</strong> than those who wait.</p>
+        <p>The sooner you start the course, the sooner you can sit the exam.</p>
         <p>Every day you wait is a day without income. Let's change that today.</p>
         <p style="margin:24px 0;"><a href="https://galaxyfinancial.org/get-licensed" style="background:#dc2626;color:white;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:bold;">Start Now →</a></p>
         <p>— Sam James, Galaxy Financial</p>
       </div>`,
-    smsBody: (name) => `Galaxy: ${name}, agents who start the course in week 1 are licensed 3x faster. Don't wait. Start today.`,
+    smsBody: (name) => `Galaxy: ${name}, the sooner you start the course, the sooner you can sit the exam. Start today.`,
   },
   {
     day: 7, type: "exam_schedule_push", stages: ["course_purchased"],
@@ -144,7 +144,7 @@ const NUDGE_SCHEDULE: NudgeScheduleItem[] = [
     emailBody: (name) => `
       <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;">
         <h2>${name},</h2>
-        <p>It's been 3 weeks. Most agents who haven't scheduled their exam by day 21 end up taking 2-3 months. The ones who pass quickly all say the same thing: they just committed to a date even before they felt ready.</p>
+        <p>It's been 3 weeks. If you haven't scheduled your exam, pick a date now. A date on the calendar gives you something to study for.</p>
         <p><strong>Book your exam today.</strong></p>
         <p>If your plans have changed, that's okay too — just let me know so we can update our records.</p>
         <p>— Sam James</p>

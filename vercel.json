@@ -30,6 +30,10 @@
       "destination": "/api/missing-asset"
     },
     {
+      "source": "/:page(apply|get-licensed|vsl|schedule-call|leads|dialer|agencies|contact|data-deletion|privacy|terms|disclosures|careers|careers/florida|careers/texas|careers/california|careers/georgia|careers/arizona|careers/north-carolina|careers/ohio|careers/tennessee|careers/michigan|careers/pennsylvania)",
+      "destination": "/pages/:page.html"
+    },
+    {
       "source": "/((?!api/|assets/|fonts/|img/).*)",
       "destination": "/index.html"
     }

@@ -247,13 +247,14 @@ export function renderSlackEventText(
   }
 
   if (eventType === "recruiting.milestone") {
-    // reads: agentName, badge, hires, period, openUrl. No candidate PII — a
+    // reads: agentName, badge, hires, period, when, openUrl. No candidate PII — a
     // milestone is about the RECRUITER, and naming the people they hired would
     // publish a roster into a chat channel.
     const who = text(p.agentName, "An agent");
     const badge = slackText(p.badge, 40) || "MILESTONE";
     const hires = Math.max(0, Number(p.hires ?? 0) || 0);
-    const period = String(p.period ?? "month") === "day" ? "today" : "this month";
+    // p.when is set only on a catch-up post ("on Dec 9", "in December").
+    const period = slackText(p.when, 30) || (String(p.period ?? "month") === "day" ? "today" : "this month");
     const url = safeSlackUrl(p.openUrl, SLACK_DEFAULT_URLS.teamDashboard);
     return `:trophy: ${badge} — *${who}* ${hires === 1 ? "hired 1 agent" : `hired ${hires} agents`} ${period}\n<${url}|See the board>`;
   }

@@ -105,12 +105,12 @@ export default function CareersIndex() {
             Remote · {STATES.length} states hiring
           </Badge>
           <h1 className="text-4xl sm:text-5xl font-bold tracking-tight mb-4">
-            Life Insurance Agent Jobs — Remote
+            Remote Life Insurance Agent Jobs
           </h1>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
             Galaxy Financial is hiring licensed and unlicensed agents across {STATES.length} states.
             Work from home, build your book with our lead system, A-rated carrier appointments, and
-            Sales Academy training — top first-year producers have written {TOP_PRODUCER_EARNINGS} in commissions.
+            Sales Academy training. Top first-year producers have written {TOP_PRODUCER_EARNINGS} in commissions.
             Commission only.
           </p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center mt-8">
@@ -158,7 +158,7 @@ export default function CareersIndex() {
             ))}
           </div>
           <p className="text-[13px] text-muted-foreground mt-4">
-            Don't see your state? We contract nationwide — apply and we'll map the cleanest path for
+            Don't see your state? We contract nationwide. Apply and we'll map the cleanest path for
             where you live.
           </p>
         </GlassCard>
@@ -168,11 +168,11 @@ export default function CareersIndex() {
           <h2 className="text-xl font-bold mb-4">What you get with Galaxy</h2>
           <ul className="space-y-2 text-sm">
             {[
-              "A-rated carrier appointments across multiple product lines — write business once you are licensed and contracted",
+              "A-rated carrier appointments across multiple product lines. Write business once you are licensed and contracted",
               "Lead supply: leads and a dialer are provided, you make the calls",
               "Free Sales Academy training, with a step-by-step licensing guide",
-              "Live training calls multiple times a week — including Sam James",
-              "1099 contractor — set your own schedule, work from anywhere in the US",
+              "Live training calls multiple times a week, including calls with Sam James",
+              "1099 contractor: set your own schedule, work from anywhere in the US",
               "Path to leadership: top producers build their own downline + override income",
             ].map((line) => (
               <li key={line} className="flex items-start gap-2">

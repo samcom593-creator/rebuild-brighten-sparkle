@@ -521,6 +521,7 @@
   "rpc_result_cache": "r",
   "sales_scripts": "r",
   "sam_daily_tasks": "r",
+  "sam_gallery_files": "r",
   "sam_todo_dismissed": "r",
   "sam_todo_manual_items": "r",
   "sam_todo_push_log": "r",
@@ -4293,6 +4294,11 @@
   "sam_daily_tasks": [
    [
     "id"
+   ]
+  ],
+  "sam_gallery_files": [
+   [
+    "sha256"
    ]
   ],
   "sam_todo_dismissed": [

@@ -15,6 +15,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { FootagePieces } from "@/components/content/FootagePieces";
+import { useGallery } from "@/hooks/useGallery";
+import { footageChanges, footageLine, plansByClip, proposePieces, type FootagePiece } from "@/lib/gallery";
 import { TonePill } from "@/components/ui/delight/ToneBubble";
 import { cn } from "@/lib/utils";
 import {
@@ -23,7 +26,7 @@ import {
 } from "@/lib/brand";
 
 interface PlanCard {
-  id: string; title: string; hook: string; caption: string; status: string; due_date: string | null; brand: string; content_type: string;
+  id: string; title: string; hook: string; caption: string; clip: string; status: string; due_date: string | null; brand: string; content_type: string;
   scheduled_for: string | null; published_url: string | null; brief: Record<string, unknown> | null; sort: number; created_at: string;
 }
 type StageKey = "idea" | "scripted" | "recorded" | "edited" | "scheduled" | "posted";
@@ -42,7 +45,7 @@ const VIEWS: { key: View; label: string }[] = [
   { key: "board", label: "Stages" }, { key: "tuesday", label: "Tuesday planning" }, { key: "saturday", label: "Saturday record" }, { key: "rants", label: "Rant batch" },
 ];
 const SELECT_CLASS = "h-11 w-full rounded-md border border-input bg-background px-3 text-[16px]";
-const COLS = "id,title,hook,caption,status,due_date,brand,content_type,scheduled_for,published_url,brief,sort,created_at";
+const COLS = "id,title,hook,caption,clip,status,due_date,brand,content_type,scheduled_for,published_url,brief,sort,created_at";
 const b = (c: PlanCard, k: string): string => String((c.brief ?? {})[k] ?? "");
 const isLong = (c: PlanCard) => FORMAT_BY_KEY[b(c, "format")]?.long ?? (c.content_type === "long" || c.brand === "YT");
 
@@ -130,6 +133,34 @@ export function LaunchPlanner() {
   };
 
   const all = useMemo(() => cards ?? [], [cards]);
+
+  // Sam's gallery: what was shot, so a plan can name real clips. "Used" is judged on the cards on screen as well as the
+  // ones the gallery read, so a piece leaves the list as soon as it is on a plan.
+  const gallery = useGallery();
+  const galleryFiles = gallery.read?.files;
+  const galleryPlans = gallery.read?.plans;
+  const pieces = useMemo(
+    () => (galleryFiles ? proposePieces(galleryFiles, plansByClip(galleryFiles, [...all, ...(galleryPlans ?? [])]), 3) : []),
+    [galleryFiles, galleryPlans, all],
+  );
+  const openIdeas = useMemo(
+    () => all.filter((c) => ["idea", "scripted"].includes(stageOf(c.status)) && !(c.clip ?? "").trim()).map((c) => ({ id: c.id, title: c.title, long: isLong(c) })),
+    [all],
+  );
+  const takeFootage = async (piece: FootagePiece, ideaId: string | null) => {
+    if (busy) return;
+    const idea = ideaId ? all.find((c) => c.id === ideaId) : undefined;
+    if (idea) { await patch(idea.id, footageChanges(piece, idea.brief), "Footage is on the plan. It is in Recorded now."); return; }
+    setBusy(piece.key);
+    const long = piece.format === "long";
+    const { data, error } = await supabase.from("content_cards")
+      .insert({ title: piece.title.slice(0, 180), brand: long ? "YT" : "SH", content_type: piece.format, job: "REACH", sort: Math.floor(Date.now() / 1000), ...footageChanges(piece, { idea_key: piece.key, source: "gallery" }) } as never)
+      .select(COLS).single();
+    setBusy(null);
+    if (error || !data) { toast.error(`Not added: ${error?.message ?? "no row came back"}`); return; }
+    setCards((prev) => [...(prev ?? []), data as unknown as PlanCard]);
+    toast.success("Added to Recorded with its footage. Edit the card to give it a real title.");
+  };
   const byStage = useMemo(() => {
     const m = new Map<StageKey, PlanCard[]>(STAGES.map((s) => [s.key, []]));
     for (const c of all) m.get(stageOf(c.status))?.push(c);
@@ -183,6 +214,7 @@ export function LaunchPlanner() {
     const s = stageOf(c.status);
     const gaps = s === "edited" ? scheduleGaps(c) : [];
     const next = STAGES[STAGES.findIndex((x) => x.key === s) + 1];
+    const footage = footageLine(c, gallery.byHash);
     return (
       <li key={c.id} className="rounded-xl border border-border/60 bg-card p-3">
         <div className="flex items-start gap-2">
@@ -192,6 +224,7 @@ export function LaunchPlanner() {
             <p className="mt-1 text-[13px] text-muted-foreground">
               {accountLabel(b(c, "account") || null)} · {formatLabel(b(c, "format") || null)} · {pillarLabel(b(c, "pillar") || null)} · {b(c, "keyword") || "no keyword"}{c.due_date ? ` · ${c.due_date}` : ""}
             </p>
+            {footage && <p className="mt-1 break-words text-[13px] text-muted-foreground">Footage: {footage}</p>}
             {b(c, "outfit_note") && <p className="mt-1 text-[13px] text-muted-foreground">Outfit: {b(c, "outfit_note")}</p>}
             {b(c, "reject_reason") && s !== "posted" && <p className="mt-1 text-[13px] font-semibold text-tone-hot">Sent back: {b(c, "reject_reason")}</p>}
             {gaps.length > 0 && <p className="mt-1 text-[13px] font-semibold text-tone-warm">Needs {gaps.join(", ")} before it can be Scheduled.</p>}
@@ -225,6 +258,9 @@ export function LaunchPlanner() {
         </label>
         <Button type="submit" className="h-11 self-end" disabled={busy === "new"}><Plus className="h-4 w-4" aria-hidden /> Add</Button>
       </form>
+
+      {gallery.read && !gallery.read.ok && <p role="status" className="mb-4 rounded-xl border border-border/60 bg-card p-3 text-[13px] text-muted-foreground">Your gallery did not load, so no footage is suggested: {gallery.read.error}</p>}
+      {(view === "board" || view === "tuesday") && <FootagePieces pieces={pieces} ideas={openIdeas} busyKey={busy} onUse={(p, id) => void takeFootage(p, id)} />}
 
       <div className="-mx-4 mb-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
         {VIEWS.map((v) => (

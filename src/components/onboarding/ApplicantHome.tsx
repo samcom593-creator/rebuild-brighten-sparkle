@@ -13,8 +13,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import {
-  BookOpenCheck, CalendarCheck, Crown, FileSearch, GraduationCap,
-  Phone, PlayCircle, ShieldCheck, Users,
+  CalendarCheck, Crown, FileSearch, GraduationCap,
+  Phone, PlayCircle, Users,
 } from "lucide-react";
 import { looseSupabase } from "@/lib/looseSupabase";
 import { useAuth } from "@/hooks/useAuth";
@@ -25,10 +25,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { NextStepCard } from "@/components/dashboard/NextStepCard";
-import { LICENSED_FIRST_TAPS, ONBOARDING_VIDEO, UNLICENSED_FIRST_TAPS } from "@/lib/onboardingMedia";
+import { ONBOARDING_VIDEO, UNLICENSED_FIRST_TAPS } from "@/lib/onboardingMedia";
 import { TapWalkthroughVideo } from "./TapWalkthroughVideo";
 
-import { CONTRACTING_PROFILE_PATH } from "@/lib/contractingLinks";
+import { SCHEDULING_LINKS, buildBookingUrl } from "@/lib/apexConfig";
 interface MyApplication {
   id: string;
   first_name: string | null;
@@ -84,7 +84,13 @@ interface Step {
   secondary?: { label: string; href: string; external?: boolean };
 }
 
-function stepsFor(app: MyApplication, licensed: boolean): Step[] {
+/** Same-site path, so the tap stays in this tab. The application id lets the booking find its applicant. */
+function bookingHref(app: MyApplication, email: string | null): string {
+  const url = new URL(buildBookingUrl(SCHEDULING_LINKS.licensed, { applicationId: app.id, firstName: app.first_name, email }));
+  return url.pathname + url.search;
+}
+
+function stepsFor(app: MyApplication, licensed: boolean, email: string | null): Step[] {
   const status: Step = {
     key: "status",
     icon: FileSearch,
@@ -92,31 +98,29 @@ function stepsFor(app: MyApplication, licensed: boolean): Step[] {
     body: "Your status page updates as the team moves you forward.",
     primary: { label: "Open my status", href: `/status/${app.id}` },
   };
+  // Only links that open for someone without an agent record. The workspace turns them away until the team
+  // adds them, so contracting and training buttons here just drew this page again: 8 licensed applicants
+  // opened them 101 times between December 8 and January 2.
   if (licensed) {
     return [
       {
-        key: "contracting",
-        icon: ShieldCheck,
-        title: "Complete your contracting profile",
-        body: "You're licensed. Add your NPN number, name, email and resident state so your team can coordinate the carrier portal steps with you.",
-        primary: { label: "Complete contracting profile", href: CONTRACTING_PROFILE_PATH },
-      },
-      {
         key: "call",
         icon: CalendarCheck,
+        title: "Talk to Sam",
+        body: "Pick a time for your hire call. Already talked? Skip this one.",
+        primary: { label: "Book my call", href: bookingHref(app, email) },
+      },
+      {
+        key: "video",
+        icon: PlayCircle,
         title: "Watch your onboarding video",
         body: "Where to sign in, when to show up, your first week and where the training lives.",
         primary: { label: "Watch the video", href: ONBOARDING_VIDEO.path },
       },
       {
-        key: "training",
-        icon: BookOpenCheck,
-        title: "Start training",
-        body: "The field course and the training library are open to you now.",
-        primary: { label: "Open training", href: "/dashboard/training/library" },
-        secondary: { label: "Field course", href: "/dashboard/training/sales-course" },
+        ...status,
+        body: "Contracting and training open on this page once the team adds you as an agent.",
       },
-      status,
     ];
   }
   // WP2 (2026-11-10): the licensing path itself (video, course, receipt upload, licensing
@@ -212,7 +216,7 @@ export function ApplicantHome() {
   }
 
   const licensed = app.license_progress === "licensed" || app.license_status === "licensed";
-  const steps = stepsFor(app, licensed);
+  const steps = stepsFor(app, licensed, email);
   const statusLabel = prettify(app.status, STATUS_LABEL);
   const licenseLabel = prettify(app.license_progress, LICENSE_LABEL);
   const firstName = app.first_name?.trim() || "there";
@@ -224,7 +228,7 @@ export function ApplicantHome() {
         eyebrow={`${APEX_BRAND.shortName} · Your next steps`} eyebrowIcon={<Crown className="h-3 w-3" />}
         title={`Welcome, ${firstName} — here's exactly what's next`}
         subtitle={licensed
-          ? "Three steps get you in the field this week."
+          ? "You're licensed. Here is how you get started."
           : "Watch the video, get the course, upload your receipt."}
         accent="primary"
       />
@@ -235,7 +239,8 @@ export function ApplicantHome() {
         {licenseLabel && <Badge variant="outline" className="border-border text-muted-foreground">{licenseLabel}</Badge>}
       </div>
 
-      <TapWalkthroughVideo film={licensed ? LICENSED_FIRST_TAPS : UNLICENSED_FIRST_TAPS} className="mb-6" />
+      {/* The licensed film shows an agent's Home, which an applicant cannot open yet. */}
+      {!licensed && <TapWalkthroughVideo film={UNLICENSED_FIRST_TAPS} className="mb-6" />}
 
       <div className="mb-6">
         {!workspacePending && <NextStepCard application_id={app.id} />}

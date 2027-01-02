@@ -40,6 +40,7 @@ import {
 } from "@/lib/invitationState";
 import { MissingFields } from "@/components/invitations/MissingFields";
 import { focusMissing, isNpn, missingHireFields } from "@/lib/inviteFormMissing";
+import { npnLooksUnusual, UNUSUAL_NPN_NOTE } from "@/lib/npn";
 import { track } from "@/lib/analytics";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -105,6 +106,7 @@ export default function HireLink() {
   // WP5 (2026-11-10): a licensed hire who cannot find their NPN right now says why instead of being turned away.
   // consume-invite-token records the reason on the agent; the hire clock keeps showing "NPN missing" until one is on file.
   const [npnMissingReason, setNpnMissingReason] = useState("");
+  const [npnConfirmed, setNpnConfirmed] = useState(false);
   // MP-MONDAY-ROLLCALL (2026-11-22): the link never asked a licensed hire which state they are licensed in, so the
   // starter-pack grant had no state to pick leads from and skipped every hire-link hire (3 of 3 that week).
   const [licenseState, setLicenseState] = useState("");
@@ -169,8 +171,8 @@ export default function HireLink() {
 
   // The button always works: pressing it early says what is left and goes there (see inviteFormMissing).
   const missing = useMemo(
-    () => missingHireFields({ fullName, phone, email, licensed: licensedHire, nipr, npnMissingReason, licenseState, release }),
-    [fullName, phone, email, licensedHire, nipr, npnMissingReason, licenseState, release],
+    () => missingHireFields({ fullName, phone, email, licensed: licensedHire, nipr, npnMissingReason, npnConfirmed, licenseState, release }),
+    [fullName, phone, email, licensedHire, nipr, npnMissingReason, npnConfirmed, licenseState, release],
   );
   const [showMissing, setShowMissing] = useState(false);
   const startedRef = useRef(false);
@@ -482,13 +484,28 @@ export default function HireLink() {
                   id="hire-npn"
                   inputMode="numeric"
                   value={nipr}
-                  onChange={(e) => setNipr(e.target.value)}
+                  onChange={(e) => { setNipr(e.target.value); setNpnConfirmed(false); }}
+                  aria-describedby={npnLooksUnusual(nipr) ? "hire-npn-check" : undefined}
                   placeholder="National Producer Number"
                   className="mt-1 h-11 text-base"
                 />
                 <p className="mt-1 text-[12px] text-muted-foreground">
                   Required. Look yours up free at nipr.com. Your contracting starts from your profile once you are signed in.
                 </p>
+                {npnLooksUnusual(nipr) && (
+                  <div className="mt-2 rounded-lg border border-amber-500/50 bg-amber-500/10 p-3" data-testid="hire-npn-unusual">
+                    <p id="hire-npn-check" role="status" className="text-sm text-foreground">{UNUSUAL_NPN_NOTE}</p>
+                    <label className="mt-2 flex min-h-11 items-center gap-3 text-sm text-foreground">
+                      <input
+                        type="checkbox"
+                        checked={npnConfirmed}
+                        onChange={(e) => setNpnConfirmed(e.target.checked)}
+                        className="h-5 w-5 shrink-0 accent-primary"
+                      />
+                      I checked. This is my NPN.
+                    </label>
+                  </div>
+                )}
                 {!isNpn(nipr) && (
                   <div className="mt-2">
                     <Label htmlFor="hire-npn-missing" className="text-[12px] font-normal text-muted-foreground">

@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
 import { missingHireFields } from "@/lib/inviteFormMissing";
+import { npnLooksUnusual } from "@/lib/npn";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/analytics", () => ({ track: vi.fn() }));
@@ -56,7 +57,7 @@ describe("HireLink missing answers", () => {
     type(/Full name/, "Test Hire");
     type(/^Phone/, "6025550199");
     type(/^Email/, "hire@example.test");
-    type(/^NPN/, "12345678");
+    type(/^NPN/, "22345678");
     type(/State you are licensed in/, "AZ");
     fireEvent.click(button);
     expect(await screen.findByTestId("invite-missing")).toHaveTextContent("Answer on carrier releases");
@@ -69,7 +70,7 @@ describe("HireLink missing answers", () => {
     fireEvent.click(button);
     await waitFor(() => expect(supabase.functions.invoke).toHaveBeenCalledTimes(1));
     expect(vi.mocked(track).mock.calls.filter(([name]) => name === "invite_form_started")).toHaveLength(1);
-    expect(JSON.stringify(vi.mocked(track).mock.calls)).not.toMatch(/6025550199|example\.test|12345678|Test Hire/);
+    expect(JSON.stringify(vi.mocked(track).mock.calls)).not.toMatch(/6025550199|example\.test|22345678|Test Hire/);
   });
 
   it("an unlicensed hire is asked only for contact details", async () => {
@@ -78,8 +79,34 @@ describe("HireLink missing answers", () => {
   });
 
   it("a note about a missing NPN still counts as an answer", () => {
-    const form = { fullName: "A B", phone: "6025550199", email: "a@b.co", licensed: true, nipr: "", licenseState: "AZ", release: { choice: "no" as const, names: "" } };
+    const form = { fullName: "A B", phone: "6025550199", email: "a@b.co", licensed: true, nipr: "", npnConfirmed: false, licenseState: "AZ", release: { choice: "no" as const, names: "" } };
     expect(missingHireFields({ ...form, npnMissingReason: "" }).map(f => f.key)).toEqual(["npn"]);
     expect(missingHireFields({ ...form, npnMissingReason: "will send it" })).toEqual([]);
+  });
+
+  it("a number that looks like a license number needs a second look, and a real short NPN still gets through", async () => {
+    const button = await open("licensed");
+    type(/Full name/, "Test Hire");
+    type(/^Phone/, "6025550199");
+    type(/^Email/, "hire@example.test");
+    type(/State you are licensed in/, "AZ");
+    fireEvent.click(screen.getByLabelText("No releases needed"));
+    type(/^NPN/, "5845321");
+    fireEvent.click(button);
+    expect(await screen.findByTestId("invite-missing")).toHaveTextContent("A second look at your NPN");
+    expect(screen.getByLabelText(/^NPN/)).toHaveFocus();
+    expect(supabase.functions.invoke).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByLabelText(/This is my NPN/));
+    // Changing the number takes the tick back.
+    type(/^NPN/, "584532");
+    expect(screen.getByLabelText(/This is my NPN/)).not.toBeChecked();
+    fireEvent.click(screen.getByLabelText(/This is my NPN/));
+    fireEvent.click(button);
+    await waitFor(() => expect(supabase.functions.invoke).toHaveBeenCalledTimes(1));
+  });
+
+  it("flags the shapes hires got wrong and leaves normal NPNs alone", () => {
+    for (const bad of ["54861", "155251", "5845321", "82918290", "1234567890"]) expect(npnLooksUnusual(bad)).toBe(true);
+    for (const fine of ["22345678", "19345678", "223-456-78", "", "123"]) expect(npnLooksUnusual(fine)).toBe(false);
   });
 });

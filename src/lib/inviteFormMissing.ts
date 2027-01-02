@@ -5,6 +5,7 @@
  * wrong. A licensed hire has seven things to answer, so a skipped one looked like a broken page.
  */
 import { releasePayload, type ReleaseAnswer } from "@/components/contracting/ReleaseQuestion";
+import { npnLooksUnusual } from "@/lib/npn";
 
 /** key: sent to telemetry (names only, never what was typed). label: shown to the person. focus: where to send them. */
 export interface MissingField { key: string; label: string; focus: string }
@@ -14,6 +15,8 @@ interface Hire extends Contact {
   licensed: boolean | null;
   nipr: string;
   npnMissingReason: string;
+  /** They ticked "this is my NPN" for a number that looks like something else. */
+  npnConfirmed: boolean;
   licenseState: string;
   release: ReleaseAnswer;
 }
@@ -39,6 +42,8 @@ export function missingHireFields(form: Hire): MissingField[] {
   if (form.licensed !== true) return out;
   if (!isNpn(form.nipr) && form.npnMissingReason.trim().length < 3)
     out.push({ key: "npn", label: "NPN, or a short note on why you don't have it yet", focus: "#hire-npn" });
+  else if (npnLooksUnusual(form.nipr) && !form.npnConfirmed)
+    out.push({ key: "npn_check", label: "a second look at your NPN", focus: "#hire-npn" });
   if (form.licenseState.length !== 2)
     out.push({ key: "license_state", label: "state you are licensed in", focus: "#hire-license-state" });
   if (releasePayload(form.release) === null)

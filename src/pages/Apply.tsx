@@ -128,7 +128,6 @@ import { defaultLicenseStatusForTrack } from "@/lib/publicRecruitingFlow";
 import {
   APPLICANT_NAME_PATTERN,
   APPLY_FIELDS,
-  MOTIVATION_MIN_LENGTH,
   describeFields,
   firstInvalidStep,
   licensedNpnIssue,
@@ -183,7 +182,9 @@ const applicationBaseSchema = z.object({
   availability: z.string().min(1, "Please select your availability"),
   referralSource: z.string().optional(),
   whyJoin: z.string().optional(),
-  motivation: z.string().min(MOTIVATION_MIN_LENGTH, "Please share your motivation (minimum 25 characters)"),
+  // Optional. A required 25-character essay here ended applications: of 40 visitors
+  // who quit on this step in 60 days, 27 never typed in it. The server never required it.
+  motivation: z.string().max(5000, "Keep this under 5,000 characters").optional(),
   
   // Communication Consent — both opt-in (was required for SMS until 2026-05-24;
   // hard-required SMS consent killed an estimated 4-6% of submissions for
@@ -199,7 +200,7 @@ const applicationBaseSchema = z.object({
 // is public and every licensed producer has it, so this is low-friction proof.
 const applicationSchema = applicationBaseSchema.superRefine((data, ctx) => {
   // zod skips this refinement while any base field is still missing, so on step 3
-  // (availability and motivation unanswered) it never runs. validateStep asks
+  // (availability unanswered) it never runs. validateStep asks
   // licensedNpnIssue directly for that reason.
   const issue = licensedNpnIssue(data.licenseStatus, data.niprNumber);
   if (issue) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["niprNumber"], message: issue });
@@ -676,7 +677,6 @@ export default function Apply() {
 
   const hasExperience = watch("hasInsuranceExperience");
   const licenseStatus = watch("licenseStatus");
-  const motivationLength = (watch("motivation") ?? "").length;
 
   // Public application attribution uses a minimal, rate-limited recruiter
   // directory. The full manager endpoint remains authenticated for admin tools.
@@ -1149,6 +1149,7 @@ export default function Apply() {
             <ApplyIntro
               hasRecruiterLink={Boolean(referrerId) || (Boolean(refSlug) && !refLinkNotice)}
               recruiterName={referrerId ? referrerName : null}
+              licensed={partnerPath === "licensed-producer"}
             />
           )}
           <div className="application-progress">
@@ -1538,25 +1539,20 @@ export default function Apply() {
                         )}
                       </div>
 
-                      {/* Motivation - Required */}
+                      {/* Motivation - optional, still sent when answered */}
                       <div className="space-y-2">
                         <Label htmlFor="motivation" className="flex items-center gap-2">
                           <Heart className="h-4 w-4 text-primary" />
-                          What motivates you to join Galaxy? *
+                          What motivates you to join Galaxy? (optional)
                         </Label>
                         <Textarea
                           id="motivation"
                           {...register("motivation")}
-                          placeholder="Tell us what drives you — your goals, your why, what excites you about this opportunity... (minimum 25 characters)"
+                          placeholder="One sentence is plenty: your goals, or what you want out of this."
                           className="bg-input min-h-[100px]"
                         />
                         {errors.motivation && (
-                          <p className="text-sm text-destructive">{(errors.motivation as any).message}</p>
-                        )}
-                        {motivationLength < MOTIVATION_MIN_LENGTH && (
-                          <p className="text-xs text-muted-foreground">
-                            {motivationLength} of {MOTIVATION_MIN_LENGTH} characters
-                          </p>
+                          <p className="text-sm text-destructive">{errors.motivation.message}</p>
                         )}
                       </div>
 

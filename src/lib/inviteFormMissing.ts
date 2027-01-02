@@ -48,7 +48,7 @@ export function missingHireFields(form: Hire): MissingField[] {
     out.push({ key: "license_state", label: "state you are licensed in", focus: "#hire-license-state" });
   if (releasePayload(form.release) === null)
     out.push(form.release.choice === "yes"
-      ? { key: "release_carriers", label: "carriers you need a release from", focus: '#hire-release input:not([type="radio"])' }
+      ? { key: "release_carriers", label: "carriers you need a release from", focus: "#hire-release button" }
       : { key: "release", label: "answer on carrier releases", focus: "#hire-release input" });
   return out;
 }

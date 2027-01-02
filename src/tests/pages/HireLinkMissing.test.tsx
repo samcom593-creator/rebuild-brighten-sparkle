@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { supabase } from "@/integrations/supabase/client";
 import { missingHireFields } from "@/lib/inviteFormMissing";
+import { releasePayload } from "@/components/contracting/ReleaseQuestion";
 import { npnLooksUnusual } from "@/lib/npn";
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -64,7 +65,7 @@ describe("HireLink missing answers", () => {
     expect(document.activeElement).toHaveAttribute("type", "radio");
     fireEvent.click(screen.getByLabelText("Yes, I need a release"));
     fireEvent.click(button);
-    expect(screen.getByLabelText(/Which carriers/)).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Ethos" })).toHaveFocus();
     fireEvent.click(screen.getByLabelText("No releases needed"));
     expect(screen.queryByTestId("invite-missing")).toBeNull();
     fireEvent.click(button);
@@ -103,6 +104,12 @@ describe("HireLink missing answers", () => {
     fireEvent.click(screen.getByLabelText(/This is my NPN/));
     fireEvent.click(button);
     await waitFor(() => expect(supabase.functions.invoke).toHaveBeenCalledTimes(1));
+  });
+
+  it("sends tapped and typed carriers once each", () => {
+    expect(releasePayload({ choice: "yes", names: "ethos, AIG", picked: ["Ethos"] })).toEqual({ needs_release: true, release_carriers: ["Ethos", "AIG"] });
+    expect(releasePayload({ choice: "yes", names: "", picked: [] })).toBeNull();
+    expect(releasePayload({ choice: "no", names: "AIG", picked: ["Ethos"] })).toEqual({ needs_release: false, release_carriers: [] });
   });
 
   it("flags the shapes hires got wrong and leaves normal NPNs alone", () => {
